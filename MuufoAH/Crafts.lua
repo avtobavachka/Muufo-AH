@@ -503,6 +503,10 @@ refresh = function()
 end
 
 function ns.ToggleCrafts()
+  if InCombatLockdown() then
+    print("|cffd9a63aMuufo AH|r: Best crafts opens after combat.")
+    return
+  end
   if not win then build() end
   if win:IsShown() then win:Hide() else win:Show() end
 end
@@ -517,3 +521,8 @@ f:SetScript("OnEvent", function()
   pending = true
   C_Timer.After(0.3, function() pending = nil refresh() end)
 end)
+
+-- the window closes when combat starts: nothing in it is any use in a fight
+local combat = CreateFrame("Frame")
+combat:RegisterEvent("PLAYER_REGEN_DISABLED")
+combat:SetScript("OnEvent", function() if win and win:IsShown() then win:Hide() end end)

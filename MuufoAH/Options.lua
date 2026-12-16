@@ -246,6 +246,10 @@ ns.OnReady = function()
 end
 
 function ns.OpenOptions()
+  if InCombatLockdown() then
+    print("|cffd9a63aMuufo AH|r: the options open after combat.")
+    return
+  end
   if Settings and Settings.OpenToCategory and category then
     Settings.OpenToCategory(category:GetID())
   elseif InterfaceOptionsFrame_OpenToCategory then

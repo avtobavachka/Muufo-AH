@@ -37,6 +37,21 @@ local function note(tip, text) -- a small grey line, right-aligned
   styleLast(tip, true)
 end
 
+-- how many are in the stack the mouse is over (a bag slot, a bank slot), or 1
+local function stackCount(tip)
+  local owner = tip.GetOwner and tip:GetOwner()
+  if not owner then return 1 end
+  if owner.GetBagID and owner.GetID and C_Container and C_Container.GetContainerItemInfo then
+    local ok, info = pcall(C_Container.GetContainerItemInfo, owner:GetBagID(), owner:GetID())
+    if ok and info and info.stackCount then return info.stackCount end
+  end
+  if type(owner.count) == "number" then return owner.count end
+  local name = owner.GetName and owner:GetName()
+  local fs = owner.Count or (name and _G[name .. "Count"])
+  local n = fs and fs.GetText and tonumber(fs:GetText() or "")
+  return n or 1
+end
+
 local function inProfessionWindow(tip)
   local owner = tip.GetOwner and tip:GetOwner()
   local pf, tf = _G.ProfessionsFrame, _G.TradeSkillFrame
@@ -95,6 +110,8 @@ local function add(tip, data)
     if o.lines.ah and ah then
       sep()
       line(tip, label("AH", "ah"), WHITE .. ns.Money(ah) .. R)
+      local count = shift and stackCount(tip) or 1
+      if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(ah * count) .. R) end
       if o.lines.listings and listings then
         local age = ns.AgeText(id)
         note(tip, listings .. (listings == 1 and " listing" or " listings") .. (age and (" · " .. age) or ""))

@@ -575,7 +575,7 @@ refresh = function()
       m.itemID = id
       m.icon:SetTexture(itemIcon(id))
       font(m.name) font(m.have, true) font(m.price)
-      m.name:SetText(WHITE .. itemName(id) .. " ×" .. need .. "|r")
+      m.name:SetText(WHITE .. itemName(id) .. "|r")
       -- enough: green; some but not enough: yellow; none: grey
       local col = (have >= need) and GREEN or (have > 0 and "|cffffd24a" or GREY)
       m.have:SetText(col .. have .. "/" .. need .. "|r")

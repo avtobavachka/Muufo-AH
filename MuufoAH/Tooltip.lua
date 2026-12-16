@@ -130,7 +130,7 @@ local function add(tip, data)
         for _, re in ipairs(m.r.r or {}) do
           local name = ((C_Item and C_Item.GetItemNameByID) or GetItemInfo)(re[1]) or ("item " .. re[1])
           local each = ns.CostOf(re[1])
-          line(tip, WHITE .. name .. " ×" .. re[2] .. R, each and (WHITE .. ns.Money(each * re[2]) .. R) or (GREY .. "?" .. R))
+          line(tip, WHITE .. re[2] .. "  " .. name .. R, each and (WHITE .. ns.Money(each * re[2]) .. R) or (GREY .. "?" .. R))
         end
       end
       if c.profit then

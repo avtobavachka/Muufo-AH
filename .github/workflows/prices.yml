@@ -1,14 +1,19 @@
 name: prices
 
-# Every 15 minutes: fetch the WoW Forever PvP Horde auction house and publish it as Data.lua on the
-# branch "data" (one commit, replaced each time), only when Blizzard has a new snapshot.
+# The WoW Forever PvP Horde auction house, checked every 15 minutes and published as Data.lua on the
+# branch "data" (one commit, replaced each time) when Blizzard has a new snapshot.
+#
+# GitHub's own schedule proved unreliable for this repository (no scheduled run in the first hours), so
+# each run checks four times, 15 minutes apart, and then starts the next run itself. The hourly schedule
+# only restarts the chain if it ever stops; the concurrency group keeps at most one run going and one waiting.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: prices
@@ -17,49 +22,24 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 75
+    env:
+      BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+      BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+      GH_TOKEN: ${{ github.token }}
+      REGION: eu
+      RULESET_ID: "1"
+      HOUSE_ID: "113"
     steps:
       - uses: actions/checkout@v4
 
-      - name: Last published snapshot
-        id: last
+      - name: Check four times, 15 minutes apart
         run: |
-          stamp=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/Data.lua.stamp" || true)
-          echo "stamp=${stamp}" >> "$GITHUB_OUTPUT"
+          for i in 1 2 3 4; do
+            bash tools/run_once.sh
+            if [ "$i" -lt 4 ]; then sleep 900; fi
+          done
 
-      - name: Fetch
-        id: fetch
-        env:
-          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
-          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
-          REGION: eu
-          RULESET_ID: "1"
-          HOUSE_ID: "113"
-          LAST_STAMP: ${{ steps.last.outputs.stamp }}
-          OUT: ${{ runner.temp }}/Data.lua
-        run: |
-          set -o pipefail
-          python3 tools/fetch_prices.py 2>&1 | tee "${RUNNER_TEMP}/fetch.log"
-          if grep -q '^unchanged$' "${RUNNER_TEMP}/fetch.log"; then echo "publish=no" >> "$GITHUB_OUTPUT"; else echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
-
-      - name: Publish to the data branch
-        if: steps.fetch.outputs.publish == 'yes'
-        run: |
-          dir="${RUNNER_TEMP}/publish"
-          mkdir -p "$dir" && cd "$dir"
-          git init -q -b data
-          cp "${RUNNER_TEMP}/Data.lua" "${RUNNER_TEMP}/Data.lua.stamp" .
-          git add Data.lua Data.lua.stamp
-          git -c user.name="muufo-ah" -c user.email="muufo-ah@users.noreply.github.com" commit -q -m "Prices $(cat Data.lua.stamp)"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
-
-      - name: Publish the run's log to the status branch
+      - name: Start the next run
         if: always()
-        run: |
-          dir="${RUNNER_TEMP}/status"
-          mkdir -p "$dir" && cd "$dir"
-          git init -q -b status
-          { date -u +"%Y-%m-%dT%H:%M:%SZ"; echo "outcome: ${{ steps.fetch.outcome }}"; cat "${RUNNER_TEMP}/fetch.log" 2>/dev/null; } > status.txt
-          git add status.txt
-          git -c user.name="muufo-ah" -c user.email="muufo-ah@users.noreply.github.com" commit -q -m "Status"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" status
+        run: gh workflow run prices.yml --ref main --repo "${GITHUB_REPOSITORY}"

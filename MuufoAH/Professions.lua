@@ -22,7 +22,7 @@ end
 local GOLDISH = "|cffffd76a"
 local function priceUnder(slotFrame, nameFS, itemID, count)
   if not slotFrame.muufoPrice then
-    slotFrame.muufoPrice = slotFrame:CreateFontString(nil, "OVERLAY")
+    slotFrame.muufoPrice = slotFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   end
   local fs = slotFrame.muufoPrice
   fs:ClearAllPoints()
@@ -61,7 +61,7 @@ local function showBlock(parent, anchor, r)
   for i, l in ipairs(lines) do
     local row = block.rows[i]
     if not row then
-      row = { L = block:CreateFontString(nil, "OVERLAY"), R = block:CreateFontString(nil, "OVERLAY") }
+      row = { L = block:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), R = block:CreateFontString(nil, "OVERLAY", "GameFontHighlight") }
       row.L:SetPoint("TOPLEFT", 0, -(i - 1) * 16)
       row.R:SetPoint("TOPRIGHT", 0, -(i - 1) * 16)
       block.rows[i] = row
@@ -89,7 +89,7 @@ local function hookModern()
       local data = node and node.GetData and node:GetData()
       local info = data and data.recipeInfo
       if not frame.muufoProfit then
-        frame.muufoProfit = frame:CreateFontString(nil, "OVERLAY")
+        frame.muufoProfit = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         frame.muufoProfit:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
       end
       setFont(frame.muufoProfit, true)
@@ -140,7 +140,7 @@ local function hookClassic()
         local button = _G["TradeSkillSkill" .. i]
         if button then
           if not button.muufoProfit then
-            button.muufoProfit = button:CreateFontString(nil, "OVERLAY")
+            button.muufoProfit = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             button.muufoProfit:SetPoint("RIGHT", button, "RIGHT", -4, 0)
           end
           setFont(button.muufoProfit, true)

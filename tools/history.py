@@ -3,12 +3,12 @@
 Each new snapshot (the lowest unit price of every item in Data.lua) is saved as HIST_DIR/<time>.txt.gz, snapshots
 older than KEEP_DAYS are deleted, and Data.lua gets two more fields:
   hs = the time of the oldest snapshot the averages use (the addon shows "Avg 2 days" until a week is there)
-  h  = { [itemID] = { usual, lowest, highest[, bestTime] } } over the last 7 days, for items seen in 6 or more
-       snapshots. usual is the median of the hourly lowest prices, so one odd listing does not move it.
-       bestTime (weekday 1-7 from Monday * 100 + the first hour of a 3-hour block, Sofia time) is given only when
-       14 days of snapshots are there, that block sells at least 10% above the item's usual price, and it did so
-       in each of the last two weeks on its own, and the rise is far beyond the item's hour-to-hour noise (z >= 4
-       over 56 blocks), so it is a habit of the market and not chance.
+  h  = { [itemID] = { usual, lowest, highest, sellTime, buyTime } } over the last 7 days, for items seen in 6 or
+       more snapshots. usual is the median of the hourly lowest prices, so one odd listing does not move it.
+       sellTime / buyTime (weekday 1-7 from Monday * 100 + the first hour of a 3-hour block, Sofia time; 0 = none)
+       is the block where the price is highest / lowest, given only when 14 days of snapshots are there, the block
+       is at least 10% away from the item's usual price, it was so in each of the last two weeks on its own, and
+       the gap is far beyond the item's hour-to-hour noise (z >= 4 over 56 blocks): a habit of the market, not chance.
 
 Environment: HIST_DIR (default .history), OUT (default Data.lua).
 """
@@ -28,8 +28,8 @@ WEEK = 7 * 86400
 MIN_SAMPLES = 6
 BEST_SPAN = 14 * 86400
 BEST_SAMPLES = 60
-BEST_GAIN = 1.10
-BEST_WEEK_GAIN = 1.08
+BEST_GAIN = 0.10
+BEST_WEEK_GAIN = 0.08
 BEST_Z = 4.0
 TZ = ZoneInfo("Europe/Sofia")
 
@@ -67,25 +67,26 @@ def load(now):
     return snaps
 
 
-def best_time(samples, usual, now):
+def best_time(samples, usual, now, sign):
+    """sign +1: the block that sells highest; -1: the block that is cheapest."""
     blocks = defaultdict(list)
     for t, p in samples:
         d = datetime.fromtimestamp(t, TZ)
-        blocks[(d.isoweekday(), d.hour // 3 * 3)].append(((now - t) // WEEK, p / usual))
+        blocks[(d.isoweekday(), d.hour // 3 * 3)].append(((now - t) // WEEK, sign * (p / usual - 1)))
     scored = [(statistics.mean(r for _, r in v), k) for k, v in blocks.items() if len(v) >= 2]
     if not scored:
-        return None
+        return 0
     gain, (dow, hour) = max(scored)
     if gain < BEST_GAIN:
-        return None
+        return 0
     every = [r for v in blocks.values() for _, r in v]
     noise = statistics.pstdev(every) / len(blocks[(dow, hour)]) ** 0.5
     if noise > 0 and (gain - statistics.mean(every)) / noise < BEST_Z:
-        return None
+        return 0
     for week in (0, 1):
-        ratios = [r for w, r in blocks[(dow, hour)] if w == week]
-        if not ratios or statistics.mean(ratios) < BEST_WEEK_GAIN:
-            return None
+        gaps = [r for w, r in blocks[(dow, hour)] if w == week]
+        if not gaps or statistics.mean(gaps) < BEST_WEEK_GAIN:
+            return 0
     return dow * 100 + hour
 
 
@@ -110,9 +111,9 @@ def main():
         usual = int(statistics.median(ps))
         row = [usual, min(ps), max(ps)]
         if span_all >= BEST_SPAN and len(per_all[i]) >= BEST_SAMPLES and usual > 0:
-            b = best_time(per_all[i], usual, now)
-            if b:
-                row.append(b)
+            sell, buy = best_time(per_all[i], usual, now, 1), best_time(per_all[i], usual, now, -1)
+            if sell or buy:
+                row += [sell, buy]
         rows.append(f"[{i}]={{{','.join(map(str, row))}}},\n")
     if not text.endswith("} }\n"):
         sys.exit("Data.lua does not end as expected")

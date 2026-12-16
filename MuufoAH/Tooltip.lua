@@ -3,6 +3,7 @@ local _, ns = ...
 
 local GREEN, YELLOW, RED, GREY, WHITE = "|cff1eff00", "|cffffd100", "|cffff4d4d", "|cff8a8a98", "|cffffffff"
 local R = "|r"
+local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 
 local touched = {} -- [fontString] = true for the lines whose font we changed
 
@@ -118,13 +119,16 @@ local function add(tip, data)
         if age then note(tip, age) end
       end
     end
-    local usual, low, high = ns.History(id)
+    local usual, low, high, sellTime, buyTime = ns.History(id)
     if o.lines.history and usual then
       sep()
       line(tip, YELLOW .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
       if shift then
         line(tip, GREY .. "  lowest" .. R, GREY .. ns.Money(low) .. R, true)
         line(tip, GREY .. "  highest" .. R, GREY .. ns.Money(high) .. R, true)
+        local function when(b) return DAYS[b[1]] .. " " .. b[2] .. "-" .. (b[2] + 3) .. "h" end
+        if sellTime then line(tip, GREY .. "  best time to sell" .. R, GREY .. when(sellTime) .. R, true) end
+        if buyTime then line(tip, GREY .. "  best time to buy" .. R, GREY .. when(buyTime) .. R, true) end
       end
       -- the AH price against the usual one, when it is at least 10% away
       if ah and usual > 0 then

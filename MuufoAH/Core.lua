@@ -55,13 +55,14 @@ function ns.PriceTime(itemID)
 end
 
 -- The last week of an item's price from the downloaded file: usual (the median of the hourly lowest prices),
--- lowest, highest, and when it sells best ({ weekday 1-7 from Monday, first hour of a 3-hour block }) or nil.
+-- lowest, highest, and when it sells highest and when it is cheapest ({ weekday 1-7 from Monday, first hour of a
+-- 3-hour block }, or nil when the market has no such habit).
 function ns.History(itemID)
   local d = MuufoAH_PriceData
   local h = itemID and d and d.h and d.h[itemID]
   if not h then return nil end
-  local best = h[4] and { math.floor(h[4] / 100), h[4] % 100 } or nil
-  return h[1], h[2], h[3], best
+  local function when(v) if v and v > 0 then return { math.floor(v / 100), v % 100 } end end
+  return h[1], h[2], h[3], when(h[4]), when(h[5])
 end
 
 -- "7 days avg" once a week of snapshots is there, until then how much there is: "Avg 3 days", "Avg 9 h"

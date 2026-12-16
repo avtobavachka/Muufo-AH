@@ -121,9 +121,10 @@ local function add(tip, data)
     end
     local usual, low, high, sellTime, buyTime = ns.History(id)
     if o.lines.history and usual then
-      sep()
-      line(tip, YELLOW .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
+      -- the usual price and the rest of the week show with Shift; without it only the note below, when it matters
       if shift then
+        sep()
+        line(tip, YELLOW .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
         line(tip, GREY .. "  lowest" .. R, GREY .. ns.Money(low) .. R, true)
         line(tip, GREY .. "  highest" .. R, GREY .. ns.Money(high) .. R, true)
         local function when(b) return DAYS[b[1]] .. " " .. b[2] .. "-" .. ((b[2] + 3) % 24) .. "h" end

@@ -450,7 +450,9 @@ refresh = function()
       m.icon:SetTexture(itemIcon(id))
       font(m.name) font(m.have, true) font(m.price)
       m.name:SetText(WHITE .. itemName(id) .. " ×" .. need .. "|r")
-      m.have:SetText((have >= need and GREEN or GREY) .. math.min(have, need) .. "/" .. need .. "|r")
+      -- enough: green; some but not enough: yellow; none: grey
+      local col = (have >= need) and GREEN or (have > 0 and "|cffffd24a" or GREY)
+      m.have:SetText(col .. have .. "/" .. need .. "|r")
       m.price:SetText(each and (WHITE .. ns.Money(each * need) .. "|r") or (GREY .. "?|r"))
       local missing = math.max(0, need - have)
       if missing > 0 then

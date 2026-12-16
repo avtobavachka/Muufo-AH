@@ -147,8 +147,12 @@ local function canMake(r)
   return n
 end
 
+local progress = { total = 0, done = 0 }
+
 local function craft(r, count)
   if not r or count < 1 then return end
+  progress.total, progress.done, progress.name, progress.stopped = count, 0, itemName(r.out, r.name), nil
+  if craftBar and craftBar.cast then craftBar.cast:Show() end
   local T = C_TradeSkillUI
   if T and T.CraftRecipe and r.id then
     T.CraftRecipe(r.id, count)
@@ -234,6 +238,36 @@ local function buildCraftBar(d)
 
   bar.note = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   bar.note:SetPoint("CENTER")
+
+  -- the cast bar: how far the current craft is, and how many of the batch are done
+  local cast = CreateFrame("StatusBar", nil, bar, "BackdropTemplate")
+  cast:SetHeight(20)
+  cast:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 10)
+  cast:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 10)
+  cast:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
+  cast:SetStatusBarColor(0.239, 0.482, 0.851, 1)
+  cast:SetMinMaxValues(0, 1)
+  cast:SetValue(0)
+  if cast.SetBackdrop then
+    cast:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    cast:SetBackdropColor(0.07, 0.075, 0.09, 1)
+    cast:SetBackdropBorderColor(0.231, 0.243, 0.271, 1)
+  end
+  cast.text = cast:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  cast.text:SetPoint("CENTER")
+  cast:Hide()
+  cast:SetScript("OnUpdate", function(self)
+    local name, _, _, startMS, endMS = UnitCastingInfo("player")
+    if name and startMS and endMS and endMS > startMS then
+      self:SetValue(math.min(1, (GetTime() * 1000 - startMS) / (endMS - startMS)))
+    elseif progress.done >= progress.total and progress.total > 0 then
+      self:SetValue(1)
+    end
+    font(self.text, true)
+    local label = progress.stopped and (RED .. "Stopped|r  ") or ""
+    self.text:SetText(label .. (progress.name or "") .. "   " .. progress.done .. " / " .. progress.total)
+  end)
+  bar.cast = cast
 end
 
 -- what the bar offers for the chosen recipe; attributes change only out of combat
@@ -268,6 +302,24 @@ local function updateCraftBar(e, prof)
     bar.create.text:SetText("Open " .. prof)
   end
 end
+
+local castEvents = CreateFrame("Frame")
+castEvents:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+castEvents:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
+castEvents:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+castEvents:SetScript("OnEvent", function(_, ev)
+  if progress.total == 0 or progress.done >= progress.total then return end
+  if ev == "UNIT_SPELLCAST_SUCCEEDED" then
+    progress.done = progress.done + 1
+    if progress.done >= progress.total and craftBar and craftBar.cast then
+      C_Timer.After(2, function() if progress.done >= progress.total then craftBar.cast:Hide() end end)
+    end
+  else
+    progress.stopped = true
+    progress.total = progress.done
+    if craftBar and craftBar.cast then C_Timer.After(3, function() craftBar.cast:Hide() end) end
+  end
+end)
 
 local tradeEvents = CreateFrame("Frame")
 for _, ev in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_CLOSE", "BAG_UPDATE_DELAYED" }) do pcall(tradeEvents.RegisterEvent, tradeEvents, ev) end

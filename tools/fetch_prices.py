@@ -93,8 +93,23 @@ def main():
             if faction in str(h.get("name", "")).lower():
                 try:
                     d, _ = get(f"/data/wow/ruleset/{rid}/auctions/{h['id']}", tok)
-                    print(f"house {h['id']}: ruleset={json.dumps(d.get('ruleset'))[:300]} auctions={len(d.get('auctions') or [])}"
-                          f" keys={sorted(d.keys())}")
+                    low = {}
+                    for a in d.get("auctions") or []:
+                        q = a.get("quantity") or 1
+                        b = a.get("buyout")
+                        i = (a.get("item") or {}).get("id")
+                        if b and i:
+                            low[i] = min(low.get(i, b // q), b // q)
+                    exact = near = seen = 0
+                    fp = os.path.join(os.path.dirname(__file__), "fingerprint.txt")
+                    if os.path.exists(fp):
+                        for pair in open(fp).read().strip().split(";"):
+                            i, p = (int(x) for x in pair.split())
+                            if i in low:
+                                seen += 1
+                                exact += low[i] == p
+                                near += abs(low[i] - p) <= max(1, p * 0.1)
+                    print(f"house {h['id']}: auctions={len(d.get('auctions') or [])} fingerprint seen={seen} exact={exact} within10%={near}")
                 except urllib.error.HTTPError as e:
                     print(f"house {h['id']}: {e.code}")
         sys.exit("Set HOUSE_ID to the house of your realm type (see above).")

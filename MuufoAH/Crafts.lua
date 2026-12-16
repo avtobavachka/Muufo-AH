@@ -415,6 +415,9 @@ local function build()
     end)
     d.mats[i] = m
   end
+  d.totalLine = d:CreateTexture(nil, "ARTWORK")
+  d.totalLine:SetColorTexture(0.231, 0.243, 0.271, 1)
+  d.totalLine:SetHeight(1)
   d.toBuy = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.toBuyValue = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.hint = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -565,7 +568,7 @@ refresh = function()
 
   local d, e = win.detail, selected
   d:Show()
-  for _, child in ipairs({ d.icon, d.name, d.info, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint }) do child:SetShown(e ~= nil) end
+  for _, child in ipairs({ d.icon, d.name, d.info, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint, d.totalLine }) do child:SetShown(e ~= nil) end
   for _, t in ipairs(d.tiles) do t:SetShown(e ~= nil) end
   if not e then for _, m in ipairs(d.mats) do m:Hide() end return end
   local r, c = e.r, e.c
@@ -647,10 +650,15 @@ refresh = function()
   end
   d.bagHead:ClearAllPoints()
   d.bagHead:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + haveRight, -110)
+  -- the total sits apart from the materials: a gap, a line, then the sum
+  local y = -128 - n * 26 - 12
+  d.totalLine:ClearAllPoints()
+  d.totalLine:SetPoint("TOPLEFT", d, "TOPLEFT", 12, y)
+  d.totalLine:SetWidth(priceRight)
   d.toBuy:ClearAllPoints()
-  d.toBuy:SetPoint("TOPLEFT", 12, -128 - n * 26 - 6)
+  d.toBuy:SetPoint("TOPLEFT", 12, y - 8)
   d.toBuyValue:ClearAllPoints()
-  d.toBuyValue:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + priceRight, -128 - n * 26 - 6)
+  d.toBuyValue:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + priceRight, y - 8)
 end
 
 -- open a profession's tab with one recipe chosen and scrolled into view

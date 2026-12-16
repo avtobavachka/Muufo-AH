@@ -112,27 +112,23 @@ local function build()
   end
 
   -- right column
-  title(panel, "Only with Shift", R, -70)
-  controls[#controls + 1] = check(panel, "Disenchant breakdown", R, -86,
-    function() return o().shift.deBreakdown end, function(v) o().shift.deBreakdown = v end)
-
-  title(panel, "Profession window", R, -146)
-  controls[#controls + 1] = check(panel, "Profit in the recipe list", R, -162,
+  title(panel, "Profession window", R, -70)
+  controls[#controls + 1] = check(panel, "Profit in the recipe list", R, -86,
     function() return o().window.listProfit end, function(v) o().window.listProfit = v end)
-  controls[#controls + 1] = check(panel, "Prices under the reagents", R, -186,
+  controls[#controls + 1] = check(panel, "Prices under the reagents", R, -110,
     function() return o().window.reagentPrices end, function(v) o().window.reagentPrices = v end)
 
-  title(panel, "Money", R, -222)
-  local coins = check(panel, "Coins", R, -238, function() return o().money == "coins" end,
+  title(panel, "Money", R, -146)
+  local coins = check(panel, "Coins", R, -162, function() return o().money == "coins" end,
     function() o().money = "coins" refreshAll() end)
-  local letters = check(panel, "Letters: 1g 24s", R, -262, function() return o().money == "letters" end,
+  local letters = check(panel, "Letters: 1g 24s", R, -186, function() return o().money == "letters" end,
     function() o().money = "letters" refreshAll() end)
   controls[#controls + 1] = coins
   controls[#controls + 1] = letters
 
-  title(panel, "Price data", R, -298)
+  title(panel, "Price data", R, -222)
   local dataText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-  dataText:SetPoint("TOPLEFT", R, -316)
+  dataText:SetPoint("TOPLEFT", R, -240)
   dataText:SetJustifyH("LEFT")
   dataText.refresh = function()
     local d = MuufoAH_PriceData

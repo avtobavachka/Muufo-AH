@@ -109,7 +109,7 @@ local function add(tip, data)
     if o.lines.disenchant and de then
       sep()
       line(tip, label("Disenchant", "de"), WHITE .. ns.Money(de) .. R)
-      if deParts and (shift or not o.shift.deBreakdown) then note(tip, deParts) end
+      if deParts and shift then note(tip, deParts) end
     end
     if o.lines.vendor and vendor then
       sep()

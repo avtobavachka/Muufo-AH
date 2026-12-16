@@ -566,9 +566,9 @@ refresh = function()
     t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Profit" })[i] .. "|r")
     t.value:SetText(vals[i])
   end
-  font(d.matHead) font(d.bagHead, true) font(d.hint, true)
+  font(d.matHead) font(d.bagHead) font(d.hint, true)
   d.matHead:SetText("|cffaeb3bbMaterials|r")
-  d.bagHead:SetText(GREY .. "in bags|r")
+  d.bagHead:SetText("|cffaeb3bbin bags|r")
   d.hint:SetText(GREY .. "Shift+click a material to search it on the AH.|r")
 
   local toBuy, unknown = 0, false
@@ -580,10 +580,10 @@ refresh = function()
       local have = bagCount(id)
       m.itemID = id
       m.icon:SetTexture(itemIcon(id))
-      font(m.name) font(m.have, true) font(m.price)
+      font(m.name) font(m.have) font(m.price)
       m.name:SetText(WHITE .. itemName(id) .. "|r")
       -- enough: green; some but not enough: yellow; none: grey
-      local col = (have >= need) and GREEN or (have > 0 and "|cffffd24a" or GREY)
+      local col = (have >= need) and GREEN or (have > 0 and "|cffffd24a" or "|cffaeb3bb")
       m.have:SetText(col .. have .. "/" .. need .. "|r")
       m.price:SetText(each and (WHITE .. ns.Money(each * need) .. "|r") or (GREY .. "?|r"))
       local missing = math.max(0, need - have)

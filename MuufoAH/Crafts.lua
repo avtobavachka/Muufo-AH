@@ -254,15 +254,29 @@ local function buildCraftBar(d)
     cast:SetBackdropBorderColor(0.231, 0.243, 0.271, 1)
   end
   cast.text = cast:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  cast.text:SetPoint("CENTER")
+  cast.text:SetPoint("LEFT", 8, 0)
+  cast.timer = cast:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  cast.timer:SetPoint("RIGHT", -8, 0)
   cast:Hide()
   cast:SetScript("OnUpdate", function(self)
     local name, _, _, startMS, endMS = UnitCastingInfo("player")
+    local timer = ""
     if name and startMS and endMS and endMS > startMS then
-      self:SetValue(math.min(1, (GetTime() * 1000 - startMS) / (endMS - startMS)))
+      local now = GetTime() * 1000
+      self:SetValue(math.min(1, (now - startMS) / (endMS - startMS)))
+      -- this craft's seconds left, and the whole batch's
+      local left = math.max(0, (endMS - now) / 1000)
+      local after = math.max(0, progress.total - progress.done - 1) * (endMS - startMS) / 1000
+      timer = ("%.1fs"):format(left)
+      if after > 0 then
+        local all = left + after
+        timer = timer .. GREY .. "  ·  all " .. (all >= 60 and ("%d:%02d"):format(all / 60, all % 60) or ("%ds"):format(all)) .. "|r"
+      end
     elseif progress.done >= progress.total and progress.total > 0 then
       self:SetValue(1)
     end
+    font(self.timer, true)
+    self.timer:SetText(timer)
     font(self.text, true)
     local label = progress.stopped and (RED .. "Stopped|r  ") or ""
     self.text:SetText(label .. (progress.name or "") .. "   " .. progress.done .. " / " .. progress.total)

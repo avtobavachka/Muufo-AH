@@ -2,7 +2,7 @@
 -- earns when every material is bought on the auction house. /muuah crafts, or the button on the AH.
 local _, ns = ...
 
-local GREEN, RED, GREY, WHITE = "|cff1eff00", "|cffff4d4d", "|cff8a8a98", "|cffffffff"
+local GREEN, RED, GREY, WHITE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea"
 local ROW_H = 22
 local FALLBACK_ICON = {
   Alchemy = "Interface\\Icons\\Trade_Alchemy", Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing",
@@ -64,7 +64,7 @@ end
 
 -- Building the window ---------------------------------------------------------
 
-local GOLD_EDGE = { 0.85, 0.65, 0.23 }
+local ACCENT = { 0.239, 0.482, 0.851 }
 local MAX_ROWS = 40
 
 local function box(parent, r, g, b, er, eg, eb)
@@ -72,7 +72,7 @@ local function box(parent, r, g, b, er, eg, eb)
   if f.SetBackdrop then
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
     f:SetBackdropColor(r, g, b, 1)
-    f:SetBackdropBorderColor(er or 0.17, eg or 0.165, eb or 0.15, 1)
+    f:SetBackdropBorderColor(er or 0.137, eg or 0.149, eb or 0.169, 1)
   end
   return f
 end
@@ -85,7 +85,7 @@ local refresh, layout
 
 local function build()
   local saved = MuufoAHDB.craftsWin or {}
-  win = box(UIParent, 0.086, 0.086, 0.10, 0.29, 0.23, 0.10)
+  win = box(UIParent, 0.082, 0.086, 0.102, 0.165, 0.176, 0.2)
   _G.MuufoAHCrafts = win
   win:SetSize(saved.w or 720, saved.h or 500)
   if saved.x then win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", saved.x, saved.y) else win:SetPoint("CENTER") end
@@ -104,10 +104,15 @@ local function build()
   tinsert(UISpecialFrames, "MuufoAHCrafts")
 
   -- the header
-  local head = box(win, 0.11, 0.106, 0.12, 0.11, 0.106, 0.12)
+  local head = box(win, 0.082, 0.086, 0.102, 0.082, 0.086, 0.102)
   head:SetPoint("TOPLEFT", 1, -1)
   head:SetPoint("TOPRIGHT", -1, -1)
   head:SetHeight(54)
+  local headLine = head:CreateTexture(nil, "ARTWORK")
+  headLine:SetColorTexture(0.137, 0.149, 0.169, 1)
+  headLine:SetPoint("BOTTOMLEFT")
+  headLine:SetPoint("BOTTOMRIGHT")
+  headLine:SetHeight(1)
   local logo = head:CreateTexture(nil, "ARTWORK")
   logo:SetTexture("Interface\\AddOns\\MuufoAH\\Media\\Logo")
   logo:SetSize(32, 32)
@@ -116,21 +121,33 @@ local function build()
   win.title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -1)
   win.sub = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -3)
-  local close = CreateFrame("Button", nil, head, "UIPanelCloseButton")
-  close:SetPoint("RIGHT", -6, 0)
-  close:SetScript("OnClick", function() win:Hide() end)
-  local gear = CreateFrame("Button", nil, head)
-  gear:SetSize(20, 20)
+  local function flatButton(texture, tip, onClick)
+    local bt = box(head, 0.122, 0.129, 0.149, 0.122, 0.129, 0.149)
+    bt:SetSize(24, 24)
+    bt:EnableMouse(true)
+    local ic = bt:CreateTexture(nil, "ARTWORK")
+    ic:SetSize(14, 14)
+    ic:SetPoint("CENTER")
+    ic:SetTexture(texture)
+    ic:SetDesaturated(true)
+    ic:SetVertexColor(0.75, 0.77, 0.8)
+    bt:SetScript("OnMouseUp", onClick)
+    bt:SetScript("OnEnter", function(self)
+      paint(self, 0.165, 0.176, 0.2, 0.165, 0.176, 0.2)
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:SetText(tip)
+      GameTooltip:Show()
+    end)
+    bt:SetScript("OnLeave", function(self)
+      paint(self, 0.122, 0.129, 0.149, 0.122, 0.129, 0.149)
+      GameTooltip:Hide()
+    end)
+    return bt
+  end
+  local close = flatButton("Interface\\Buttons\\UI-StopButton", "Close", function() win:Hide() end)
+  close:SetPoint("RIGHT", -12, 0)
+  local gear = flatButton("Interface\\Buttons\\UI-OptionsButton", "Options", function() win:Hide() ns.OpenOptions() end)
   gear:SetPoint("RIGHT", close, "LEFT", -6, 0)
-  gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-  gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-  gear:SetScript("OnClick", function() win:Hide() ns.OpenOptions() end)
-  gear:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText("Options")
-    GameTooltip:Show()
-  end)
-  gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   -- the professions, each in its own box
   win.cards = {}
@@ -140,7 +157,7 @@ local function build()
   win.cardBar:SetHeight(50)
 
   -- the recipe list, in its own box
-  local lp = box(win, 0.11, 0.106, 0.12)
+  local lp = box(win, 0.102, 0.11, 0.125)
   lp:SetPoint("TOPLEFT", 16, -130)
   lp:SetPoint("BOTTOMLEFT", 16, 16)
   win.listPane = lp
@@ -149,15 +166,24 @@ local function build()
     offset = math.max(0, math.min(offset - delta * 3, math.max(0, #list - (win.visibleRows or 1))))
     refresh()
   end)
+  lp.hName = lp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  lp.hName:SetPoint("TOPLEFT", 12, -8)
+  lp.hProfit = lp:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  lp.hProfit:SetPoint("TOPRIGHT", -12, -8)
+  local lpLine = lp:CreateTexture(nil, "ARTWORK")
+  lpLine:SetColorTexture(0.137, 0.149, 0.169, 1)
+  lpLine:SetPoint("TOPLEFT", 1, -26)
+  lpLine:SetPoint("TOPRIGHT", -1, -26)
+  lpLine:SetHeight(1)
   win.rows = {}
   for i = 1, MAX_ROWS do
     local b = CreateFrame("Button", nil, lp)
     b:SetHeight(ROW_H)
-    b:SetPoint("TOPLEFT", 1, -5 - (i - 1) * ROW_H)
-    b:SetPoint("TOPRIGHT", -1, -5 - (i - 1) * ROW_H)
+    b:SetPoint("TOPLEFT", 5, -30 - (i - 1) * ROW_H)
+    b:SetPoint("TOPRIGHT", -5, -30 - (i - 1) * ROW_H)
     b.sel = b:CreateTexture(nil, "BACKGROUND")
     b.sel:SetAllPoints()
-    b.sel:SetColorTexture(0.165, 0.137, 0.086, 1)
+    b.sel:SetColorTexture(0.133, 0.188, 0.247, 1)
     b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
     b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.05)
     b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -176,7 +202,7 @@ local function build()
   end
 
   -- the chosen recipe, in its own box
-  local d = box(win, 0.11, 0.106, 0.12)
+  local d = box(win, 0.102, 0.11, 0.125)
   d:SetPoint("TOPLEFT", lp, "TOPRIGHT", 12, 0)
   d:SetPoint("BOTTOMRIGHT", -16, 16)
   win.detail = d
@@ -189,7 +215,7 @@ local function build()
   d.info:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
   d.tiles = {}
   for i = 1, 3 do
-    local t = box(d, 0.137, 0.133, 0.153, 0.137, 0.133, 0.153)
+    local t = box(d, 0.125, 0.133, 0.153, 0.125, 0.133, 0.153)
     t:SetHeight(42)
     t.label = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     t.label:SetPoint("TOPLEFT", 8, -6)
@@ -208,7 +234,7 @@ local function build()
     m:SetPoint("TOPLEFT", 12, -128 - (i - 1) * 26)
     m:SetPoint("TOPRIGHT", -12, -128 - (i - 1) * 26)
     m.line = m:CreateTexture(nil, "BACKGROUND")
-    m.line:SetColorTexture(0.15, 0.145, 0.165, 1)
+    m.line:SetColorTexture(0.122, 0.129, 0.145, 1)
     m.line:SetPoint("BOTTOMLEFT")
     m.line:SetPoint("BOTTOMRIGHT")
     m.line:SetHeight(1)
@@ -264,7 +290,7 @@ layout = function()
   if not win then return end
   local w, h = win:GetWidth(), win:GetHeight()
   win.listPane:SetWidth(math.floor((w - 44) * 0.45))
-  win.visibleRows = math.max(1, math.min(MAX_ROWS, math.floor((h - 130 - 16 - 10) / ROW_H)))
+  win.visibleRows = math.max(1, math.min(MAX_ROWS, math.floor((h - 130 - 16 - 34) / ROW_H)))
   local dw = w - 44 - math.floor((w - 44) * 0.45)
   local tw = math.floor((dw - 24 - 12) / 3)
   for i, t in ipairs(win.detail.tiles) do
@@ -312,11 +338,11 @@ local function setCards()
     end
     c.prof = prof
     local on = prof == current
-    if on then paint(c, 0.165, 0.137, 0.086, GOLD_EDGE[1], GOLD_EDGE[2], GOLD_EDGE[3])
-    else paint(c, 0.12, 0.118, 0.133, 0.18, 0.172, 0.157) end
+    if on then paint(c, 0.122, 0.165, 0.22, ACCENT[1], ACCENT[2], ACCENT[3])
+    else paint(c, 0.11, 0.118, 0.133, 0.145, 0.157, 0.176) end
     c.icon:SetTexture((MuufoAHDB.profIcons and MuufoAHDB.profIcons[prof]) or FALLBACK_ICON[prof] or 134400)
     font(c.name) font(c.sub, true)
-    c.name:SetText((on and "|cffffd100" or "|cffd0d0d0") .. prof .. "|r")
+    c.name:SetText((on and "|cffffffff" or "|cffdfe2e6") .. prof .. "|r")
     c.sub:SetText(GREY .. (owners[prof] or "?") .. " · " .. (counts[prof] or 0) .. " recipes|r")
     c:SetWidth(cw)
     c.name:SetPoint("RIGHT", c, "RIGHT", -6, 0)
@@ -334,7 +360,10 @@ end
 refresh = function()
   if not (win and win:IsShown()) then return end
   font(win.title, false, true)
-  win.title:SetText("|cffffffffBest crafts|r")
+  win.title:SetText("|cfff3f4f6Best crafts|r")
+  font(win.listPane.hName, true) font(win.listPane.hProfit, true)
+  win.listPane.hName:SetText(GREY .. "Recipe|r")
+  win.listPane.hProfit:SetText(GREY .. "Profit|r")
   font(win.sub, true)
   win.sub:SetText(GREY .. "Buy the materials on the AH, craft, sell · prices " .. (ns.AgeText() or "not loaded") .. "|r")
 
@@ -388,11 +417,11 @@ refresh = function()
   }
   for i, t in ipairs(d.tiles) do
     font(t.label, true) font(t.value)
-    t.label:SetText(GREY .. ({ "Cost", "Sells, -5%", "Profit" })[i] .. "|r")
+    t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Profit" })[i] .. "|r")
     t.value:SetText(vals[i])
   end
   font(d.matHead) font(d.bagHead, true) font(d.hint, true)
-  d.matHead:SetText("|cffffd100Materials|r")
+  d.matHead:SetText("|cffaeb3bbMaterials|r")
   d.bagHead:SetText(GREY .. "in bags|r")
   d.hint:SetText(GREY .. "Shift+click a material to search it on the AH.|r")
 

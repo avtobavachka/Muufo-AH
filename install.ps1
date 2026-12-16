@@ -56,9 +56,16 @@ try {
 
 $tools = Join-Path $target 'Tools'
 Write-Host 'Setting up the price updates (every 2 minutes)...'
-$action = "wscript.exe `"$tools\run-hidden.vbs`""
-& schtasks.exe /Create /F /SC MINUTE /MO 2 /TN 'Muufo AH prices' /TR $action | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-Host 'Could not create the update task. Run PowerShell as administrator and try again.' -ForegroundColor Red; return }
+# the task: every 2 minutes, run the hidden updater (the cmdlets quote the path the same in every PowerShell)
+try {
+  $act = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('"' + (Join-Path $tools 'run-hidden.vbs') + '"')
+  $trg = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2) -RepetitionDuration (New-TimeSpan -Days 3650)
+  $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopIfGoingOnBatteries -AllowStartIfOnBatteries
+  Register-ScheduledTask -TaskName 'Muufo AH prices' -Action $act -Trigger $trg -Settings $set -Force | Out-Null
+} catch {
+  Write-Host ('Could not create the update task: ' + $_.Exception.Message) -ForegroundColor Red
+  return
+}
 
 Write-Host 'Downloading the prices...'
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tools 'Update-Prices.ps1')

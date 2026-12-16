@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Muufo AH
+## Notes: Auction prices, disenchant value and craft profit in the tooltip. /muuah opens the options.
+## Author: Muufo
+## Version: 1.0.0
+## IconTexture: Interface\AddOns\MuufoAH\Media\Logo
+## SavedVariables: MuufoAHDB
+
+Data.lua
+Core.lua
+Disenchant.lua
+Recipes.lua
+Tooltip.lua
+Professions.lua
+Options.lua

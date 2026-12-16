@@ -1,0 +1,140 @@
+-- Muufo AH: the shared namespace, saved settings, prices and money text.
+local ADDON, ns = ...
+ns.name = "Muufo AH"
+ns.AH_CUT = 0.05
+
+ns.DEFAULTS = {
+  font = nil,          -- nil: the tooltip's own font
+  fontSize = 13,
+  lines = { ah = true, listings = true, disenchant = true, vendor = true, best = true, crafts = true },
+  shift = { deBreakdown = true, recipeFull = true },
+  window = { listProfit = true, reagentPrices = true },
+  money = "coins",     -- "coins" or "letters"
+}
+
+local function fill(dst, src)
+  for k, v in pairs(src) do
+    if type(v) == "table" then
+      if type(dst[k]) ~= "table" then dst[k] = {} end
+      fill(dst[k], v)
+    elseif dst[k] == nil then
+      dst[k] = v
+    end
+  end
+end
+
+function ns.DB() return MuufoAHDB end
+function ns.Opt() return MuufoAHDB.options end
+
+-- Prices ------------------------------------------------------------------
+
+-- { unitPrice, quantity, listings } for an item, or nil when it is not on the auction house.
+function ns.AH(itemID)
+  local d = MuufoAH_PriceData
+  local p = d and d.p and itemID and d.p[itemID]
+  if p then return p[1], p[2], p[3] end
+end
+
+function ns.Net(price) return price and math.floor(price * (1 - ns.AH_CUT) + 0.5) or nil end
+
+function ns.DataAge()
+  local d = MuufoAH_PriceData
+  if not (d and d.t) then return nil end
+  return time() - d.t
+end
+
+function ns.AgeText()
+  local age = ns.DataAge()
+  if not age then return nil end
+  if age < 60 then return "just now" end
+  local m = math.floor(age / 60)
+  if m < 60 then return m .. " min ago" end
+  local h = math.floor(m / 60)
+  if h < 48 then return h .. " h ago" end
+  return math.floor(h / 24) .. " days ago"
+end
+
+-- What a vendor sells an item for, learned at the merchant; nil until seen there.
+function ns.VendorBuy(itemID) return itemID and MuufoAHDB.vendorBuy[itemID] or nil end
+
+-- The cheapest known way to get one of an item: the merchant's price or the auction's.
+function ns.CostOf(itemID)
+  local v = ns.VendorBuy(itemID)
+  local a = ns.AH(itemID)
+  if v and a then return math.min(v, a) end
+  return v or a
+end
+
+function ns.VendorSell(itemID)
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local sell = select(11, info(itemID))
+  if sell and sell > 0 then return sell end
+end
+
+-- Money -------------------------------------------------------------------
+
+local GOLD, SILVER = 10000, 100
+
+function ns.Money(copper, signed)
+  if not copper then return "" end
+  local sign = ""
+  if copper < 0 then sign = "-" copper = -copper elseif signed then sign = "+" end
+  copper = math.floor(copper + 0.5)
+  -- above one gold the copper changes nothing you decide: drop it
+  if copper >= GOLD then copper = math.floor(copper / SILVER + 0.5) * SILVER end
+  if ns.Opt().money == "coins" and GetCoinTextureString then
+    return sign .. GetCoinTextureString(copper)
+  end
+  local g, s, c = math.floor(copper / GOLD), math.floor((copper % GOLD) / SILVER), copper % SILVER
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = g .. "g" end
+  if s > 0 then parts[#parts + 1] = s .. "s" end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+  return sign .. table.concat(parts, " ")
+end
+
+-- Fonts -------------------------------------------------------------------
+
+-- The fonts to choose from: the game's own and every font another addon shared through LibSharedMedia.
+function ns.Fonts()
+  local list = { { name = "Tooltip default", path = nil } }
+  local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+  if LSM then
+    for _, name in ipairs(LSM:List("font")) do list[#list + 1] = { name = name, path = LSM:Fetch("font", name) } end
+  else
+    list[#list + 1] = { name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" }
+    list[#list + 1] = { name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" }
+    list[#list + 1] = { name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" }
+    list[#list + 1] = { name = "Skurri", path = "Fonts\\SKURRI.TTF" }
+  end
+  return list
+end
+
+-- Start -------------------------------------------------------------------
+
+local f = CreateFrame("Frame")
+f:RegisterEvent("ADDON_LOADED")
+f:RegisterEvent("MERCHANT_SHOW")
+f:SetScript("OnEvent", function(_, event, arg)
+  if event == "ADDON_LOADED" and arg == ADDON then
+    MuufoAHDB = MuufoAHDB or {}
+    MuufoAHDB.options = MuufoAHDB.options or {}
+    fill(MuufoAHDB.options, ns.DEFAULTS)
+    MuufoAHDB.recipes = MuufoAHDB.recipes or {}      -- [character] = { [profession] = { [recipeID] = recipe } }
+    MuufoAHDB.vendorBuy = MuufoAHDB.vendorBuy or {}  -- [itemID] = copper for one
+    if ns.OnReady then ns.OnReady() end
+  elseif event == "MERCHANT_SHOW" then
+    -- remember what merchants sell reagents for, so a recipe's cost uses the cheaper source
+    for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
+      local link = GetMerchantItemLink(i)
+      local id = link and tonumber(link:match("item:(%d+)"))
+      local _, _, price, quantity, numAvailable, _, _, extendedCost = GetMerchantItemInfo(i)
+      if id and price and price > 0 and not extendedCost and (numAvailable or -1) == -1 then
+        MuufoAHDB.vendorBuy[id] = math.floor(price / math.max(quantity or 1, 1) + 0.5)
+      end
+    end
+  end
+end)
+
+SLASH_MUUFOAH1 = "/muuah"
+SlashCmdList.MUUFOAH = function() if ns.OpenOptions then ns.OpenOptions() end end

@@ -1,0 +1,25 @@
+name: release
+
+# Every change to the addon on main: zip the MuufoAH folder as MuufoAH.zip on the release "latest",
+# the one link friends download.
+on:
+  push:
+    branches: [main]
+    paths: ["MuufoAH/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr MuufoAH.zip MuufoAH
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Muufo AH" --notes "Download MuufoAH.zip and follow README.md."
+          gh release upload latest MuufoAH.zip --clobber

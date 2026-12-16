@@ -1,0 +1,115 @@
+"""Fetch one WoW Forever auction house from the Battle.net API and write it as MuufoAH's Data.lua.
+
+Environment:
+  BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET  the API client (GitHub secrets)
+  REGION       eu (default) or us, kr, tw
+  HOUSE_MATCH  words that must all appear in the house's name, case-insensitive (default: "pvp horde")
+  RULESET_ID   optional; found through the ruleset index when empty
+  LAST_STAMP   the Last-Modified of the snapshot already published; nothing is written when it is the same
+  OUT          the file to write (default: Data.lua)
+
+Prints the houses it sees, so a wrong HOUSE_MATCH shows the names to pick from.
+Exit code 0 with "unchanged" on stdout when the snapshot is the one already published.
+"""
+import email.utils
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+REGION = os.environ.get("REGION", "eu")
+NAMESPACE = f"dynamic-forever-{REGION}"
+API = f"https://{REGION}.api.blizzard.com"
+
+
+def token():
+    data = urllib.parse.urlencode({"grant_type": "client_credentials"}).encode()
+    req = urllib.request.Request("https://oauth.battle.net/token", data=data)
+    cid, secret = os.environ["BLIZZARD_CLIENT_ID"], os.environ["BLIZZARD_CLIENT_SECRET"]
+    import base64
+    req.add_header("Authorization", "Basic " + base64.b64encode(f"{cid}:{secret}".encode()).decode())
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)["access_token"]
+
+
+def get(path, tok):
+    sep = "&" if "?" in path else "?"
+    req = urllib.request.Request(f"{API}{path}{sep}namespace={NAMESPACE}&locale=en_US")
+    req.add_header("Authorization", f"Bearer {tok}")
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.load(r), r.headers.get("Last-Modified")
+
+
+def ruleset_id(tok):
+    if os.environ.get("RULESET_ID"):
+        return int(os.environ["RULESET_ID"])
+    index, _ = get("/data/wow/ruleset/index", tok)
+    ids = [r.get("id") for r in index.get("rulesets", index.get("results", [])) if isinstance(r, dict)]
+    ids = [i for i in ids if i is not None]
+    if not ids:
+        sys.exit(f"No ruleset in the index: {json.dumps(index)[:500]}")
+    return ids[0]
+
+
+def main():
+    tok = token()
+    rid = ruleset_id(tok)
+    houses, _ = get(f"/data/wow/ruleset/{rid}/auctions/", tok)
+    listed = houses.get("auctions", [])
+    for h in listed:
+        print(f"house {h.get('id')}: {h.get('name')}")
+    words = os.environ.get("HOUSE_MATCH", "pvp horde").lower().split()
+    match = [h for h in listed if all(w in str(h.get("name", "")).lower() for w in words)]
+    if len(match) != 1:
+        sys.exit(f"HOUSE_MATCH {words} matched {len(match)} houses; set it to words of one name above.")
+    house = match[0]
+
+    data, stamp = get(f"/data/wow/ruleset/{rid}/auctions/{house['id']}", tok)
+    if stamp and stamp == os.environ.get("LAST_STAMP"):
+        print("unchanged")
+        return
+    try:
+        commodities, _ = get(f"/data/wow/ruleset/{rid}/auctions/{house['id']}/commodities", tok)
+    except urllib.error.HTTPError as e:
+        print(f"no commodities ({e.code})")
+        commodities = {}
+
+    prices = {}  # itemID -> [lowest unit price, quantity, listings]
+
+    def add(item_id, unit, qty):
+        if not item_id or not unit or unit <= 0:
+            return
+        p = prices.get(item_id)
+        if p is None:
+            prices[item_id] = [unit, qty, 1]
+        else:
+            p[0] = min(p[0], unit)
+            p[1] += qty
+            p[2] += 1
+
+    for a in data.get("auctions") or []:
+        qty = a.get("quantity") or 1
+        buyout = a.get("buyout") or a.get("unit_price") and a["unit_price"] * qty
+        if buyout:
+            add((a.get("item") or {}).get("id"), buyout // qty, qty)
+    for a in commodities.get("auctions") or []:
+        add((a.get("item") or {}).get("id"), a.get("unit_price"), a.get("quantity") or 1)
+
+    when = int(email.utils.parsedate_to_datetime(stamp).timestamp()) if stamp else 0
+    name = str(house.get("name", "?")).replace('"', "'")
+    out = os.environ.get("OUT", "Data.lua")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(f'MuufoAH_PriceData = {{ t = {when}, house = "{name}", p = {{\n')
+        for item_id in sorted(prices):
+            u, q, n = prices[item_id]
+            f.write(f"[{item_id}]={{{u},{q},{n}}},\n")
+        f.write("} }\n")
+    with open(out + ".stamp", "w") as f:
+        f.write(stamp or "")
+    print(f"written {len(prices)} items from '{house.get('name')}', snapshot {stamp}")
+
+
+if __name__ == "__main__":
+    main()

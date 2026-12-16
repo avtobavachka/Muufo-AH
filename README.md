@@ -1,1 +1,53 @@
-# Muufo-AH
+# Muufo AH
+
+A small WoW: Forever addon for the PvP Horde auction house. Under every item's tooltip it shows:
+
+- **AH**: the lowest price on the auction house, how many listings, and how old the prices are
+- **Disenchant**: what the item is worth when disenchanted (hold **Shift** to see the dust, essence and shard)
+- **Vendor**: what a merchant pays for it
+- **Best**: which of the three pays most
+- for things you can craft: the **profit** after the 5% auction cut (hold **Shift** for the full sum)
+- for materials: what the crafts made from them sell for
+
+In the profession window you see the profit beside every recipe, and the prices under the reagents.
+
+Type **/muuah** in the game for the options.
+
+## Install (step by step)
+
+1. **Download** [MuufoAH.zip](https://github.com/avtobavachka/muufo-ah/releases/download/latest/MuufoAH.zip).
+2. **Open your WoW addons folder.** It is usually
+   `C:\Games\World of Warcraft\_forever_\Interface\AddOns` or
+   `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`.
+3. **Unzip** MuufoAH.zip into that folder. You must end up with a folder named `MuufoAH` directly inside
+   `AddOns`, and inside it a file named `MuufoAH.toc`. Not `AddOns\MuufoAH\MuufoAH\...`.
+4. **Open the `MuufoAH` folder and double-click `Setup.bat`.** A black window opens, downloads the prices
+   and says **Done**. Press any key to close it.
+   - If Windows says *"Windows protected your PC"*: click **More info**, then **Run anyway**.
+   - If it says it *could not create the update task*: right-click `Setup.bat`, choose
+     **Run as administrator**.
+5. **Start the game** (or, if it is already running, exit it fully and start it again: a new addon is only
+   found at start). On the character screen click **AddOns** and make sure **Muufo AH** is ticked.
+6. **In the game, open each profession window once** on every character that has a crafting profession.
+   That is how Muufo AH learns your recipes.
+
+From now on the prices download by themselves every 15 minutes while the PC is on. The game reads them
+when you log in or type **/reload**.
+
+## Turn off the other price lines
+
+If another addon also prints auction prices in the tooltip, turn that off so the lines do not repeat:
+
+- **Cheap Upgrades**: its "Lowest AH price" line
+- **FojjiCore**: in its tooltip options, untick "Show the auction price"
+
+## Uninstall
+
+Double-click `Uninstall.bat` in the `MuufoAH` folder (it stops the downloads), then delete the folder.
+
+## How it works
+
+A GitHub job (`.github/workflows/prices.yml`) fetches the PvP Horde auction house of WoW: Forever from
+Blizzard's API every 15 minutes and publishes it as `Data.lua` on the branch `data`. `Setup.bat` creates a
+Windows task that downloads that file into the addon folder. Nothing on your PC talks to Blizzard, and no
+key is needed on your PC.

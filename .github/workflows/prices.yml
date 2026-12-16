@@ -1,0 +1,64 @@
+name: prices
+
+# Every 15 minutes: fetch the WoW Forever PvP Horde auction house and publish it as Data.lua on the
+# branch "data" (one commit, replaced each time), only when Blizzard has a new snapshot.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prices
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Last published snapshot
+        id: last
+        run: |
+          stamp=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/Data.lua.stamp" || true)
+          echo "stamp=${stamp}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch
+        id: fetch
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+          REGION: eu
+          HOUSE_MATCH: pvp horde
+          LAST_STAMP: ${{ steps.last.outputs.stamp }}
+          OUT: ${{ runner.temp }}/Data.lua
+        run: |
+          set -o pipefail
+          python3 tools/fetch_prices.py 2>&1 | tee "${RUNNER_TEMP}/fetch.log"
+          if grep -q '^unchanged$' "${RUNNER_TEMP}/fetch.log"; then echo "publish=no" >> "$GITHUB_OUTPUT"; else echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Publish to the data branch
+        if: steps.fetch.outputs.publish == 'yes'
+        run: |
+          dir="${RUNNER_TEMP}/publish"
+          mkdir -p "$dir" && cd "$dir"
+          git init -q -b data
+          cp "${RUNNER_TEMP}/Data.lua" "${RUNNER_TEMP}/Data.lua.stamp" .
+          git add Data.lua Data.lua.stamp
+          git -c user.name="muufo-ah" -c user.email="muufo-ah@users.noreply.github.com" commit -q -m "Prices $(cat Data.lua.stamp)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
+
+      - name: Publish the run's log to the status branch
+        if: always()
+        run: |
+          dir="${RUNNER_TEMP}/status"
+          mkdir -p "$dir" && cd "$dir"
+          git init -q -b status
+          { date -u +"%Y-%m-%dT%H:%M:%SZ"; echo "outcome: ${{ steps.fetch.outcome }}"; cat "${RUNNER_TEMP}/fetch.log" 2>/dev/null; } > status.txt
+          git add status.txt
+          git -c user.name="muufo-ah" -c user.email="muufo-ah@users.noreply.github.com" commit -q -m "Status"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" status

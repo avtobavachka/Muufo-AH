@@ -104,6 +104,8 @@ local function add(tip, data)
   if known < 2 then best = nil end
   local function label(text, key) return ((best and best[3] == key) and GREEN or YELLOW) .. text .. R end
 
+  local count = shift and stackCount(tip) or 1 -- the whole stack's worth shows with Shift
+
   local first = true
   local function sep() if first then tip:AddLine(" ") first = false end end
 
@@ -111,7 +113,6 @@ local function add(tip, data)
     if o.lines.ah and ah then
       sep()
       line(tip, label("AH", "ah"), WHITE .. ns.Money(ah) .. R)
-      local count = shift and stackCount(tip) or 1
       if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(ah * count) .. R) end
       if shift then
         local age = ns.AgeText(id)
@@ -153,6 +154,7 @@ local function add(tip, data)
     if o.lines.vendor and vendor then
       sep()
       line(tip, label("Vendor", "vendor"), WHITE .. ns.Money(vendor) .. R)
+      if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(vendor * count) .. R) end
     end
     if o.lines.best and best then
       line(tip, GREEN .. "Best" .. R, GREEN .. best[2] .. R)

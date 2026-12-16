@@ -3,7 +3,7 @@
 local _, ns = ...
 
 local GREEN, RED, GREY, WHITE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea"
-local ROW_H = 22
+local ROW_H = 28
 local FALLBACK_ICON = {
   Alchemy = "Interface\\Icons\\Trade_Alchemy", Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing",
   Engineering = "Interface\\Icons\\Trade_Engineering", Tailoring = "Interface\\Icons\\Trade_Tailoring",
@@ -185,13 +185,23 @@ local function build()
     b:SetHeight(ROW_H)
     b:SetPoint("TOPLEFT", 5, -30 - (i - 1) * ROW_H)
     b:SetPoint("TOPRIGHT", -5, -30 - (i - 1) * ROW_H)
-    b.sel = b:CreateTexture(nil, "BACKGROUND")
+    -- every other row a shade lighter, so the rows don't run together
+    b.zebra = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+    b.zebra:SetAllPoints()
+    b.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0)
+    -- the chosen row: a clear blue box with a bar on its left
+    b.sel = b:CreateTexture(nil, "BACKGROUND", nil, -1)
     b.sel:SetAllPoints()
-    b.sel:SetColorTexture(0.133, 0.188, 0.247, 1)
+    b.sel:SetColorTexture(0.165, 0.267, 0.388, 1)
+    b.bar = b:CreateTexture(nil, "ARTWORK")
+    b.bar:SetPoint("TOPLEFT")
+    b.bar:SetPoint("BOTTOMLEFT")
+    b.bar:SetWidth(3)
+    b.bar:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
     b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
-    b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.05)
+    b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.07)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(18, 18)
+    b.icon:SetSize(22, 22)
     b.icon:SetPoint("LEFT", 10, 0)
     b.profit = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     b.profit:SetPoint("RIGHT", -10, 0)
@@ -394,6 +404,7 @@ refresh = function()
       b.name:SetText((priced and qualityColor(e.r.out) or "|cff777777") .. itemName(e.r.out, e.r.name) .. "|r")
       b.profit:SetText(priced and ((e.c.profit >= 0 and GREEN or RED) .. ns.Money(e.c.profit, true) .. "|r") or "")
       b.sel:SetShown(e == selected)
+      b.bar:SetShown(e == selected)
       b:Show()
     else
       b.entry = nil

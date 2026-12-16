@@ -6,8 +6,9 @@ panel.name = ns.name
 local category
 
 local function title(parent, text, x, y)
-  local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+  local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
   fs:SetPoint("TOPLEFT", x, y)
+  fs:SetTextColor(0.68, 0.70, 0.73)
   fs:SetText(text)
   return fs
 end
@@ -18,7 +19,9 @@ local function check(parent, text, x, y, get, set)
   cb:SetSize(24, 24)
   local label = cb.Text or cb.text or cb:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   label:ClearAllPoints()
-  label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+  label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+  label:SetFontObject(GameFontHighlight)
+  label:SetTextColor(0.89, 0.9, 0.92)
   label:SetText(text)
   cb.refresh = function() cb:SetChecked(get()) end
   cb:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) end)
@@ -201,7 +204,7 @@ local function build()
   controls[#controls + 1] = letters
 
   title(panel, "Price data", R, -222)
-  local dataText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+  local dataText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
   dataText:SetPoint("TOPLEFT", R, -240)
   dataText:SetJustifyH("LEFT")
   dataText.refresh = function()
@@ -245,15 +248,45 @@ ns.OnReady = function()
   end
 end
 
+-- /muuah and the gear open the options in a window of our own: the game's settings panel refuses to be
+-- opened by an addon in this client (ADDON_ACTION_BLOCKED). Options -> AddOns -> Muufo AH still works.
+local optWin
 function ns.OpenOptions()
   if InCombatLockdown() then
     print("|cffd9a63aMuufo AH|r: the options open after combat.")
     return
   end
-  if Settings and Settings.OpenToCategory and category then
-    Settings.OpenToCategory(category:GetID())
-  elseif InterfaceOptionsFrame_OpenToCategory then
-    InterfaceOptionsFrame_OpenToCategory(panel)
-    InterfaceOptionsFrame_OpenToCategory(panel)
+  if not optWin then
+    optWin = CreateFrame("Frame", "MuufoAHOptions", UIParent, "BackdropTemplate")
+    optWin:SetSize(620, 430)
+    optWin:SetPoint("CENTER")
+    optWin:SetFrameStrata("HIGH")
+    optWin:SetClampedToScreen(true)
+    optWin:SetMovable(true)
+    optWin:EnableMouse(true)
+    optWin:RegisterForDrag("LeftButton")
+    optWin:SetScript("OnDragStart", optWin.StartMoving)
+    optWin:SetScript("OnDragStop", optWin.StopMovingOrSizing)
+    if optWin.SetBackdrop then
+      optWin:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+      optWin:SetBackdropColor(0.082, 0.086, 0.102, 1)
+      optWin:SetBackdropBorderColor(0.165, 0.176, 0.2, 1)
+    end
+    tinsert(UISpecialFrames, "MuufoAHOptions")
+    local close = CreateFrame("Button", nil, optWin)
+    close:SetSize(20, 20)
+    close:SetPoint("TOPRIGHT", -10, -10)
+    local t = close:CreateTexture(nil, "ARTWORK")
+    t:SetAllPoints()
+    t:SetTexture("Interface\\Buttons\\UI-StopButton")
+    t:SetDesaturated(true)
+    t:SetVertexColor(0.75, 0.77, 0.8)
+    close:SetScript("OnClick", function() optWin:Hide() end)
+    optWin:SetScript("OnHide", function() panel:Hide() end)
   end
+  panel:SetParent(optWin)
+  panel:ClearAllPoints()
+  panel:SetAllPoints(optWin)
+  panel:Show()
+  optWin:Show()
 end

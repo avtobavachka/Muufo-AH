@@ -786,7 +786,10 @@ refresh = function()
       font(b.name) font(b.profit)
       b.icon:SetTexture(itemIcon(e.r.out))
       local priced = e.c.profit ~= nil
-      b.name:SetText((priced and qualityColor(e.r.out) or "|cff777777") .. itemName(e.r.out, e.r.name) .. "|r")
+      -- like the game's own list: how many your bags make now, in brackets
+      local n = canMake(e.r)
+      b.name:SetText((priced and qualityColor(e.r.out) or "|cff777777") .. itemName(e.r.out, e.r.name) .. "|r"
+        .. (n > 0 and (" |cffaeb3bb[" .. n .. "]|r") or ""))
       b.profit:SetText(priced and ((e.c.profit >= 0 and GREEN or RED) .. ns.Money(e.c.profit, true) .. "|r") or "")
       b.sel:SetShown(e == selected)
       b.bar:SetShown(e == selected)

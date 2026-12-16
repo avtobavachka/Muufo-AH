@@ -72,6 +72,22 @@ def main():
             print("ruleset index:", json.dumps(index)[:1500])
         except urllib.error.HTTPError as e:
             print(f"ruleset index: {e.code}")
+        for r in index.get("rulesets", []):
+            try:
+                d, _ = get(f"/data/wow/ruleset/{r['id']}", tok)
+                d.pop("_links", None)
+                print(f"ruleset {r['id']}: {json.dumps(d)[:400]}")
+            except urllib.error.HTTPError as e:
+                print(f"ruleset {r['id']}: {e.code}")
+        try:
+            cr, _ = get("/data/wow/connected-realm/index", tok)
+            for c in cr.get("connected_realms", [])[:40]:
+                cid = c["href"].split("/connected-realm/")[1].split("?")[0]
+                d, _ = get(f"/data/wow/connected-realm/{cid}", tok)
+                realms = [(x.get("name"), (x.get("type") or {}).get("type"), (x.get("category"))) for x in d.get("realms", [])]
+                print(f"connected-realm {cid}: {realms} auctions={json.dumps(d.get('auctions'))[:200]}")
+        except urllib.error.HTTPError as e:
+            print(f"connected-realm index: {e.code}")
         faction = (os.environ.get("HOUSE_MATCH", "horde").lower().split() or ["horde"])[-1]
         for h in listed:
             if faction in str(h.get("name", "")).lower():

@@ -5,7 +5,8 @@ older than KEEP_DAYS are deleted, and Data.lua gets two more fields:
   hs = the time of the oldest snapshot the averages use (the addon shows "Avg 2 days" until a week is there)
   h  = { [itemID] = { usual, lowest, highest, sellTime, buyTime } } over the last 7 days, for items seen in 6 or
        more snapshots. usual is the median of the hourly lowest prices, so one odd listing does not move it.
-       sellTime / buyTime (weekday 1-7 from Monday * 100 + the first hour of a 3-hour block, Sofia time; 0 = none)
+       sellTime / buyTime (weekday 1-7 from Monday * 100 + the first hour of a 3-hour block, in UTC; the addon
+       shows it in server time; 0 = none)
        is the block where the price is highest / lowest, given only when 14 days of snapshots are there, the block
        is at least 10% away from the item's usual price, it was so in each of the last two weeks on its own, and
        the gap is far beyond the item's hour-to-hour noise (z >= 4 over 56 blocks): a habit of the market, not chance.
@@ -31,7 +32,7 @@ BEST_SAMPLES = 60
 BEST_GAIN = 0.10
 BEST_WEEK_GAIN = 0.08
 BEST_Z = 4.0
-TZ = ZoneInfo("Europe/Sofia")
+TZ = ZoneInfo("UTC")
 
 
 def read_data(path):

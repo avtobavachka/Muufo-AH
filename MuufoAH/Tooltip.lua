@@ -126,7 +126,7 @@ local function add(tip, data)
       if shift then
         line(tip, GREY .. "  lowest" .. R, GREY .. ns.Money(low) .. R, true)
         line(tip, GREY .. "  highest" .. R, GREY .. ns.Money(high) .. R, true)
-        local function when(b) return DAYS[b[1]] .. " " .. b[2] .. "-" .. (b[2] + 3) .. "h" end
+        local function when(b) return DAYS[b[1]] .. " " .. b[2] .. "-" .. ((b[2] + 3) % 24) .. "h" end
         if sellTime then line(tip, GREY .. "  best time to sell" .. R, GREY .. when(sellTime) .. R, true) end
         if buyTime then line(tip, GREY .. "  best time to buy" .. R, GREY .. when(buyTime) .. R, true) end
       end

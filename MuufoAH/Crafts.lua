@@ -93,7 +93,7 @@ local function build()
   win:SetClampedToScreen(true)
   win:SetMovable(true)
   win:SetResizable(true)
-  if win.SetResizeBounds then win:SetResizeBounds(620, 420, 1400, 1000) elseif win.SetMinResize then win:SetMinResize(620, 420) end
+  if win.SetResizeBounds then win:SetResizeBounds(560, 420, 1400, 1000) elseif win.SetMinResize then win:SetMinResize(560, 420) end
   win:EnableMouse(true)
   win:RegisterForDrag("LeftButton")
   local function save()
@@ -286,6 +286,10 @@ local function setCards()
       owners[prof] = owners[prof] and (owners[prof] .. ", " .. char:match("^[^-]+")) or char:match("^[^-]+")
     end
   end
+  -- the boxes share the window's width, so they never run past its edge
+  local gap = 10
+  local cw = math.floor((win.cardBar:GetWidth() - gap * (#profs - 1)) / math.max(#profs, 1))
+  cw = math.max(90, math.min(186, cw))
   local x = 0
   for i, prof in ipairs(profs) do
     local c = win.cards[i]
@@ -314,9 +318,13 @@ local function setCards()
     font(c.name) font(c.sub, true)
     c.name:SetText((on and "|cffffd100" or "|cffd0d0d0") .. prof .. "|r")
     c.sub:SetText(GREY .. (owners[prof] or "?") .. " · " .. (counts[prof] or 0) .. " recipes|r")
+    c:SetWidth(cw)
+    c.name:SetPoint("RIGHT", c, "RIGHT", -6, 0)
+    c.name:SetJustifyH("LEFT")
+    c.name:SetWordWrap(false)
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", x, 0)
-    x = x + 186
+    x = x + cw + gap
     c:Show()
   end
   for i = #profs + 1, #win.cards do win.cards[i]:Hide() end

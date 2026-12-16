@@ -17,11 +17,19 @@ local list = {}
 
 local function itemName(id, fallback)
   local n = ((C_Item and C_Item.GetItemNameByID) or GetItemInfo)(id)
-  if not n and C_Item and C_Item.RequestLoadItemDataByID then
-    -- the game hasn't seen this item yet: ask for it; GET_ITEM_INFO_RECEIVED draws the window again
-    C_Item.RequestLoadItemDataByID(id)
+  if not n then
+    -- the game hasn't seen this item yet: load it and draw the window again once it arrives
+    if Item and Item.CreateFromItemID then
+      local item = Item:CreateFromItemID(id)
+      if not item:IsItemEmpty() then
+        item:ContinueOnItemLoad(function() if ns.CraftsRefresh then C_Timer.After(0.05, ns.CraftsRefresh) end end)
+      end
+    elseif C_Item and C_Item.RequestLoadItemDataByID then
+      C_Item.RequestLoadItemDataByID(id)
+    end
+    n = GetItemInfo(id)
   end
-  return n or fallback or "..."
+  return n or fallback or ("item " .. id)
 end
 local function itemIcon(id) return ((C_Item and C_Item.GetItemIconByID) or GetItemIcon)(id) or 134400 end
 local function qualityColor(id)
@@ -659,3 +667,5 @@ end)
 local combat = CreateFrame("Frame")
 combat:RegisterEvent("PLAYER_REGEN_DISABLED")
 combat:SetScript("OnEvent", function() if win and win:IsShown() then win:Hide() end end)
+
+ns.CraftsRefresh = function() if refresh then refresh() end end

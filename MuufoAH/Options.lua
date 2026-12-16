@@ -180,7 +180,7 @@ local function build()
 
   title(panel, "Tooltip lines", L, -180)
   local rows = {
-    { "AH price", "ah" }, { "Listings and age", "listings" }, { "Disenchant value", "disenchant" },
+    { "AH price", "ah" }, { "Price history", "history" }, { "Disenchant value", "disenchant" },
     { "Vendor price", "vendor" }, { "Best choice", "best" },
   }
   for i, r in ipairs(rows) do

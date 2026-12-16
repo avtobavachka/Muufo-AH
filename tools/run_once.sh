@@ -22,6 +22,9 @@ publish() { # branch, message, files...
 }
 
 if [ $code -eq 0 ] && ! grep -q '^unchanged$' "$log"; then
+  # the price history: Data.lua goes out without it when this fails
+  HIST_DIR="${GITHUB_WORKSPACE}/.history" python3 tools/history.py >> "$log" 2>&1 || echo "history failed" >> "$log"
+  tail -1 "$log"
   publish data "Prices $(cat "${OUT}.stamp")" "$OUT" "${OUT}.stamp"
 fi
 # the status branch: after a failure, after new prices, and otherwise every 15th check

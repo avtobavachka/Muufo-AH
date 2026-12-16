@@ -3,6 +3,7 @@ local _, ns = ...
 
 local GREEN, YELLOW, RED, GREY, WHITE = "|cff1eff00", "|cffffd100", "|cffff4d4d", "|cff8a8a98", "|cffffffff"
 local R = "|r"
+local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 
 local touched = {} -- [fontString] = true for the lines whose font we changed
 
@@ -84,7 +85,7 @@ local function add(tip, data)
   tip.muufoDone = true
   local o = ns.Opt()
   local shift = IsShiftKeyDown()
-  local ah, _, listings = ns.AH(id)
+  local ah = ns.AH(id)
   local de, deParts = ns.Disenchant(id)
   local vendor = ns.VendorSell(id)
   local making = dedupe(ns.RecipesMaking(id))
@@ -112,9 +113,31 @@ local function add(tip, data)
       line(tip, label("AH", "ah"), WHITE .. ns.Money(ah) .. R)
       local count = shift and stackCount(tip) or 1
       if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(ah * count) .. R) end
-      if o.lines.listings and listings then
+      if shift then
         local age = ns.AgeText(id)
-        note(tip, listings .. (listings == 1 and " listing" or " listings") .. (age and (" · " .. age) or ""))
+        if age then note(tip, age) end
+      end
+    end
+    local usual, low, high, bestTime = ns.History(id)
+    if o.lines.history and usual then
+      sep()
+      line(tip, YELLOW .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
+      if shift then
+        line(tip, GREY .. "  lowest" .. R, GREY .. ns.Money(low) .. R, true)
+        line(tip, GREY .. "  highest" .. R, GREY .. ns.Money(high) .. R, true)
+        if bestTime then
+          local h = bestTime[2]
+          line(tip, GREY .. "  best time to sell" .. R, GREY .. DAYS[bestTime[1]] .. " " .. h .. "-" .. (h + 3) .. "h" .. R, true)
+        end
+      end
+      -- the AH price against the usual one, when it is at least 10% away
+      if ah and usual > 0 then
+        local diff = math.floor((ah - usual) / usual * 100 + 0.5)
+        if diff <= -10 then
+          note(tip, GREEN .. (-diff) .. "% below usual" .. R)
+        elseif diff >= 10 then
+          note(tip, RED .. diff .. "% above usual" .. R)
+        end
       end
     end
     if o.lines.disenchant and de then

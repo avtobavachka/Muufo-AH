@@ -6,7 +6,7 @@ ns.AH_CUT = 0.05
 ns.DEFAULTS = {
   font = nil,          -- nil: the tooltip's own font
   fontSize = 13,
-  lines = { ah = true, listings = true, disenchant = true, vendor = true, best = true },
+  lines = { ah = true, history = true, disenchant = true, vendor = true, best = true },
   window = { listProfit = true, reagentPrices = true },
   money = "coins",     -- "coins" or "letters"
 }
@@ -52,6 +52,25 @@ function ns.PriceTime(itemID)
     if L.fullT and L.fullT > (t or 0) then t = L.fullT end
   end
   return t
+end
+
+-- The last week of an item's price from the downloaded file: usual (the median of the hourly lowest prices),
+-- lowest, highest, and when it sells best ({ weekday 1-7 from Monday, first hour of a 3-hour block }) or nil.
+function ns.History(itemID)
+  local d = MuufoAH_PriceData
+  local h = itemID and d and d.h and d.h[itemID]
+  if not h then return nil end
+  local best = h[4] and { math.floor(h[4] / 100), h[4] % 100 } or nil
+  return h[1], h[2], h[3], best
+end
+
+-- "7 days avg" once a week of snapshots is there, until then how much there is: "Avg 3 days", "Avg 9 h"
+function ns.HistoryLabel()
+  local d = MuufoAH_PriceData
+  local span = d and d.hs and d.t and (d.t - d.hs) or 0
+  if span >= 6.5 * 86400 then return "7 days avg" end
+  if span >= 86400 then return "Avg " .. math.floor(span / 86400 + 0.5) .. " days" end
+  return "Avg " .. math.max(1, math.floor(span / 3600 + 0.5)) .. " h"
 end
 
 function ns.Net(price) return price and math.floor(price * (1 - ns.AH_CUT) + 0.5) or nil end

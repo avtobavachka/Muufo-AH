@@ -242,12 +242,11 @@ local function build()
     m.icon:SetSize(18, 18)
     m.icon:SetPoint("LEFT")
     m.price = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    m.price:SetPoint("RIGHT", 0, 0)
+    m.price:SetJustifyH("RIGHT")
     m.have = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    m.have:SetPoint("RIGHT", -72, 0)
+    m.have:SetJustifyH("RIGHT")
     m.name = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     m.name:SetPoint("LEFT", m.icon, "RIGHT", 6, 0)
-    m.name:SetPoint("RIGHT", m.have, "LEFT", -6, 0)
     m.name:SetJustifyH("LEFT")
     m.name:SetWordWrap(false)
     m:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
@@ -449,13 +448,41 @@ refresh = function()
     end
   end
   local n = r.r and #r.r or 0
-  d.toBuy:ClearAllPoints()
-  d.toBuy:SetPoint("TOPLEFT", 12, -128 - n * 26 - 6)
-  d.toBuyValue:ClearAllPoints()
-  d.toBuyValue:SetPoint("TOPRIGHT", -12, -128 - n * 26 - 6)
   font(d.toBuy) font(d.toBuyValue)
   d.toBuy:SetText(WHITE .. "Still to buy|r")
   d.toBuyValue:SetText(unknown and (GREY .. "?|r") or (WHITE .. ns.Money(toBuy) .. "|r"))
+
+  -- the two number columns sit right after the longest material name, not at the pane's far edge
+  local nameW, haveW, priceW = d.toBuy:GetStringWidth() - 24, 0, d.toBuyValue:GetStringWidth()
+  for i = 1, n do
+    local m = d.mats[i]
+    m.name:SetWidth(0)
+    nameW = math.max(nameW, m.name:GetStringWidth())
+    haveW = math.max(haveW, m.have:GetStringWidth())
+    priceW = math.max(priceW, m.price:GetStringWidth())
+  end
+  haveW = math.max(haveW, d.bagHead:GetStringWidth())
+  local room = d:GetWidth() - 24
+  nameW = math.min(nameW, room - 24 - 20 - haveW - 20 - priceW)
+  local haveRight = 24 + nameW + 20 + haveW
+  local priceRight = haveRight + 20 + priceW
+  for i = 1, n do
+    local m = d.mats[i]
+    m.name:SetWidth(nameW)
+    m.have:ClearAllPoints()
+    m.have:SetPoint("RIGHT", m, "LEFT", haveRight, 0)
+    m.price:ClearAllPoints()
+    m.price:SetPoint("RIGHT", m, "LEFT", priceRight, 0)
+    m:SetWidth(priceRight)
+    m:ClearAllPoints()
+    m:SetPoint("TOPLEFT", 12, -128 - (i - 1) * 26)
+  end
+  d.bagHead:ClearAllPoints()
+  d.bagHead:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + haveRight, -110)
+  d.toBuy:ClearAllPoints()
+  d.toBuy:SetPoint("TOPLEFT", 12, -128 - n * 26 - 6)
+  d.toBuyValue:ClearAllPoints()
+  d.toBuyValue:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + priceRight, -128 - n * 26 - 6)
 end
 
 function ns.ToggleCrafts()

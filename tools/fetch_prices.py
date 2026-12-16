@@ -34,10 +34,13 @@ def token():
         return json.load(r)["access_token"]
 
 
-def get(path, tok):
+def get(path, tok, since=None):
     sep = "&" if "?" in path else "?"
     req = urllib.request.Request(f"{API}{path}{sep}namespace={NAMESPACE}&locale=en_US")
     req.add_header("Authorization", f"Bearer {tok}")
+    if since:
+        # the snapshot we already have: Blizzard answers 304 with no body when there is nothing newer
+        req.add_header("If-Modified-Since", since)
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.load(r), r.headers.get("Last-Modified")
 
@@ -115,7 +118,13 @@ def main():
         sys.exit("Set HOUSE_ID to the house of your realm type (see above).")
     house = match[0]
 
-    data, stamp = get(f"/data/wow/ruleset/{rid}/auctions/{house['id']}", tok)
+    try:
+        data, stamp = get(f"/data/wow/ruleset/{rid}/auctions/{house['id']}", tok, os.environ.get("LAST_STAMP") or None)
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            print("unchanged")
+            return
+        raise
     if stamp and stamp == os.environ.get("LAST_STAMP"):
         print("unchanged")
         return

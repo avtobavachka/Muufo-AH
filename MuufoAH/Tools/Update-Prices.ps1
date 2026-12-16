@@ -1,35 +1,38 @@
-# Downloads the newest Muufo AH prices into the addon's Data.lua. Run by StartMe.bat now and by
-# Windows Task Scheduler every 15 minutes; it downloads only when the prices changed.
+# Downloads the newest Muufo AH prices into the addon's Data.lua. Run by StartMe.bat now and by Windows
+# Task Scheduler every 2 minutes. It first asks GitHub which commit the branch "data" is at (a few bytes,
+# never cached), and downloads Data.lua only when that commit is new.
 $ErrorActionPreference = 'Stop'
 $tools = Split-Path -Parent $MyInvocation.MyCommand.Path
 $addon = Split-Path -Parent $tools
 $target = Join-Path $addon 'Data.lua'
-$etagFile = Join-Path $tools 'etag.txt'
+$shaFile = Join-Path $tools 'data-commit.txt'
 $log = Join-Path $tools 'update.log'
-$url = 'https://raw.githubusercontent.com/avtobavachka/muufo-ah/data/Data.lua'
+$repo = 'avtobavachka/Muufo-AH'
 
 function Write-Log($text) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $text" | Set-Content -Path $log -Encoding UTF8 }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$headers = @{}
-if ((Test-Path $etagFile) -and (Test-Path $target)) { $headers['If-None-Match'] = (Get-Content $etagFile -Raw).Trim() }
-
 try {
-  $r = Invoke-WebRequest -Uri $url -Headers $headers -UseBasicParsing -TimeoutSec 120
+  $refs = Invoke-WebRequest -Uri "https://github.com/$repo.git/info/refs?service=git-upload-pack" -UseBasicParsing -TimeoutSec 30
+  $text = [Text.Encoding]::ASCII.GetString($refs.RawContentStream.ToArray())
+  $m = [regex]::Match($text, '([0-9a-f]{40}) refs/heads/data')
+  if (-not $m.Success) { Write-Log 'failed: no data branch'; exit 1 }
+  $sha = $m.Groups[1].Value
+  if ((Test-Path $shaFile) -and (Test-Path $target) -and ((Get-Content $shaFile -Raw).Trim() -eq $sha)) { Write-Log 'unchanged'; exit 0 }
+
+  $r = Invoke-WebRequest -Uri "https://raw.githubusercontent.com/$repo/$sha/Data.lua" -UseBasicParsing -TimeoutSec 120
+  $bytes = $r.RawContentStream.ToArray()
 } catch {
-  $resp = $_.Exception.Response
-  if ($resp -and [int]$resp.StatusCode -eq 304) { Write-Log 'unchanged'; exit 0 }
   Write-Log "failed: $($_.Exception.Message)"
   exit 1
 }
 
-$bytes = $r.RawContentStream.ToArray()
 $head = [Text.Encoding]::UTF8.GetString($bytes, 0, [Math]::Min(40, $bytes.Length))
 if (-not $head.StartsWith('MuufoAH_PriceData')) { Write-Log 'failed: the download is not a price file'; exit 1 }
 
 $tmp = "$target.tmp"
 [IO.File]::WriteAllBytes($tmp, $bytes)
 Move-Item -Path $tmp -Destination $target -Force
-if ($r.Headers['ETag']) { Set-Content -Path $etagFile -Value $r.Headers['ETag'] -Encoding ASCII }
-Write-Log "updated ($($bytes.Length) bytes)"
+Set-Content -Path $shaFile -Value $sha -Encoding ASCII
+Write-Log "updated ($($bytes.Length) bytes, $($sha.Substring(0, 8)))"
 exit 0

@@ -24,6 +24,9 @@ publish() { # branch, message, files...
 if [ $code -eq 0 ] && ! grep -q '^unchanged$' "$log"; then
   publish data "Prices $(cat "${OUT}.stamp")" "$OUT" "${OUT}.stamp"
 fi
-{ date -u +"%Y-%m-%dT%H:%M:%SZ"; echo "outcome: $([ $code -eq 0 ] && echo success || echo failure)"; cat "$log"; } > "${RUNNER_TEMP}/status.txt"
-publish status "Status" "${RUNNER_TEMP}/status.txt"
+# the status branch: after a failure, after new prices, and otherwise every 15th check
+if [ $code -ne 0 ] || ! grep -q '^unchanged$' "$log" || [ $(( ${ITER:-0} % 15 )) -eq 0 ]; then
+  { date -u +"%Y-%m-%dT%H:%M:%SZ"; echo "outcome: $([ $code -eq 0 ] && echo success || echo failure)"; cat "$log"; } > "${RUNNER_TEMP}/status.txt"
+  publish status "Status" "${RUNNER_TEMP}/status.txt"
+fi
 exit 0

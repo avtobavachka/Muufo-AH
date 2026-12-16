@@ -4,7 +4,7 @@ title Muufo AH
 set "TOOLS=%~dp0Tools"
 echo Muufo AH: setting up the price updates...
 echo.
-schtasks /Create /F /SC MINUTE /MO 15 /TN "Muufo AH prices" /TR "wscript.exe \"%TOOLS%\run-hidden.vbs\"" >nul
+schtasks /Create /F /SC MINUTE /MO 2 /TN "Muufo AH prices" /TR "wscript.exe \"%TOOLS%\run-hidden.vbs\"" >nul
 if errorlevel 1 (
   echo Could not create the update task.
   echo Right-click StartMe.bat and choose "Run as administrator", then try again.
@@ -20,7 +20,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Done. Prices now update by themselves every 15 minutes.
+echo Done. Prices now update by themselves every 2 minutes.
 echo In the game, type /reload to load the newest prices.
 echo.
 pause

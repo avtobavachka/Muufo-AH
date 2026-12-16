@@ -31,7 +31,7 @@ Type **/muuah** in the game for the options.
 6. **In the game, open each profession window once** on every character that has a crafting profession.
    That is how Muufo AH learns your recipes.
 
-From now on the prices download by themselves every 15 minutes while the PC is on. The game reads them
+From now on the prices download by themselves every 2 minutes while the PC is on. The game reads them
 when you log in or type **/reload**.
 
 ## Turn off the other price lines

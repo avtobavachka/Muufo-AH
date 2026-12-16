@@ -80,6 +80,203 @@ local function recipesOf(prof)
   return out
 end
 
+-- Crafting from the window --------------------------------------------------
+-- The game crafts only while that profession's window is open, and only from a click. So the first click on
+-- Create opens the profession (a secure click that casts it) and the window is kept invisible; the next click
+-- crafts. The profession closes again with Best crafts.
+
+local craftBar
+local hiddenProf      -- true while we keep the profession window open and invisible
+local wantHidden      -- the next profession window that opens is ours to hide
+
+local function profFrame() return _G.ProfessionsFrame or _G.TradeSkillFrame end
+
+local function openProfession()
+  local T = C_TradeSkillUI
+  local info = T and T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
+  if info and info.professionName and (not T.IsTradeSkillReady or T.IsTradeSkillReady()) then return info.professionName end
+  if GetTradeSkillLine then
+    local name = GetTradeSkillLine()
+    if name and name ~= "UNKNOWN" and profFrame() and profFrame():IsShown() then return name end
+  end
+end
+
+local function hideProfession()
+  local f = profFrame()
+  if not f then return end
+  f:SetAlpha(0)
+  f:EnableMouse(false)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 4000, -4000)
+  hiddenProf = true
+end
+
+local releaseLater = CreateFrame("Frame")
+local function releaseProfession()
+  if not hiddenProf then return end
+  if InCombatLockdown() then
+    -- panels can't be closed in combat: close it as soon as the fight ends
+    releaseLater:RegisterEvent("PLAYER_REGEN_ENABLED")
+    releaseLater:SetScript("OnEvent", function(self) self:UnregisterAllEvents() releaseProfession() end)
+    return
+  end
+  hiddenProf = nil
+  local f = profFrame()
+  if C_TradeSkillUI and C_TradeSkillUI.CloseTradeSkill then pcall(C_TradeSkillUI.CloseTradeSkill) elseif CloseTradeSkill then pcall(CloseTradeSkill) end
+  if f then
+    if f:IsShown() then HideUIPanel(f) end
+    f:SetAlpha(1)
+    f:EnableMouse(true)
+  end
+end
+
+-- the spell that opens a profession's window, where it isn't the profession's own name
+local OPENS = { Mining = "Smelting" }
+local NO_WINDOW = { Fishing = true, Herbalism = true, Skinning = true }
+
+local function canMake(r)
+  local n = math.huge
+  for _, re in ipairs(r.r or {}) do n = math.min(n, math.floor(bagCount(re[1]) / re[2])) end
+  if n == math.huge then n = 0 end
+  return n
+end
+
+local function craft(r, count)
+  if not r or count < 1 then return end
+  local T = C_TradeSkillUI
+  if T and T.CraftRecipe and r.id then
+    T.CraftRecipe(r.id, count)
+    return
+  end
+  if DoTradeSkill and GetNumTradeSkills then
+    for i = 1, GetNumTradeSkills() do
+      if GetTradeSkillInfo(i) == r.name then DoTradeSkill(i, count) return end
+    end
+  end
+end
+
+local function flat(parent, w, text)
+  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  b:SetSize(w, 26)
+  if b.SetBackdrop then
+    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    b:SetBackdropColor(0.137, 0.145, 0.165, 1)
+    b:SetBackdropBorderColor(0.231, 0.243, 0.271, 1)
+  end
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.text:SetPoint("CENTER")
+  b.text:SetText(text or "")
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.06)
+  return b
+end
+
+local function buildCraftBar(d)
+  local bar = CreateFrame("Frame", nil, d)
+  bar:SetHeight(26)
+  bar:SetPoint("BOTTOMLEFT", 12, 34)
+  bar:SetPoint("BOTTOMRIGHT", -12, 34)
+  craftBar = bar
+
+  bar.all = flat(bar, 110, "Create All")
+  bar.all:SetPoint("LEFT")
+
+  bar.count = CreateFrame("EditBox", nil, bar, "BackdropTemplate")
+  bar.count:SetSize(44, 26)
+  bar.count:SetPoint("CENTER", -10, 0)
+  if bar.count.SetBackdrop then
+    bar.count:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    bar.count:SetBackdropColor(0.07, 0.075, 0.09, 1)
+    bar.count:SetBackdropBorderColor(0.231, 0.243, 0.271, 1)
+  end
+  bar.count:SetFontObject(GameFontHighlight)
+  bar.count:SetJustifyH("CENTER")
+  bar.count:SetNumeric(true)
+  bar.count:SetAutoFocus(false)
+  bar.count:SetMaxLetters(3)
+  bar.count:SetNumber(1)
+  bar.count:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  bar.count:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  bar.minus = flat(bar, 26, "<")
+  bar.minus:SetPoint("RIGHT", bar.count, "LEFT", -4, 0)
+  bar.minus:SetScript("OnClick", function() bar.count:SetNumber(math.max(1, bar.count:GetNumber() - 1)) end)
+  bar.plus = flat(bar, 26, ">")
+  bar.plus:SetPoint("LEFT", bar.count, "RIGHT", 4, 0)
+  bar.plus:SetScript("OnClick", function() bar.count:SetNumber(math.min(999, bar.count:GetNumber() + 1)) end)
+
+  -- Create is a secure button: while the profession is closed its click casts the profession to open it
+  bar.create = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate,BackdropTemplate")
+  bar.create:SetSize(110, 26)
+  bar.create:SetPoint("RIGHT")
+  if bar.create.SetBackdrop then
+    bar.create:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    bar.create:SetBackdropColor(0.122, 0.165, 0.22, 1)
+    bar.create:SetBackdropBorderColor(0.239, 0.482, 0.851, 1)
+  end
+  bar.create.text = bar.create:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  bar.create.text:SetPoint("CENTER")
+  bar.create:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  bar.create:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+  bar.create:RegisterForClicks("AnyUp", "AnyDown")
+  bar.create:HookScript("OnClick", function(self, _, down)
+    if down then return end
+    if self.mode == "craft" then craft(self.recipe, math.max(1, bar.count:GetNumber())) else wantHidden = true end
+  end)
+  bar.all:SetScript("OnClick", function(self)
+    if bar.create.mode == "craft" then craft(bar.create.recipe, canMake(bar.create.recipe)) end
+  end)
+
+  bar.note = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  bar.note:SetPoint("CENTER")
+end
+
+-- what the bar offers for the chosen recipe; attributes change only out of combat
+local function updateCraftBar(e, prof)
+  local bar = craftBar
+  if not bar then return end
+  local me = UnitName("player")
+  local mine = e and e.char and (", " .. e.char .. ","):find(", " .. me .. ",", 1, true)
+  local show = e and mine and not NO_WINDOW[prof]
+  bar.all:SetShown(show) bar.count:SetShown(show) bar.minus:SetShown(show) bar.plus:SetShown(show) bar.create:SetShown(show)
+  font(bar.note, true)
+  if not e then bar.note:SetText("") return end
+  if not mine then
+    bar.note:SetText(GREY .. "Log in as " .. (e.char or "?") .. " to craft this.|r")
+    return
+  end
+  bar.note:SetText("")
+  bar.create.recipe = e.r
+  local open = openProfession()
+  local n = canMake(e.r)
+  font(bar.all.text) font(bar.create.text) font(bar.minus.text) font(bar.plus.text)
+  bar.all.text:SetText("Create All [" .. n .. "]")
+  if InCombatLockdown() then return end
+  if open == prof then
+    bar.create.mode = "craft"
+    bar.create:SetAttribute("type", nil)
+    bar.create.text:SetText("Create")
+  else
+    bar.create.mode = "open"
+    bar.create:SetAttribute("type", "spell")
+    bar.create:SetAttribute("spell", OPENS[prof] or prof)
+    bar.create.text:SetText("Open " .. prof)
+  end
+end
+
+local tradeEvents = CreateFrame("Frame")
+for _, ev in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_CLOSE", "BAG_UPDATE_DELAYED" }) do pcall(tradeEvents.RegisterEvent, tradeEvents, ev) end
+tradeEvents:SetScript("OnEvent", function(_, ev)
+  if ev == "TRADE_SKILL_SHOW" and wantHidden then
+    wantHidden = nil
+    C_Timer.After(0, hideProfession)
+  elseif ev == "TRADE_SKILL_CLOSE" then
+    hiddenProf = nil
+    local f = profFrame()
+    if f then f:SetAlpha(1) f:EnableMouse(true) end
+  end
+  if ns.CraftsRefresh then C_Timer.After(0.1, ns.CraftsRefresh) end
+end)
+
 -- Building the window ---------------------------------------------------------
 
 local ACCENT = { 0.239, 0.482, 0.851 }
@@ -455,6 +652,7 @@ local function build()
   d.toBuyValue = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.hint = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.hint:SetPoint("BOTTOMLEFT", 12, 10)
+  buildCraftBar(d)
 
   -- the grip in the corner that resizes the window
   local grip = CreateFrame("Button", nil, win)
@@ -468,7 +666,7 @@ local function build()
   win:SetScript("OnSizeChanged", function() layout() refresh() end)
 
   win:SetScript("OnShow", function() layout() refresh() end)
-  win:HookScript("OnHide", function() win.results:Hide() win.search:ClearFocus() end)
+  win:HookScript("OnHide", function() win.results:Hide() win.search:ClearFocus() releaseProfession() end)
   win:Hide()
 end
 
@@ -603,7 +801,7 @@ refresh = function()
   d:Show()
   for _, child in ipairs({ d.icon, d.name, d.info, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint, d.totalLine }) do child:SetShown(e ~= nil) end
   for _, t in ipairs(d.tiles) do t:SetShown(e ~= nil) end
-  if not e then for _, m in ipairs(d.mats) do m:Hide() end return end
+  if not e then for _, m in ipairs(d.mats) do m:Hide() end updateCraftBar(nil) return end
   local r, c = e.r, e.c
   d.icon:SetTexture(itemIcon(r.out))
   font(d.name, false, true)
@@ -692,6 +890,7 @@ refresh = function()
   d.toBuy:SetPoint("TOPLEFT", 12, y - 8)
   d.toBuyValue:ClearAllPoints()
   d.toBuyValue:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + priceRight, y - 8)
+  updateCraftBar(e, current)
 end
 
 -- open a profession's tab with one recipe chosen and scrolled into view

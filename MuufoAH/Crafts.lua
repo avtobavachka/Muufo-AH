@@ -89,7 +89,13 @@ local craftBar
 local hiddenProf      -- true while we keep the profession window open and invisible
 local wantHidden      -- the next profession window that opens is ours to hide
 
-local function profFrame() return _G.ProfessionsFrame or _G.TradeSkillFrame end
+-- the profession window this client shows: the modern one or the classic one, whichever is open
+local function profFrame()
+  local pf, tf = _G.ProfessionsFrame, _G.TradeSkillFrame
+  if pf and pf:IsShown() then return pf end
+  if tf and tf:IsShown() then return tf end
+  return tf or pf
+end
 
 local function openProfession()
   local T = C_TradeSkillUI
@@ -268,7 +274,10 @@ for _, ev in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKIL
 tradeEvents:SetScript("OnEvent", function(_, ev)
   if ev == "TRADE_SKILL_SHOW" and wantHidden then
     wantHidden = nil
+    -- hide it at once and again a moment later, after the game has placed its panels
+    hideProfession()
     C_Timer.After(0, hideProfession)
+    C_Timer.After(0.2, hideProfession)
   elseif ev == "TRADE_SKILL_CLOSE" then
     hiddenProf = nil
     local f = profFrame()

@@ -33,7 +33,8 @@ jobs:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
           REGION: eu
-          HOUSE_MATCH: pvp horde
+          RULESET_ID: "1"
+          HOUSE_ID: "113"
           LAST_STAMP: ${{ steps.last.outputs.stamp }}
           OUT: ${{ runner.temp }}/Data.lua
         run: |

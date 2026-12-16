@@ -54,24 +54,98 @@ local function build()
   local L, R = 16, 300
   -- left column
   title(panel, "Font", L, -70)
-  local fontBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-  fontBtn:SetSize(200, 22)
-  fontBtn:SetPoint("TOPLEFT", L, -90)
-  fontBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  fontBtn.refresh = function()
-    local name = "Tooltip default"
-    for _, f in ipairs(ns.Fonts()) do if f.path == o().font then name = f.name end end
-    fontBtn:SetText(name .. "  (click to change)")
+  -- a drop-down where every font's name is written in that font
+  local function edge(f, r, g, b)
+    if f.SetBackdrop then
+      f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+      f:SetBackdropColor(r, g, b, 1)
+      f:SetBackdropBorderColor(0.35, 0.28, 0.12, 1)
+    end
   end
-  fontBtn:SetScript("OnClick", function(_, button)
+  local fontBtn = CreateFrame("Button", nil, panel, "BackdropTemplate")
+  fontBtn:SetSize(240, 24)
+  fontBtn:SetPoint("TOPLEFT", L, -90)
+  edge(fontBtn, 0.1, 0.1, 0.11)
+  fontBtn.text = fontBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  fontBtn.text:SetPoint("LEFT", 8, 0)
+  fontBtn.text:SetPoint("RIGHT", -22, 0)
+  fontBtn.text:SetJustifyH("LEFT")
+  fontBtn.text:SetWordWrap(false)
+  fontBtn.arrow = fontBtn:CreateTexture(nil, "OVERLAY")
+  fontBtn.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+  fontBtn.arrow:SetRotation(-math.pi / 2)
+  fontBtn.arrow:SetSize(14, 14)
+  fontBtn.arrow:SetPoint("RIGHT", -6, 0)
+  fontBtn:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  fontBtn:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.06)
+
+  local ROWS_SHOWN = 12
+  local drop = CreateFrame("Frame", nil, fontBtn, "BackdropTemplate")
+  drop:SetPoint("TOPLEFT", fontBtn, "BOTTOMLEFT", 0, -2)
+  drop:SetSize(240, ROWS_SHOWN * 22 + 6)
+  drop:SetFrameStrata("FULLSCREEN_DIALOG")
+  edge(drop, 0.07, 0.07, 0.08)
+  drop:Hide()
+  drop.offset = 0
+  drop.rows = {}
+  for i = 1, ROWS_SHOWN do
+    local r = CreateFrame("Button", nil, drop)
+    r:SetHeight(22)
+    r:SetPoint("TOPLEFT", 3, -3 - (i - 1) * 22)
+    r:SetPoint("TOPRIGHT", -3, -3 - (i - 1) * 22)
+    r:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+    r.sel = r:CreateTexture(nil, "BACKGROUND")
+    r.sel:SetAllPoints()
+    r.sel:SetColorTexture(0.165, 0.137, 0.086, 1)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r.text:SetPoint("LEFT", 6, 0)
+    r.text:SetPoint("RIGHT", -6, 0)
+    r.text:SetJustifyH("LEFT")
+    r.text:SetWordWrap(false)
+    r:SetScript("OnClick", function(self)
+      o().font = self.path
+      drop:Hide()
+      refreshAll()
+    end)
+    drop.rows[i] = r
+  end
+  local function fill()
     local list = ns.Fonts()
-    local at = 1
-    for i, f in ipairs(list) do if f.path == o().font then at = i end end
-    at = at + (button == "RightButton" and -1 or 1)
-    if at > #list then at = 1 elseif at < 1 then at = #list end
-    o().font = list[at].path
-    refreshAll()
+    drop.offset = math.max(0, math.min(drop.offset, #list - ROWS_SHOWN))
+    local _, size, flags = GameFontHighlight:GetFont()
+    for i, r in ipairs(drop.rows) do
+      local f = list[drop.offset + i]
+      if f then
+        r.path = f.path
+        local ok = pcall(r.text.SetFont, r.text, f.path or (GameTooltipText:GetFont()), 14, flags)
+        if not ok then r.text:SetFontObject(GameFontHighlight) end
+        r.text:SetText(f.name)
+        r.sel:SetShown(f.path == o().font)
+        r:Show()
+      else
+        r:Hide()
+      end
+    end
+  end
+  drop:EnableMouseWheel(true)
+  drop:SetScript("OnMouseWheel", function(_, delta) drop.offset = drop.offset - delta * 3 fill() end)
+  fontBtn:SetScript("OnClick", function()
+    if drop:IsShown() then drop:Hide() return end
+    local list = ns.Fonts()
+    drop.offset = 0
+    for i, f in ipairs(list) do if f.path == o().font then drop.offset = math.max(0, i - 4) end end
+    fill()
+    drop:Show()
   end)
+  panel:HookScript("OnHide", function() drop:Hide() end)
+  fontBtn.refresh = function()
+    local name, path = "Tooltip default", nil
+    for _, f in ipairs(ns.Fonts()) do if f.path == o().font then name, path = f.name, f.path end end
+    local _, _, flags = GameFontHighlight:GetFont()
+    if not pcall(fontBtn.text.SetFont, fontBtn.text, path or (GameTooltipText:GetFont()), 14, flags) then fontBtn.text:SetFontObject(GameFontHighlight) end
+    fontBtn.text:SetText(name)
+  end
   controls[#controls + 1] = fontBtn
 
   local size = CreateFrame("Slider", nil, panel, "BackdropTemplate")

@@ -59,9 +59,15 @@ local function recipesOf(prof)
   local byOut, out = {}, {}
   for char, profs in pairs(MuufoAHDB.recipes) do
     for _, r in pairs(profs[prof] or {}) do
-      if r.out and not byOut[r.out] then
-        byOut[r.out] = true
-        out[#out + 1] = { r = r, c = ns.Craft(r), char = char:match("^[^-]+") }
+      if r.out then
+        local e = byOut[r.out]
+        if e then
+          e.char = e.char .. ", " .. char:match("^[^-]+")
+        else
+          e = { r = r, c = ns.Craft(r), char = char:match("^[^-]+") }
+          byOut[r.out] = e
+          out[#out + 1] = e
+        end
       end
     end
   end
@@ -454,7 +460,8 @@ local function setCards()
       local n = 0
       for _ in pairs(rs) do n = n + 1 end
       counts[prof] = (counts[prof] or 0) + n
-      owners[prof] = owners[prof] and (owners[prof] .. ", " .. char:match("^[^-]+")) or char:match("^[^-]+")
+      owners[prof] = owners[prof] or {}
+      table.insert(owners[prof], { name = char:match("^[^-]+"), n = n })
     end
   end
   -- the boxes share the window's width, so they never run past its edge
@@ -479,6 +486,13 @@ local function setCards()
       c.sub:SetJustifyH("LEFT")
       c.sub:SetWordWrap(false)
       c:SetScript("OnClick", function(self) current, selectedOut, offset = self.prof, nil, 0 refresh() end)
+      c:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(self.prof)
+        for _, w in ipairs(self.who or {}) do GameTooltip:AddDoubleLine(w.name, w.n .. " recipes", 1, 1, 1, 0.6, 0.62, 0.66) end
+        GameTooltip:Show()
+      end)
+      c:SetScript("OnLeave", function() GameTooltip:Hide() end)
       win.cards[i] = c
     end
     c.prof = prof
@@ -488,7 +502,12 @@ local function setCards()
     c.icon:SetTexture((MuufoAHDB.profIcons and MuufoAHDB.profIcons[prof]) or FALLBACK_ICON[prof] or 134400)
     font(c.name) font(c.sub, true)
     c.name:SetText((on and "|cffffffff" or "|cffdfe2e6") .. prof .. "|r")
-    c.sub:SetText(GREY .. (owners[prof] or "?") .. " · " .. (counts[prof] or 0) .. " recipes|r")
+    -- one character: its name; more: how many, and the names in the box's tooltip
+    local who = owners[prof] or {}
+    table.sort(who, function(a, b) return a.name < b.name end)
+    c.who = who
+    local label = (#who == 1) and who[1].name or (#who .. " characters")
+    c.sub:SetText(GREY .. label .. " · " .. (counts[prof] or 0) .. " recipes|r")
     c:SetWidth(cw)
     c.name:SetPoint("RIGHT", c, "RIGHT", -6, 0)
     c.name:SetJustifyH("LEFT")

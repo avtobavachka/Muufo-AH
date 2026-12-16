@@ -250,6 +250,23 @@ function ns.ShowButton()
   button:SetPoint("TOPLEFT", frame, "TOPRIGHT", 4, -24)
   button:SetFrameStrata("HIGH")
   button:Show()
+  if not button.crafts then
+    local c = CreateFrame("Button", nil, button)
+    c:SetSize(32, 32)
+    c:SetPoint("TOP", button, "BOTTOM", 0, -6)
+    local icon = c:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_02")
+    c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    c:SetScript("OnClick", function() ns.ToggleCrafts() end)
+    c:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Best crafts")
+      GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button.crafts = c
+  end
   ns.RefreshButton()
 end
 

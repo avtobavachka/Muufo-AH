@@ -6,7 +6,7 @@ ns.AH_CUT = 0.05
 ns.DEFAULTS = {
   font = nil,          -- nil: the tooltip's own font
   fontSize = 13,
-  lines = { ah = true, listings = true, disenchant = true, vendor = true, best = true, crafts = true },
+  lines = { ah = true, listings = true, disenchant = true, vendor = true, best = true },
   window = { listProfit = true, reagentPrices = true },
   money = "coins",     -- "coins" or "letters"
 }
@@ -156,4 +156,11 @@ f:SetScript("OnEvent", function(_, event, arg)
 end)
 
 SLASH_MUUFOAH1 = "/muuah"
-SlashCmdList.MUUFOAH = function() if ns.OpenOptions then ns.OpenOptions() end end
+SlashCmdList.MUUFOAH = function(msg)
+  msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+  if msg == "crafts" then
+    if ns.ToggleCrafts then ns.ToggleCrafts() end
+  elseif ns.OpenOptions then
+    ns.OpenOptions()
+  end
+end

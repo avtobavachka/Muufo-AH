@@ -104,7 +104,7 @@ local function build()
   title(panel, "Tooltip lines", L, -180)
   local rows = {
     { "AH price", "ah" }, { "Listings and age", "listings" }, { "Disenchant value", "disenchant" },
-    { "Vendor price", "vendor" }, { "Best choice", "best" }, { "Crafts from this material", "crafts" },
+    { "Vendor price", "vendor" }, { "Best choice", "best" },
   }
   for i, r in ipairs(rows) do
     controls[#controls + 1] = check(panel, r[1], L, -196 - (i - 1) * 24,

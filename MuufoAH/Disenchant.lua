@@ -17,17 +17,21 @@ local DE = {
   { 55, ILLUSION, 1.5, 16203, 1.5, 14344 }, -- Greater Eternal Essence, Large Brilliant Shard
   { 60, ILLUSION, 3.5, 16203, 2,   14344 },
 }
-local SHORT = {
+local NAME = {
   [10940] = "Strange Dust", [11083] = "Soul Dust", [11137] = "Vision Dust", [11176] = "Dream Dust", [16204] = "Illusion Dust",
-  [10938] = "Lesser Magic", [10939] = "Greater Magic", [10998] = "Lesser Astral", [11082] = "Greater Astral",
-  [11134] = "Lesser Mystic", [11135] = "Greater Mystic", [11174] = "Lesser Nether", [11175] = "Greater Nether",
-  [16202] = "Lesser Eternal", [16203] = "Greater Eternal",
-  [10978] = "Small Glimmering", [11084] = "Large Glimmering", [11138] = "Small Glowing", [11139] = "Large Glowing",
-  [11177] = "Small Radiant", [11178] = "Large Radiant", [14343] = "Small Brilliant", [14344] = "Large Brilliant",
+  [10938] = "Lesser Magic Essence", [10939] = "Greater Magic Essence", [10998] = "Lesser Astral Essence",
+  [11082] = "Greater Astral Essence", [11134] = "Lesser Mystic Essence", [11135] = "Greater Mystic Essence",
+  [11174] = "Lesser Nether Essence", [11175] = "Greater Nether Essence", [16202] = "Lesser Eternal Essence",
+  [16203] = "Greater Eternal Essence",
+  [10978] = "Small Glimmering Shard", [11084] = "Large Glimmering Shard", [11138] = "Small Glowing Shard",
+  [11139] = "Large Glowing Shard", [11177] = "Small Radiant Shard", [11178] = "Large Radiant Shard",
+  [14343] = "Small Brilliant Shard", [14344] = "Large Brilliant Shard",
 }
+-- the average counts above, as the range the game drops
+local RANGE = { [1.5] = "1-2", [2] = "1-3", [2.5] = "2-3", [3.5] = "2-5", [5] = "4-6" }
 local NO_DE = { INVTYPE_BODY = true, INVTYPE_TABARD = true, INVTYPE_BAG = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true }
 
--- value in copper and the breakdown text, or nil when the item cannot be disenchanted or its parts have no price
+-- value in copper and the breakdown lines { text, percent }, or nil when the item cannot be disenchanted or its parts have no price
 function ns.Disenchant(itemID)
   if type(itemID) ~= "number" then return nil end
   local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -44,7 +48,7 @@ function ns.Disenchant(itemID)
   if quality == 3 then
     local p = row[6] and ns.AH(row[6])
     if not p then return nil end
-    return p, (SHORT[row[6]] or "Shard") .. " Shard 100%"
+    return p, { { NAME[row[6]] or "Shard", 100 } }
   end
 
   local dust, ess, shard = 0.75, 0.20, row[6] and 0.05 or 0
@@ -55,9 +59,9 @@ function ns.Disenchant(itemID)
   local total = dust * row[3] * pd + ess * row[5] * pe + (ps and shard * ps or 0)
   if total <= 0 then return nil end
   local parts = {
-    ("%s %d%%"):format(SHORT[row[2]], dust * 100),
-    ("%s %d%%"):format(SHORT[row[4]], ess * 100),
+    { (RANGE[row[3]] or "") .. " " .. NAME[row[2]], dust * 100 },
+    { (RANGE[row[5]] or "") .. " " .. NAME[row[4]], ess * 100 },
   }
-  if row[6] then parts[#parts + 1] = ("Shard %d%%"):format(shard * 100) end
-  return math.floor(total + 0.5), table.concat(parts, " · ")
+  if row[6] then parts[#parts + 1] = { NAME[row[6]], shard * 100 } end
+  return math.floor(total + 0.5), parts
 end

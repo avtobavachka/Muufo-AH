@@ -37,11 +37,6 @@ local function note(tip, text) -- a small grey line, right-aligned
   styleLast(tip, true)
 end
 
-local function noteLeft(tip, text)
-  tip:AddLine(GREY .. text .. R)
-  styleLast(tip, true)
-end
-
 local function inProfessionWindow(tip)
   local owner = tip.GetOwner and tip:GetOwner()
   local pf, tf = _G.ProfessionsFrame, _G.TradeSkillFrame
@@ -78,7 +73,6 @@ local function add(tip, data)
   local de, deParts = ns.Disenchant(id)
   local vendor = ns.VendorSell(id)
   local making = dedupe(ns.RecipesMaking(id))
-  local using = dedupe(ns.RecipesUsing(id))
   local compact = inProfessionWindow(tip) and #making > 0 and not shift
 
   -- which of the three pays most: the auction after its cut, disenchanting or the vendor
@@ -109,7 +103,12 @@ local function add(tip, data)
     if o.lines.disenchant and de then
       sep()
       line(tip, label("Disenchant", "de"), WHITE .. ns.Money(de) .. R)
-      if deParts and shift then note(tip, deParts) end
+      if deParts and shift then
+        for _, part in ipairs(deParts) do
+          tip:AddDoubleLine(GREY .. "  " .. part[1] .. R, GREY .. math.floor(part[2] + 0.5) .. "%" .. R)
+          styleLast(tip, true)
+        end
+      end
     end
     if o.lines.vendor and vendor then
       sep()
@@ -141,19 +140,6 @@ local function add(tip, data)
     elseif c.cost then
       sep()
       line(tip, WHITE .. "Cost to make" .. R, WHITE .. ns.Money(c.cost) .. R)
-    end
-  end
-
-  -- a material: what it fetches when crafted into something, after the cut
-  if o.lines.crafts and #using > 0 and not compact then
-    local shown = 0
-    for _, e in ipairs(using) do
-      if e.c.net and shown < 3 then
-        if shown == 0 then sep() noteLeft(tip, "Craft, after 5% cut:") end
-        local col = (e.c.profit == nil) and WHITE or (e.c.profit >= 0 and GREEN or RED)
-        line(tip, col .. (e.r.name or "?") .. R, col .. ns.Money(e.c.net) .. R)
-        shown = shown + 1
-      end
     end
   end
 

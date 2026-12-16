@@ -13,4 +13,6 @@ Disenchant.lua
 Recipes.lua
 Tooltip.lua
 Professions.lua
+Crafts.lua
+Minimap.lua
 Options.lua

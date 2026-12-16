@@ -89,6 +89,13 @@ function ns.ReadOpenProfession()
   if not (ok and prof) then ok, prof, list = pcall(readClassic) end
   if not (ok and prof and list and next(list)) then return end
   local char = me()
+  MuufoAHDB.profIcons = MuufoAHDB.profIcons or {}
+  if GetProfessions and GetProfessionInfo then
+    for _, idx in pairs({ GetProfessions() }) do
+      local name, icon = GetProfessionInfo(idx)
+      if name and icon then MuufoAHDB.profIcons[name] = icon end
+    end
+  end
   MuufoAHDB.recipes[char] = MuufoAHDB.recipes[char] or {}
   MuufoAHDB.recipes[char][prof] = list
   reindex()

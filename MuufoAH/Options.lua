@@ -3,6 +3,7 @@ local _, ns = ...
 
 local panel = CreateFrame("Frame")
 panel.name = ns.name
+panel:Hide() -- shown by the settings or by /muuopt; it is built the first time it shows
 local category
 
 local function title(parent, text, x, y)
@@ -287,6 +288,9 @@ function ns.OpenOptions()
   panel:SetParent(optWin)
   panel:ClearAllPoints()
   panel:SetAllPoints(optWin)
+  -- built here too: a panel already shown gets no OnShow, and the window would stay empty
+  if not panel.built then build() panel.built = true end
   panel:Show()
+  refreshAll()
   optWin:Show()
 end

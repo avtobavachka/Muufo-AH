@@ -27,7 +27,7 @@ local function itemName(id, fallback)
     elseif C_Item and C_Item.RequestLoadItemDataByID then
       C_Item.RequestLoadItemDataByID(id)
     end
-    n = GetItemInfo(id)
+    n = ns.ItemInfo(id)
   end
   return n or fallback or ("item " .. id)
 end
@@ -725,7 +725,7 @@ local function build()
     -- Shift+click: search it on the open auction house; with the auction house closed, link it in chat
     m:SetScript("OnClick", function(self)
       if not (self.itemID and IsShiftKeyDown()) then return end
-      local name, link = GetItemInfo(self.itemID)
+      local name, link = ns.ItemInfo(self.itemID)
       name = name or ((C_Item and C_Item.GetItemNameByID) and C_Item.GetItemNameByID(self.itemID))
       if not name then return end
       local ah = _G.AuctionHouseFrame

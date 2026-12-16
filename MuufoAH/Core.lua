@@ -22,6 +22,20 @@ local function fill(dst, src)
   end
 end
 
+-- This client keeps some item and merchant calls only under C_Item / C_MerchantFrame: one name for each.
+ns.ItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local function merchantItem(i) -- price, quantity, numAvailable, extendedCost
+  if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+    local m = C_MerchantFrame.GetItemInfo(i)
+    if m then return m.price, m.stackCount, m.numAvailable, m.hasExtendedCost end
+    return nil
+  end
+  if GetMerchantItemInfo then
+    local _, _, price, quantity, numAvailable, _, _, extendedCost = GetMerchantItemInfo(i)
+    return price, quantity, numAvailable, extendedCost
+  end
+end
+
 function ns.DB() return MuufoAHDB end
 function ns.Opt() return MuufoAHDB.options end
 
@@ -123,8 +137,7 @@ function ns.CostOf(itemID)
 end
 
 function ns.VendorSell(itemID)
-  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  local sell = select(11, info(itemID))
+  local sell = select(11, ns.ItemInfo(itemID))
   if sell and sell > 0 then return sell end
 end
 
@@ -187,7 +200,7 @@ f:SetScript("OnEvent", function(_, event, arg)
     for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
       local link = GetMerchantItemLink(i)
       local id = link and tonumber(link:match("item:(%d+)"))
-      local _, _, price, quantity, numAvailable, _, _, extendedCost = GetMerchantItemInfo(i)
+      local price, quantity, numAvailable, extendedCost = merchantItem(i)
       if id and price and price > 0 and not extendedCost and (numAvailable or -1) == -1 then
         MuufoAHDB.vendorBuy[id] = math.floor(price / math.max(quantity or 1, 1) + 0.5)
       end

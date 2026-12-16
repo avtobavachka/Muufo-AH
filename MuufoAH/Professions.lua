@@ -95,6 +95,18 @@ local function hookModern()
       setFont(frame.muufoProfit, true)
       local on = ns.Opt().window.listProfit and info and info.recipeID
       frame.muufoProfit:SetText(on and profitText(ns.RecipeByID(info.recipeID)) or "")
+      -- the recipe's name (and the game's [count] after it) stop short of the profit, cut with "..."
+      local label = frame.Label
+      if label and label.GetLeft and frame:GetLeft() and label:GetLeft() then
+        local count = frame.Count
+        local countW = (count and count:IsShown() and (count:GetText() or "") ~= "") and (count:GetStringWidth() + 6) or 0
+        local profitW = (frame.muufoProfit:GetText() or "") ~= "" and (frame.muufoProfit:GetStringWidth() + 12) or 6
+        local room = frame:GetRight() - label:GetLeft() - countW - profitW
+        if room > 20 then
+          label:SetWordWrap(false)
+          if label:GetUnboundedStringWidth() > room then label:SetWidth(room) end
+        end
+      end
     end, ns, true)
   end
 

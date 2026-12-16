@@ -13,7 +13,21 @@ In the profession window you see the profit beside every recipe, and the prices 
 
 In the game: **/muuopt** opens the options, **/muucraft** the Best crafts window.
 
-## Install (step by step)
+## Install (one command)
+
+1. Press the **Windows** key, type **PowerShell** and open it.
+2. Paste this line and press **Enter**:
+
+   ```
+   irm https://raw.githubusercontent.com/avtobavachka/Muufo-AH/main/install.ps1 | iex
+   ```
+
+3. When it says **Done**, start the game (or exit it fully and start it again) and tick **Muufo AH** under
+   AddOns on the character screen.
+
+Run the same line again to update the addon.
+
+## Install by hand (step by step)
 
 1. **Download** [MuufoAH.zip](https://github.com/avtobavachka/muufo-ah/releases/download/latest/MuufoAH.zip).
 2. **Open your WoW addons folder.** It is usually

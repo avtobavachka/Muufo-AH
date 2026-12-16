@@ -428,9 +428,23 @@ local function build()
       GameTooltip:Show()
     end)
     m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Shift+click: search it on the open auction house; with the auction house closed, link it in chat
     m:SetScript("OnClick", function(self)
-      local _, link = GetItemInfo(self.itemID)
-      if link and IsModifiedClick() then HandleModifiedItemClick(link) end
+      if not (self.itemID and IsShiftKeyDown()) then return end
+      local name, link = GetItemInfo(self.itemID)
+      name = name or ((C_Item and C_Item.GetItemNameByID) and C_Item.GetItemNameByID(self.itemID))
+      if not name then return end
+      local ah = _G.AuctionHouseFrame
+      if ah and ah:IsShown() and ah.SearchBar then
+        local bar = ah.SearchBar
+        if bar.SearchBox then bar.SearchBox:SetText(name) end
+        if bar.StartSearch then bar:StartSearch() end
+      elseif _G.AuctionFrame and _G.AuctionFrame:IsShown() and _G.BrowseName then
+        _G.BrowseName:SetText(name)
+        if _G.AuctionFrameBrowse_Search then _G.AuctionFrameBrowse_Search() end
+      elseif link and ChatEdit_InsertLink then
+        ChatEdit_InsertLink(link)
+      end
     end)
     d.mats[i] = m
   end

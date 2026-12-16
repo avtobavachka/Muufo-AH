@@ -314,6 +314,12 @@ local function build()
     b.zebra = b:CreateTexture(nil, "BACKGROUND", nil, -2)
     b.zebra:SetAllPoints()
     b.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0)
+    -- a faint line under each row
+    b.div = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+    b.div:SetPoint("BOTTOMLEFT", 6, 0)
+    b.div:SetPoint("BOTTOMRIGHT", -6, 0)
+    b.div:SetHeight(1)
+    b.div:SetColorTexture(1, 1, 1, 0.06)
     -- the chosen row: a clear blue box with a bar on its left
     b.sel = b:CreateTexture(nil, "BACKGROUND", nil, -1)
     b.sel:SetAllPoints()

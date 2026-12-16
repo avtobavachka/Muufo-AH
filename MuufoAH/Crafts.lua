@@ -1,5 +1,5 @@
 -- The Best crafts window: every recipe your characters know, one tab per profession, sorted by what it
--- earns when every material is bought on the auction house. /muuah crafts, or the button on the AH.
+-- earns when every material is bought on the auction house. /muucraft, the minimap button or the button on the AH.
 local _, ns = ...
 
 local GREEN, RED, GREY, WHITE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea"

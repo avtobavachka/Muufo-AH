@@ -160,10 +160,15 @@ f:SetScript("OnEvent", function(_, event, arg)
   end
 end)
 
+-- /muuopt the options, /muucraft Best crafts (/muuah still works for both: /muuah, /muuah crafts)
+SLASH_MUUFOOPT1 = "/muuopt"
+SlashCmdList.MUUFOOPT = function() if ns.OpenOptions then ns.OpenOptions() end end
+SLASH_MUUFOCRAFT1 = "/muucraft"
+SlashCmdList.MUUFOCRAFT = function() if ns.ToggleCrafts then ns.ToggleCrafts() end end
 SLASH_MUUFOAH1 = "/muuah"
 SlashCmdList.MUUFOAH = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
-  if msg == "crafts" then
+  if msg == "crafts" or msg == "craft" then
     if ns.ToggleCrafts then ns.ToggleCrafts() end
   elseif ns.OpenOptions then
     ns.OpenOptions()

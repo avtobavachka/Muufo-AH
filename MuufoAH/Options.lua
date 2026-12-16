@@ -1,4 +1,4 @@
--- The options panel: Options -> AddOns -> Muufo AH, or /muuah.
+-- The options panel: Options -> AddOns -> Muufo AH, or /muuopt.
 local _, ns = ...
 
 local panel = CreateFrame("Frame")
@@ -52,7 +52,7 @@ local function build()
   head:SetText(ns.name)
   local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   sub:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2)
-  sub:SetText("/muuah")
+  sub:SetText("/muuopt  ·  /muucraft")
 
   local L, R = 16, 300
   -- left column
@@ -248,7 +248,7 @@ ns.OnReady = function()
   end
 end
 
--- /muuah and the gear open the options in a window of our own: the game's settings panel refuses to be
+-- /muuopt and the gear open the options in a window of our own: the game's settings panel refuses to be
 -- opened by an addon in this client (ADDON_ACTION_BLOCKED). Options -> AddOns -> Muufo AH still works.
 local optWin
 function ns.OpenOptions()

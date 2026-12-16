@@ -215,7 +215,7 @@ local function build()
   d.info:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
   d.tiles = {}
   for i = 1, 3 do
-    local t = box(d, 0.125, 0.133, 0.153, 0.125, 0.133, 0.153)
+    local t = box(d, 0.153, 0.161, 0.184, 0.231, 0.243, 0.271)
     t:SetHeight(42)
     t.label = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     t.label:SetPoint("TOPLEFT", 8, -6)

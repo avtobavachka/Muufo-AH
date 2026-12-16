@@ -21,10 +21,10 @@ Type **/muuah** in the game for the options.
    `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`.
 3. **Unzip** MuufoAH.zip into that folder. You must end up with a folder named `MuufoAH` directly inside
    `AddOns`, and inside it a file named `MuufoAH.toc`. Not `AddOns\MuufoAH\MuufoAH\...`.
-4. **Open the `MuufoAH` folder and double-click `Setup.bat`.** A black window opens, downloads the prices
+4. **Open the `MuufoAH` folder and double-click `StartMe.bat`.** A black window opens, downloads the prices
    and says **Done**. Press any key to close it.
    - If Windows says *"Windows protected your PC"*: click **More info**, then **Run anyway**.
-   - If it says it *could not create the update task*: right-click `Setup.bat`, choose
+   - If it says it *could not create the update task*: right-click `StartMe.bat`, choose
      **Run as administrator**.
 5. **Start the game** (or, if it is already running, exit it fully and start it again: a new addon is only
    found at start). On the character screen click **AddOns** and make sure **Muufo AH** is ticked.
@@ -48,6 +48,6 @@ Double-click `Uninstall.bat` in the `MuufoAH` folder (it stops the downloads), t
 ## How it works
 
 A GitHub job (`.github/workflows/prices.yml`) fetches the PvP Horde auction house of WoW: Forever from
-Blizzard's API every 15 minutes and publishes it as `Data.lua` on the branch `data`. `Setup.bat` creates a
+Blizzard's API every 15 minutes and publishes it as `Data.lua` on the branch `data`. `StartMe.bat` creates a
 Windows task that downloads that file into the addon folder. Nothing on your PC talks to Blizzard, and no
 key is needed on your PC.

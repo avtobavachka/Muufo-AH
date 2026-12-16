@@ -1,4 +1,4 @@
-# Downloads the newest Muufo AH prices into the addon's Data.lua. Run by Setup.bat now and by
+# Downloads the newest Muufo AH prices into the addon's Data.lua. Run by StartMe.bat now and by
 # Windows Task Scheduler every 15 minutes; it downloads only when the prices changed.
 $ErrorActionPreference = 'Stop'
 $tools = Split-Path -Parent $MyInvocation.MyCommand.Path

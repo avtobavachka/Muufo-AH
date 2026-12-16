@@ -135,7 +135,7 @@ local function build()
     local n = 0
     if d and d.p then for _ in pairs(d.p) do n = n + 1 end end
     if not d then
-      dataText:SetText("|cffff4d4dNo prices yet.|r Run Setup.bat in the addon folder,\nthen /reload.")
+      dataText:SetText("|cffff4d4dNo prices yet.|r Run StartMe.bat in the addon folder,\nthen /reload.")
     else
       dataText:SetText(("House: %s\nLast update: %s\nItems priced: %d"):format(d.house or "?", ns.AgeText() or "?", n))
     end

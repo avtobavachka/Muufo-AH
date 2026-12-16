@@ -17,7 +17,11 @@ local list = {}
 
 local function itemName(id, fallback)
   local n = ((C_Item and C_Item.GetItemNameByID) or GetItemInfo)(id)
-  return n or fallback or ("item " .. id)
+  if not n and C_Item and C_Item.RequestLoadItemDataByID then
+    -- the game hasn't seen this item yet: ask for it; GET_ITEM_INFO_RECEIVED draws the window again
+    C_Item.RequestLoadItemDataByID(id)
+  end
+  return n or fallback or "..."
 end
 local function itemIcon(id) return ((C_Item and C_Item.GetItemIconByID) or GetItemIcon)(id) or 134400 end
 local function qualityColor(id)
@@ -449,7 +453,7 @@ refresh = function()
   end
   local n = r.r and #r.r or 0
   font(d.toBuy) font(d.toBuyValue)
-  d.toBuy:SetText(WHITE .. "Still to buy|r")
+  d.toBuy:SetText(WHITE .. "To buy (not in your bags)|r")
   d.toBuyValue:SetText(unknown and (GREY .. "?|r") or (WHITE .. ns.Money(toBuy) .. "|r"))
 
   -- the two number columns sit right after the longest material name, not at the pane's far edge

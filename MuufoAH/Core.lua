@@ -101,14 +101,16 @@ function ns.Money(copper, signed)
   copper = math.floor(copper + 0.5)
   -- above one gold the copper changes nothing you decide: drop it
   if copper >= GOLD then copper = math.floor(copper / SILVER + 0.5) * SILVER end
-  if ns.Opt().money == "coins" and GetCoinTextureString then
-    return sign .. GetCoinTextureString(copper)
+  local g, sv, c = math.floor(copper / GOLD), math.floor((copper % GOLD) / SILVER), copper % SILVER
+  local coins = ns.Opt().money == "coins"
+  local function part(n, letter, icon)
+    if coins then return n .. "|TInterface\\MoneyFrame\\" .. icon .. ":0:0:2:0|t" end
+    return n .. letter
   end
-  local g, s, c = math.floor(copper / GOLD), math.floor((copper % GOLD) / SILVER), copper % SILVER
   local parts = {}
-  if g > 0 then parts[#parts + 1] = g .. "g" end
-  if s > 0 then parts[#parts + 1] = s .. "s" end
-  if c > 0 or #parts == 0 then parts[#parts + 1] = c .. "c" end
+  if g > 0 then parts[#parts + 1] = part(g, "g", "UI-GoldIcon") end
+  if sv > 0 then parts[#parts + 1] = part(sv, "s", "UI-SilverIcon") end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = part(c, "c", "UI-CopperIcon") end
   return sign .. table.concat(parts, " ")
 end
 

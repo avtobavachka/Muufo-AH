@@ -335,6 +335,8 @@ local function updateCraftBar(e, prof)
     end
     bar.create.text:SetText("Open " .. prof)
   end
+  -- the button grows with its text ("Open Blacksmithing" is wider than "Create")
+  bar.create:SetWidth(math.max(110, math.ceil(bar.create.text:GetStringWidth()) + 24))
 end
 
 local castEvents = CreateFrame("Frame")

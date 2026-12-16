@@ -18,7 +18,9 @@ try {
   $m = [regex]::Match($text, '([0-9a-f]{40}) refs/heads/data')
   if (-not $m.Success) { Write-Log 'failed: no data branch'; exit 1 }
   $sha = $m.Groups[1].Value
-  if ((Test-Path $shaFile) -and (Test-Path $target) -and ((Get-Content $shaFile -Raw).Trim() -eq $sha)) { Write-Log 'unchanged'; exit 0 }
+  # unchanged only when the file on disk is a real price file (an update of the addon puts back an empty one)
+  $real = (Test-Path $target) -and ((Get-Content $target -TotalCount 1) -match '^MuufoAH_PriceData = \{')
+  if ($real -and (Test-Path $shaFile) -and ((Get-Content $shaFile -Raw).Trim() -eq $sha)) { Write-Log 'unchanged'; exit 0 }
 
   $r = Invoke-WebRequest -Uri "https://raw.githubusercontent.com/$repo/$sha/Data.lua" -UseBasicParsing -TimeoutSec 120
   $bytes = $r.RawContentStream.ToArray()

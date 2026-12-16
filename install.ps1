@@ -48,7 +48,9 @@ try {
   Expand-Archive -Path $zip -DestinationPath $tmp -Force
   $target = Join-Path $addons 'MuufoAH'
   New-Item -ItemType Directory -Force -Path $target | Out-Null
-  Copy-Item -Path (Join-Path $tmp 'MuufoAH\*') -Destination $target -Recurse -Force
+  # the downloaded prices stay: an update copies everything but the empty Data.lua
+  $keepPrices = Test-Path (Join-Path $target 'Data.lua')
+  Copy-Item -Path (Join-Path $tmp 'MuufoAH\*') -Destination $target -Recurse -Force -Exclude $(if ($keepPrices) { 'Data.lua' } else { @() })
   Get-ChildItem -Path $target -Recurse | Unblock-File -ErrorAction SilentlyContinue
 } finally {
   Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue

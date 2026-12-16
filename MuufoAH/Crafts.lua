@@ -188,8 +188,19 @@ local function buildCraftBar(d)
   bar:SetPoint("BOTTOMRIGHT", -12, 34)
   craftBar = bar
 
-  bar.all = flat(bar, 110, "Create All")
+  bar.all = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate,BackdropTemplate")
+  bar.all:SetSize(120, 26)
   bar.all:SetPoint("LEFT")
+  if bar.all.SetBackdrop then
+    bar.all:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    bar.all:SetBackdropColor(0.137, 0.145, 0.165, 1)
+    bar.all:SetBackdropBorderColor(0.231, 0.243, 0.271, 1)
+  end
+  bar.all.text = bar.all:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  bar.all.text:SetPoint("CENTER")
+  bar.all:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  bar.all:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.06)
+  bar.all:RegisterForClicks("AnyUp", "AnyDown")
 
   bar.count = CreateFrame("EditBox", nil, bar, "BackdropTemplate")
   bar.count:SetSize(44, 26)
@@ -232,8 +243,14 @@ local function buildCraftBar(d)
     if down then return end
     if self.mode == "craft" then craft(self.recipe, math.max(1, bar.count:GetNumber())) else wantHidden = true end
   end)
-  bar.all:SetScript("OnClick", function(self)
-    if bar.create.mode == "craft" then craft(bar.create.recipe, canMake(bar.create.recipe)) end
+  bar.all:HookScript("OnClick", function(self, _, down)
+    if down then return end
+    if bar.create.mode == "craft" then
+      local n = canMake(bar.create.recipe)
+      if n > 0 then bar.count:SetNumber(n) craft(bar.create.recipe, n) end
+    else
+      wantHidden = true
+    end
   end)
 
   bar.note = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -307,12 +324,15 @@ local function updateCraftBar(e, prof)
   if InCombatLockdown() then return end
   if open == prof then
     bar.create.mode = "craft"
-    bar.create:SetAttribute("type", nil)
+    for _, b in ipairs({ bar.create, bar.all }) do b:SetAttribute("type", nil) end
     bar.create.text:SetText("Create")
   else
+    -- either button's first click opens the profession out of sight
     bar.create.mode = "open"
-    bar.create:SetAttribute("type", "spell")
-    bar.create:SetAttribute("spell", OPENS[prof] or prof)
+    for _, b in ipairs({ bar.create, bar.all }) do
+      b:SetAttribute("type", "spell")
+      b:SetAttribute("spell", OPENS[prof] or prof)
+    end
     bar.create.text:SetText("Open " .. prof)
   end
 end

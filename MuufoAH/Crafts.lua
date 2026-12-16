@@ -153,6 +153,123 @@ local function build()
   local gear = flatButton("Interface\\Buttons\\UI-OptionsButton", "Options", function() win:Hide() ns.OpenOptions() end)
   gear:SetPoint("RIGHT", close, "LEFT", -6, 0)
 
+  -- the search: any part of a name is enough; picking a result opens its profession with it chosen
+  local sb = box(head, 0.122, 0.129, 0.149, 0.2, 0.212, 0.239)
+  sb:SetSize(230, 26)
+  sb:SetPoint("RIGHT", gear, "LEFT", -12, 0)
+  local mag = sb:CreateTexture(nil, "ARTWORK")
+  mag:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+  mag:SetSize(14, 14)
+  mag:SetPoint("LEFT", 8, -1)
+  mag:SetVertexColor(0.6, 0.62, 0.66)
+  local eb = CreateFrame("EditBox", nil, sb)
+  eb:SetPoint("LEFT", mag, "RIGHT", 6, 1)
+  eb:SetPoint("RIGHT", -8, 0)
+  eb:SetHeight(20)
+  eb:SetAutoFocus(false)
+  eb:SetFontObject(GameFontHighlight)
+  eb:SetTextInsets(0, 0, 0, 0)
+  local hint = eb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  hint:SetPoint("LEFT", 0, 0)
+  hint:SetText(GREY .. "Search recipes|r")
+  win.search = eb
+  win.sub:SetPoint("RIGHT", sb, "LEFT", -12, 0)
+  win.sub:SetJustifyH("LEFT")
+  win.sub:SetWordWrap(false)
+
+  local res = box(win, 0.098, 0.106, 0.122, 0.231, 0.243, 0.271)
+  res:SetPoint("TOPRIGHT", sb, "BOTTOMRIGHT", 0, -2)
+  res:SetWidth(300)
+  res:SetFrameStrata("DIALOG")
+  res:Hide()
+  res.rows = {}
+  for i = 1, 10 do
+    local r = CreateFrame("Button", nil, res)
+    r:SetHeight(26)
+    r:SetPoint("TOPLEFT", 3, -3 - (i - 1) * 26)
+    r:SetPoint("TOPRIGHT", -3, -3 - (i - 1) * 26)
+    r:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+    r.first = r:CreateTexture(nil, "BACKGROUND")
+    r.first:SetAllPoints()
+    r.first:SetColorTexture(0.165, 0.267, 0.388, 1)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(20, 20)
+    r.icon:SetPoint("LEFT", 6, 0)
+    r.prof = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r.prof:SetPoint("RIGHT", -8, 0)
+    r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    r.name:SetPoint("RIGHT", r.prof, "LEFT", -6, 0)
+    r.name:SetJustifyH("LEFT")
+    r.name:SetWordWrap(false)
+    r:SetScript("OnClick", function(self) ns.CraftsGoTo(self.hitProf, self.hitOut) end)
+    res.rows[i] = r
+  end
+  win.results = res
+
+  local function search(text)
+    local q = (text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    local hits, seen = {}, {}
+    if q == "" then return hits end
+    for _, profs in pairs(MuufoAHDB.recipes) do
+      for prof, rs in pairs(profs) do
+        for _, r in pairs(rs) do
+          local name = r.out and itemName(r.out, r.name) or r.name or ""
+          local at = name:lower():find(q, 1, true)
+          if at and not seen[r.out] then
+            seen[r.out] = true
+            hits[#hits + 1] = { prof = prof, out = r.out, name = name, starts = (at == 1) }
+          end
+        end
+      end
+    end
+    -- names that start with the text first, then the rest, each alphabetically
+    table.sort(hits, function(a, b)
+      if a.starts ~= b.starts then return a.starts end
+      return a.name < b.name
+    end)
+    return hits
+  end
+
+  local function showResults()
+    local hits = search(eb:GetText())
+    local n = math.min(#hits, #res.rows)
+    for i, r in ipairs(res.rows) do
+      local h = hits[i]
+      if h and i <= n then
+        r.hitProf, r.hitOut = h.prof, h.out
+        r.icon:SetTexture(itemIcon(h.out))
+        font(r.name) font(r.prof, true)
+        r.name:SetText(qualityColor(h.out) .. h.name .. "|r")
+        r.prof:SetText(GREY .. h.prof .. "|r")
+        r.first:SetShown(i == 1)
+        r:Show()
+      else
+        r:Hide()
+      end
+    end
+    res:SetHeight(n * 26 + 6)
+    res:SetShown(n > 0)
+    res.first = hits[1]
+  end
+
+  eb:SetScript("OnTextChanged", function(self)
+    hint:SetShown(self:GetText() == "")
+    showResults()
+  end)
+  eb:SetScript("OnEnterPressed", function(self)
+    if res.first then ns.CraftsGoTo(res.first.prof, res.first.out) end
+  end)
+  eb:SetScript("OnEscapePressed", function(self)
+    self:SetText("")
+    self:ClearFocus()
+    res:Hide()
+  end)
+  eb:SetScript("OnEditFocusGained", function() showResults() end)
+  sb:EnableMouse(true)
+  sb:SetScript("OnMouseDown", function() eb:SetFocus() end)
+
   -- the professions, each in its own box
   win.cards = {}
   win.cardBar = CreateFrame("Frame", nil, win)
@@ -295,6 +412,7 @@ local function build()
   win:SetScript("OnSizeChanged", function() layout() refresh() end)
 
   win:SetScript("OnShow", function() layout() refresh() end)
+  win:HookScript("OnHide", function() win.results:Hide() win.search:ClearFocus() end)
   win:Hide()
 end
 
@@ -500,6 +618,21 @@ refresh = function()
   d.toBuy:SetPoint("TOPLEFT", 12, -128 - n * 26 - 6)
   d.toBuyValue:ClearAllPoints()
   d.toBuyValue:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + priceRight, -128 - n * 26 - 6)
+end
+
+-- open a profession's tab with one recipe chosen and scrolled into view
+function ns.CraftsGoTo(prof, out)
+  if not win then return end
+  current, selectedOut = prof, out
+  local entries = recipesOf(prof)
+  local rows = win.visibleRows or 14
+  for i, e in ipairs(entries) do
+    if e.r.out == out then offset = math.max(0, i - math.ceil(rows / 2)) end
+  end
+  win.search:SetText("")
+  win.search:ClearFocus()
+  win.results:Hide()
+  refresh()
 end
 
 function ns.ToggleCrafts()

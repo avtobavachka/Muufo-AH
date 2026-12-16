@@ -125,8 +125,7 @@ local function add(tip, data)
   if m then
     local c = m.c
     if c.sellable and c.net then
-      local full = shift or not o.shift.recipeFull
-      if full then
+      if shift then
         sep()
         note(tip, "after 5% cut: " .. ns.Money(c.net))
         for _, re in ipairs(m.r.r or {}) do

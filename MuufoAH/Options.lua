@@ -115,8 +115,6 @@ local function build()
   title(panel, "Only with Shift", R, -70)
   controls[#controls + 1] = check(panel, "Disenchant breakdown", R, -86,
     function() return o().shift.deBreakdown end, function(v) o().shift.deBreakdown = v end)
-  controls[#controls + 1] = check(panel, "Full price on recipes", R, -110,
-    function() return o().shift.recipeFull end, function(v) o().shift.recipeFull = v end)
 
   title(panel, "Profession window", R, -146)
   controls[#controls + 1] = check(panel, "Profit in the recipe list", R, -162,

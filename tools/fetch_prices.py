@@ -60,10 +60,28 @@ def main():
     listed = houses.get("auctions", [])
     for h in listed:
         print(f"house {h.get('id')}: {h.get('name')}")
-    words = os.environ.get("HOUSE_MATCH", "pvp horde").lower().split()
-    match = [h for h in listed if all(w in str(h.get("name", "")).lower() for w in words)]
+    if os.environ.get("HOUSE_ID"):
+        match = [h for h in listed if str(h.get("id")) == os.environ["HOUSE_ID"]]
+    else:
+        words = os.environ.get("HOUSE_MATCH", "pvp horde").lower().split()
+        match = [h for h in listed if all(w in str(h.get("name", "")).lower() for w in words)]
     if len(match) != 1:
-        sys.exit(f"HOUSE_MATCH {words} matched {len(match)} houses; set it to words of one name above.")
+        # the names do not say which realm type a house serves: show each candidate's own ruleset
+        try:
+            index, _ = get("/data/wow/ruleset/index", tok)
+            print("ruleset index:", json.dumps(index)[:1500])
+        except urllib.error.HTTPError as e:
+            print(f"ruleset index: {e.code}")
+        faction = (os.environ.get("HOUSE_MATCH", "horde").lower().split() or ["horde"])[-1]
+        for h in listed:
+            if faction in str(h.get("name", "")).lower():
+                try:
+                    d, _ = get(f"/data/wow/ruleset/{rid}/auctions/{h['id']}", tok)
+                    print(f"house {h['id']}: ruleset={json.dumps(d.get('ruleset'))[:300]} auctions={len(d.get('auctions') or [])}"
+                          f" keys={sorted(d.keys())}")
+                except urllib.error.HTTPError as e:
+                    print(f"house {h['id']}: {e.code}")
+        sys.exit("Set HOUSE_ID to the house of your realm type (see above).")
     house = match[0]
 
     data, stamp = get(f"/data/wow/ruleset/{rid}/auctions/{house['id']}", tok)

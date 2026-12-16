@@ -125,8 +125,12 @@ function ns.AgeText(itemID)
   return math.floor(h / 24) .. " days ago"
 end
 
--- What a vendor sells an item for, learned at the merchant; nil until seen there.
-function ns.VendorBuy(itemID) return itemID and MuufoAHDB.vendorBuy[itemID] or nil end
+-- What a merchant sells an item for: what you paid at a merchant you visited, else the built-in list
+-- (VendorPrices.lua); nil for items no merchant sells.
+function ns.VendorBuy(itemID)
+  if not itemID then return nil end
+  return MuufoAHDB.vendorBuy[itemID] or (ns.VENDOR_BUY and ns.VENDOR_BUY[itemID]) or nil
+end
 
 -- The cheapest known way to get one of an item: the merchant's price or the auction's.
 function ns.CostOf(itemID)

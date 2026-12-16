@@ -97,6 +97,7 @@ local function build()
   win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -2)
   local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -2, -2)
+  close:SetScript("OnClick", function() win:Hide() end)
 
   win.tabs = {}
   win.tabBar = CreateFrame("Frame", nil, win)

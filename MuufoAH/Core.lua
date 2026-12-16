@@ -58,6 +58,9 @@ function ns.Net(price) return price and math.floor(price * (1 - ns.AH_CUT) + 0.5
 
 function ns.DataAge(itemID)
   local t = itemID and ns.PriceTime(itemID) or (MuufoAH_PriceData and MuufoAH_PriceData.t)
+  -- for the prices as a whole, a full scan at the auction house counts when it is newer than the file
+  local L = not itemID and MuufoAHDB and MuufoAHDB.live
+  if L and L.fullT and L.fullT > (t or 0) then t = L.fullT end
   if not t then return nil end
   return time() - t
 end

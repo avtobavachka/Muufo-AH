@@ -17,21 +17,28 @@ local function setFont(fs, small)
   fs:SetFont(o.font or path, (o.fontSize or size) - (small and 1 or 0), flags)
 end
 
--- the block under the reagents ---------------------------------------------
+-- the price of each reagent, written under its name in Blizzard's own reagent slot -----------
+
+local GOLDISH = "|cffffd76a"
+local function priceUnder(slotFrame, nameFS, itemID, count)
+  if not slotFrame.muufoPrice then
+    slotFrame.muufoPrice = slotFrame:CreateFontString(nil, "OVERLAY")
+  end
+  local fs = slotFrame.muufoPrice
+  fs:ClearAllPoints()
+  fs:SetPoint("TOPLEFT", nameFS, "BOTTOMLEFT", 0, -1)
+  setFont(fs, true)
+  local each = ns.Opt().window.reagentPrices and itemID and ns.CostOf(itemID)
+  fs:SetText(each and (GOLDISH .. ns.Money(each * (count or 1)) .. "|r") or "")
+end
+
+-- the three lines under the reagents ------------------------------------------
 
 local block
 local function blockLines(r)
   local lines = {}
   if not r then return lines end
-  local o = ns.Opt()
   local c = ns.Craft(r)
-  if o.window.reagentPrices then
-    for _, re in ipairs(r.r or {}) do
-      local name = ((C_Item and C_Item.GetItemNameByID) or GetItemInfo)(re[1]) or ("item " .. re[1])
-      local each = ns.CostOf(re[1])
-      lines[#lines + 1] = { WHITE .. re[2] .. " × " .. name .. "|r", each and (WHITE .. ns.Money(each * re[2]) .. "|r") or (GREY .. "?|r") }
-    end
-  end
   if c.cost then lines[#lines + 1] = { WHITE .. "Cost|r", WHITE .. ns.Money(c.cost) .. "|r" } end
   if c.net then lines[#lines + 1] = { WHITE .. "Sells, after 5% cut|r", WHITE .. ns.Money(c.net) .. "|r" } end
   if c.profit then
@@ -44,12 +51,12 @@ end
 local function showBlock(parent, anchor, r)
   if not block then
     block = CreateFrame("Frame", nil, parent)
-    block:SetSize(260, 10)
+    block:SetSize(300, 10)
     block.rows = {}
   end
   block:SetParent(parent)
   block:ClearAllPoints()
-  block:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
+  block:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -14)
   local lines = blockLines(r)
   for i, l in ipairs(lines) do
     local row = block.rows[i]
@@ -95,8 +102,19 @@ local function hookModern()
   if form and form.Init then
     hooksecurefunc(form, "Init", function(self, recipeInfo)
       local r = recipeInfo and ns.RecipeByID(recipeInfo.recipeID)
-      local anchor = self.Reagents or self
-      if r then showBlock(self, anchor, r) elseif block then block:Hide() end
+      local lowest = self.Reagents or self
+      for _, slots in pairs(self.reagentSlots or {}) do
+        for _, slot in ipairs(slots) do
+          local sch = slot.reagentSlotSchematic or (slot.GetReagentSlotSchematic and slot:GetReagentSlotSchematic())
+          local re = sch and sch.reagents and sch.reagents[1]
+          local nameFS = slot.Name or (slot.Button and slot.Button.Name)
+          if nameFS and slot:IsShown() then
+            priceUnder(slot, nameFS, re and re.itemID, sch and sch.quantityRequired)
+            if slot:GetBottom() and (not lowest.GetBottom or not lowest:GetBottom() or slot:GetBottom() < lowest:GetBottom()) then lowest = slot end
+          end
+        end
+      end
+      if r then showBlock(self, lowest, r) elseif block then block:Hide() end
     end)
   end
 end
@@ -134,9 +152,19 @@ local function hookClassic()
   end
   if _G.TradeSkillFrame_SetSelection then
     hooksecurefunc("TradeSkillFrame_SetSelection", function(index)
-      local anchor = _G.TradeSkillReagent8 or _G.TradeSkillReagent6 or _G.TradeSkillDetailScrollChildFrame
       local r = classicRecipe(index)
-      if r and anchor then showBlock(_G.TradeSkillDetailScrollChildFrame or _G.TradeSkillFrame, anchor, r) elseif block then block:Hide() end
+      local lowest
+      for n = 1, (_G.MAX_TRADE_SKILL_REAGENTS or 8) do
+        local slot, nameFS = _G["TradeSkillReagent" .. n], _G["TradeSkillReagent" .. n .. "Name"]
+        if slot and nameFS then
+          local link = GetTradeSkillReagentItemLink(index, n)
+          local _, _, count = GetTradeSkillReagentInfo(index, n)
+          local id = slot:IsShown() and link and tonumber(link:match("item:(%d+)"))
+          priceUnder(slot, nameFS, id, count)
+          if id then lowest = slot end
+        end
+      end
+      if r and lowest then showBlock(_G.TradeSkillDetailScrollChildFrame or _G.TradeSkillFrame, _G.TradeSkillReagent1 and lowest or lowest, r) elseif block then block:Hide() end
     end)
   end
 end

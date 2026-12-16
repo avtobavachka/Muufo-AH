@@ -115,7 +115,7 @@ local function build()
   title(panel, "Profession window", R, -70)
   controls[#controls + 1] = check(panel, "Profit in the recipe list", R, -86,
     function() return o().window.listProfit end, function(v) o().window.listProfit = v end)
-  controls[#controls + 1] = check(panel, "Prices under the reagents", R, -110,
+  controls[#controls + 1] = check(panel, "Prices on the reagents", R, -110,
     function() return o().window.reagentPrices end, function(v) o().window.reagentPrices = v end)
 
   title(panel, "Money", R, -146)

@@ -102,7 +102,7 @@ local function add(tip, data)
       sep()
       line(tip, label("AH", "ah"), WHITE .. ns.Money(ah) .. R)
       if o.lines.listings and listings then
-        local age = ns.AgeText()
+        local age = ns.AgeText(id)
         note(tip, listings .. (listings == 1 and " listing" or " listings") .. (age and (" · " .. age) or ""))
       end
     end

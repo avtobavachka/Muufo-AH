@@ -28,22 +28,42 @@ function ns.Opt() return MuufoAHDB.options end
 -- Prices ------------------------------------------------------------------
 
 -- { unitPrice, quantity, listings } for an item, or nil when it is not on the auction house.
+-- The newest of: the downloaded file, the last full scan from the auction window, a search made there.
 function ns.AH(itemID)
+  if not itemID then return nil end
   local d = MuufoAH_PriceData
-  local p = d and d.p and itemID and d.p[itemID]
+  local fileT = d and d.t or 0
+  if ns.LivePrice then
+    local u, q, n, isLive = ns.LivePrice(itemID, fileT)
+    if isLive then return u, q, n end
+  end
+  local p = d and d.p and d.p[itemID]
   if p then return p[1], p[2], p[3] end
+end
+
+-- the time of the price ns.AH gives: the file's, or the scan's when the scan is newer
+function ns.PriceTime(itemID)
+  local d = MuufoAH_PriceData
+  local t = d and d.t or nil
+  local L = MuufoAHDB and MuufoAHDB.live
+  if L then
+    local s = L.items[itemID]
+    if s and s.t > (t or 0) then t = s.t end
+    if L.fullT and L.fullT > (t or 0) then t = L.fullT end
+  end
+  return t
 end
 
 function ns.Net(price) return price and math.floor(price * (1 - ns.AH_CUT) + 0.5) or nil end
 
-function ns.DataAge()
-  local d = MuufoAH_PriceData
-  if not (d and d.t) then return nil end
-  return time() - d.t
+function ns.DataAge(itemID)
+  local t = itemID and ns.PriceTime(itemID) or (MuufoAH_PriceData and MuufoAH_PriceData.t)
+  if not t then return nil end
+  return time() - t
 end
 
-function ns.AgeText()
-  local age = ns.DataAge()
+function ns.AgeText(itemID)
+  local age = ns.DataAge(itemID)
   if not age then return nil end
   if age < 60 then return "just now" end
   local m = math.floor(age / 60)

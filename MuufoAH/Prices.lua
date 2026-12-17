@@ -41,15 +41,28 @@ local function pricedIDs()
   return ids
 end
 
--- items on the AH that neither the client nor the built-in list can name: asked of the game a few at a time
--- and kept in MuufoAHDB.names, so the next search finds them
+-- Items the built-in list (ItemNames.lua) lacks, mostly WoW Forever's own: their names are kept in
+-- MuufoAHDB.names the first time the game gives them, so they are found later too, also after a relog, when the
+-- game knows nothing yet, and once they have left the auction house. The game is asked a few at a time.
+local index, indexDirty = nil, true
+
+local function keep(id)
+  if ns.ITEM_NAMES and ns.ITEM_NAMES[id] then return true end
+  if MuufoAHDB.names[id] then return true end
+  local n = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+  if not n then return false end
+  MuufoAHDB.names[id] = (C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id) or 1) .. n
+  indexDirty = true
+  return true
+end
+
 local asking
 local function learnNames()
   if asking or not (C_Item and C_Item.RequestLoadItemDataByID) then return end
   MuufoAHDB.names = MuufoAHDB.names or {}
   local todo = {}
   for id in pairs(pricedIDs()) do
-    if not ns.ItemName(id) then todo[#todo + 1] = id end
+    if not keep(id) then todo[#todo + 1] = id end
   end
   if #todo == 0 then return end
   asking = true
@@ -59,28 +72,29 @@ local function learnNames()
     for _ = 1, 40 do
       i = i + 1
       local id = todo[i]
-      if not id then ticker:Cancel() asking = false return end
+      if not id then
+        ticker:Cancel()
+        asking = false
+        -- whatever answered without an event is kept now
+        for _, left in ipairs(todo) do keep(left) end
+        return
+      end
       C_Item.RequestLoadItemDataByID(id)
     end
   end)
 end
 
-local index, indexDirty = nil, true
 local learn = CreateFrame("Frame")
 learn:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 learn:SetScript("OnEvent", function(_, _, id, ok)
-  if not (ok and id and MuufoAHDB and MuufoAHDB.names) then return end
-  if ns.ITEM_NAMES and ns.ITEM_NAMES[id] then return end
-  local n = C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
-  if n and not MuufoAHDB.names[id] then
-    MuufoAHDB.names[id] = (C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id) or 1) .. n
-    indexDirty = true
-  end
+  if ok and id and MuufoAHDB and MuufoAHDB.names then keep(id) end
 end)
 
 -- one entry per named item: { id, name, lower name, on the AH }
 local function buildIndex()
+  MuufoAHDB.names = MuufoAHDB.names or {}
   local priced = pricedIDs()
+  for id in pairs(priced) do keep(id) end
   local seen, out = {}, {}
   local function add(id)
     if seen[id] then return end

@@ -56,8 +56,18 @@ local function professions()
   return out
 end
 
+-- how long until a time, short: "1d 19h", "3h 20m", "12m"
+local function timeLeft(at)
+  local s = math.max(0, at - time())
+  local d, h, m = math.floor(s / 86400), math.floor(s % 86400 / 3600), math.floor(s % 3600 / 60)
+  if d > 0 then return d .. "d " .. h .. "h" end
+  if h > 0 then return h .. "h " .. m .. "m" end
+  return math.max(1, m) .. "m"
+end
+
 local function recipesOf(prof)
   local byOut, out = {}, {}
+  local now = time()
   for char, profs in pairs(MuufoAHDB.recipes) do
     for _, r in pairs(profs[prof] or {}) do
       if r.out then
@@ -69,9 +79,16 @@ local function recipesOf(prof)
           byOut[r.out] = e
           out[#out + 1] = e
         end
+        -- on cooldown only while every character that knows it waits: then the soonest one
+        if r.cd and r.cd > now then
+          if e.cd ~= false then e.cd = math.min(e.cd or r.cd, r.cd) end
+        else
+          e.cd = false
+        end
       end
     end
   end
+  for _, e in ipairs(out) do if not e.cd then e.cd = nil end end
   table.sort(out, function(a, b)
     local pa, pb = a.c.profit, b.c.profit
     if pa and pb then return pa > pb end
@@ -445,9 +462,91 @@ local function makeRow(parent, i)
   return b
 end
 
+-- Favorites -----------------------------------------------------------------------------------------------------
+-- kept for the account: items in Prices, recipes (by what they make) in Best crafts
+
+local function favs(kind)
+  MuufoAHDB.fav = MuufoAHDB.fav or { items = {}, crafts = {} }
+  MuufoAHDB.fav[kind] = MuufoAHDB.fav[kind] or {}
+  return MuufoAHDB.fav[kind]
+end
+
+-- the list as shown: the favorites under a Favorites header first, then the rest under its own header;
+-- with no favorite among them, the list as it is
+local function withFavorites(entries, isFav, restLabel)
+  local top, rest = {}, {}
+  for _, e in ipairs(entries) do if isFav(e) then top[#top + 1] = e else rest[#rest + 1] = e end end
+  if #top == 0 then return entries end
+  local out = { { header = "Favorites", star = true } }
+  for _, e in ipairs(top) do out[#out + 1] = e end
+  if #rest > 0 then
+    out[#out + 1] = { header = restLabel }
+    for _, e in ipairs(rest) do out[#out + 1] = e end
+  end
+  return out
+end
+
+-- the game's own favorite star where this client has it, else the reputation star
+local function setStar(tex, on)
+  if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("auctionhouse-icon-favorite") then
+    tex:SetAtlas(on and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off")
+    tex:SetDesaturated(false)
+    tex:SetVertexColor(1, 1, 1)
+  else
+    tex:SetTexture("Interface\\Common\\ReputationStar")
+    tex:SetTexCoord(0, 0.5, 0, 0.5)
+    tex:SetDesaturated(not on)
+    tex:SetVertexColor(on and 1 or 0.5, on and 1 or 0.5, on and 1 or 0.5)
+  end
+end
+
+-- the star button right of a detail pane's name
+local function starButton(parent, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(22, 22)
+  b:SetPoint("TOPRIGHT", -12, -14)
+  b.tex = b:CreateTexture(nil, "ARTWORK")
+  b.tex:SetAllPoints()
+  b:SetScript("OnClick", onClick)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:SetText(self.on and "Remove from favorites" or "Add to favorites")
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  function b:Set(on) self.on = on setStar(self.tex, on) end
+  return b
+end
+
+-- a list row drawn as a group header: a small grey label, a star for Favorites, nothing to click
+local function drawHeader(b, e)
+  b.entry, b.id = nil, nil
+  b.header = true
+  font(b.name, true)
+  b.name:SetText("|cffaeb3bb" .. e.header .. "|r")
+  b.profit:SetText("")
+  if e.star then b.icon:Show() setStar(b.icon, true) else b.icon:Hide() end
+  b.icon:SetSize(14, 14)
+  b.sel:Hide()
+  b.bar:Hide()
+  b:Show()
+end
+
+-- a row back to an item row after it was a header
+local function undoHeader(b)
+  if not b.header then return end
+  b.header = nil
+  b.icon:Show()
+  b.icon:SetSize(22, 22)
+  b.icon:SetTexCoord(0, 1, 0, 1)
+  b.icon:SetDesaturated(false)
+  b.icon:SetVertexColor(1, 1, 1)
+end
+
 -- what the Prices tab builds with: the same boxes, rows, buttons and fonts as this tab
 ns.UI = {
   box = box, paint = paint, font = font, flat = flat, row = makeRow,
+  favs = favs, withFavorites = withFavorites, starButton = starButton, drawHeader = drawHeader, undoHeader = undoHeader,
   itemIcon = itemIcon, qualityColor = qualityColor, bagCount = bagCount,
   ACCENT = ACCENT, ROW_H = ROW_H, MAX_ROWS = MAX_ROWS,
 }
@@ -764,6 +863,16 @@ local function build()
   d.icon:SetPoint("TOPLEFT", 12, -12)
   d.name = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -1)
+  d.star = starButton(d, function()
+    local out = selected and selected.r.out
+    if not out then return end
+    local f = favs("crafts")
+    f[out] = (not f[out]) or nil
+    refresh()
+  end)
+  d.name:SetPoint("RIGHT", d.star, "LEFT", -8, 0)
+  d.name:SetJustifyH("LEFT")
+  d.name:SetWordWrap(false)
   d.info = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.info:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
   d.tiles = {}
@@ -842,7 +951,13 @@ local function build()
   win:SetScript("OnSizeChanged", function() layout() refresh() end)
 
   win:SetScript("OnShow", function() showTab() layout() refresh() end)
-  win:HookScript("OnHide", function() win.results:Hide() win.search:ClearFocus() releaseProfession() end)
+  win:HookScript("OnHide", function()
+    win.results:Hide()
+    win.search:ClearFocus()
+    -- the next opening starts with an empty search
+    win.search:SetText("")
+    releaseProfession()
+  end)
   win:Hide()
 end
 
@@ -958,23 +1073,31 @@ refresh = function()
     return
   end
   local rows = win.visibleRows or 14
-  list = recipesOf(current)
+  local fav = favs("crafts")
+  list = withFavorites(recipesOf(current), function(e) return fav[e.r.out] end, "All recipes")
   offset = math.max(0, math.min(offset, math.max(0, #list - rows)))
   -- the same recipe stays chosen across refreshes, found again by what it makes
   selected = nil
-  for _, e in ipairs(list) do if e.r.out == selectedOut then selected = e end end
-  if not selected then selected = list[1] selectedOut = selected and selected.r.out end
+  for _, e in ipairs(list) do if e.r and e.r.out == selectedOut then selected = e end end
+  if not selected then
+    for _, e in ipairs(list) do if e.r then selected = e break end end
+    selectedOut = selected and selected.r.out
+  end
   for i = 1, MAX_ROWS do
     local b, e = win.rows[i], (i <= rows) and list[offset + i] or nil
-    if e then
+    if e and e.header then
+      drawHeader(b, e)
+    elseif e then
+      undoHeader(b)
       b.entry = e
       font(b.name) font(b.profit)
       b.icon:SetTexture(itemIcon(e.r.out))
       local priced = e.c.profit ~= nil
       -- like the game's own list: how many your bags make now, in brackets
       local n = canMake(e.r)
-      b.name:SetText((priced and qualityColor(e.r.out) or "|cff777777") .. itemName(e.r.out, e.r.name) .. "|r"
-        .. (n > 0 and (" |cffaeb3bb[" .. n .. "]|r") or ""))
+      -- on cooldown: how long it waits, instead of how many the bags make
+      local tail = e.cd and (" |cffef6b5f(" .. timeLeft(e.cd) .. ")|r") or (n > 0 and (" |cffaeb3bb[" .. n .. "]|r") or "")
+      b.name:SetText((priced and qualityColor(e.r.out) or "|cff777777") .. itemName(e.r.out, e.r.name) .. "|r" .. tail)
       b.profit:SetText(priced and ((e.c.profit >= 0 and GREEN or RED) .. ns.Money(e.c.profit, true) .. "|r") or "")
       b.sel:SetShown(e == selected)
       b.bar:SetShown(e == selected)
@@ -987,7 +1110,7 @@ refresh = function()
 
   local d, e = win.detail, selected
   d:Show()
-  for _, child in ipairs({ d.icon, d.name, d.info, d.avgNote, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint, d.totalLine }) do child:SetShown(e ~= nil) end
+  for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.avgNote, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint, d.totalLine }) do child:SetShown(e ~= nil) end
   for _, t in ipairs(d.tiles) do t:SetShown(e ~= nil) end
   if not e then for _, m in ipairs(d.mats) do m:Hide() end updateCraftBar(nil) return end
   local r, c = e.r, e.c
@@ -996,7 +1119,9 @@ refresh = function()
   d.name:SetText(qualityColor(r.out) .. itemName(r.out, r.name) .. "|r")
   font(d.info, true)
   local _, _, listings = ns.AH(r.out)
-  d.info:SetText(GREY .. current .. " · " .. (e.char or "?") .. (listings and (" · " .. listings .. " on the AH") or " · not on the AH") .. "|r")
+  d.info:SetText(GREY .. current .. " · " .. (e.char or "?") .. (listings and (" · " .. listings .. " on the AH") or " · not on the AH") .. "|r"
+    .. (e.cd and (" |cffef6b5f· cooldown " .. timeLeft(e.cd) .. "|r") or ""))
+  d.star:Set(favs("crafts")[r.out] and true or false)
   local avg = ns.History(r.out)
   local vals = {
     c.cost and (WHITE .. ns.Money(c.cost) .. "|r") or (GREY .. "-|r"),
@@ -1097,10 +1222,11 @@ end
 function ns.CraftsGoTo(prof, out)
   if not win then return end
   current, selectedOut = prof, out
-  local entries = recipesOf(prof)
+  local fav = favs("crafts")
+  local entries = withFavorites(recipesOf(prof), function(e) return fav[e.r.out] end, "All recipes")
   local rows = win.visibleRows or 14
   for i, e in ipairs(entries) do
-    if e.r.out == out then offset = math.max(0, i - math.ceil(rows / 2)) end
+    if e.r and e.r.out == out then offset = math.max(0, i - math.ceil(rows / 2)) end
   end
   win.search:SetText("")
   win.search:ClearFocus()

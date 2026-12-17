@@ -150,6 +150,15 @@ end
 
 local P, hits, offset, selectedID, query = nil, {}, 0, nil, ""
 
+-- the list as shown: the favorites first under their header (Crafts.lua's helpers, through ns.UI)
+local function shown(q)
+  local fav = ns.UI.favs("items")
+  return ns.UI.withFavorites(find(q), function(e) return fav[e.id] end, "All items")
+end
+local function firstID()
+  for _, e in ipairs(hits) do if e.id then return e.id end end
+end
+
 local function link(id)
   local _, l = ns.ItemInfo(id)
   if l then return l end
@@ -218,7 +227,14 @@ function ns.PricesBuild(win)
   d.icon:SetPoint("TOPLEFT", 12, -12)
   d.name = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.name:SetPoint("TOPLEFT", d.icon, "TOPRIGHT", 10, -1)
-  d.name:SetPoint("RIGHT", -12, 0)
+  d.star = U.starButton(d, function()
+    if not selectedID then return end
+    local f = U.favs("items")
+    f[selectedID] = (not f[selectedID]) or nil
+    hits = shown(query)
+    ns.PricesRefresh()
+  end)
+  d.name:SetPoint("RIGHT", d.star, "LEFT", -8, 0)
   d.name:SetJustifyH("LEFT")
   d.name:SetWordWrap(false)
   d.info = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -281,21 +297,21 @@ end
 function ns.PricesSetQuery(text)
   query = text or ""
   offset = 0
-  hits = find(query)
-  selectedID = hits[1] and hits[1].id or nil
+  hits = shown(query)
+  selectedID = firstID()
   ns.PricesRefresh()
 end
 
 -- Enter in the search: the first hit is already chosen; it stays so
-function ns.PricesFirst() return hits[1] and hits[1].id end
+function ns.PricesFirst() return firstID() end
 
 function ns.PricesShown(shown)
   if not P then return end
   P:SetShown(shown)
   if shown then
     learnNames()
-    if indexDirty or not index then hits = find(query) end
-    if not selectedID then selectedID = hits[1] and hits[1].id end
+    if indexDirty or not index then hits = shown(query) end
+    if not selectedID then selectedID = firstID() end
   end
 end
 
@@ -311,7 +327,7 @@ function ns.PricesRefresh()
   local U = ns.UI
   local font = U.font
   if indexDirty then
-    hits = find(query)
+    hits = shown(query)
   end
   local lp = P.list
   font(lp.hName, true) font(lp.hPrice, true)
@@ -321,7 +337,10 @@ function ns.PricesRefresh()
   offset = math.max(0, math.min(offset, math.max(0, #hits - rows)))
   for i = 1, U.MAX_ROWS do
     local b, e = P.rows[i], (i <= rows) and hits[offset + i] or nil
-    if e then
+    if e and e.header then
+      U.drawHeader(b, e)
+    elseif e then
+      U.undoHeader(b)
       b.id = e.id
       font(b.name) font(b.profit)
       b.icon:SetTexture(U.itemIcon(e.id))
@@ -342,7 +361,7 @@ function ns.PricesRefresh()
 
   local d, id = P.detail, selectedID
   local has = id ~= nil
-  for _, child in ipairs({ d.icon, d.name, d.info, d.note, d.ahButton, d.chatButton }) do child:SetShown(has) end
+  for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.note, d.ahButton, d.chatButton }) do child:SetShown(has) end
   for _, t in ipairs(d.tiles) do t:SetShown(has) end
   for _, kv in ipairs(d.kv) do kv.k:SetShown(false) kv.v:SetShown(false) kv.ln:SetShown(false) end
   font(d.hint, true)
@@ -351,6 +370,7 @@ function ns.PricesRefresh()
 
   local unit, qty, listings = ns.AH(id)
   d.icon:SetTexture(U.itemIcon(id))
+  d.star:Set(U.favs("items")[id] and true or false)
   font(d.name, false, true)
   d.name:SetText(colorOf(ns.ItemQuality(id)) .. (ns.ItemName(id) or ("item " .. id)) .. "|r")
   font(d.info, true)

@@ -46,6 +46,9 @@ local function readModern()
           end
         end
         list[recipeID] = { name = ri.name, out = sch.outputItemID, made = ((sch.quantityMin or 1) + (sch.quantityMax or sch.quantityMin or 1)) / 2, r = reagents, id = recipeID }
+        -- a recipe on cooldown (a transmute): when it is ready again, as a time
+        local left = T.GetRecipeCooldown and T.GetRecipeCooldown(recipeID)
+        if type(left) == "number" and left > 0 then list[recipeID].cd = time() + left end
       end
     end
   end
@@ -70,7 +73,11 @@ local function readClassic()
         if id then reagents[#reagents + 1] = { id, count or 1 } end
       end
       local lo, hi = GetTradeSkillNumMade(i)
-      if out then list[name] = { name = name, out = out, made = ((lo or 1) + (hi or lo or 1)) / 2, r = reagents, index = i } end
+      if out then
+        list[name] = { name = name, out = out, made = ((lo or 1) + (hi or lo or 1)) / 2, r = reagents, index = i }
+        local left = GetTradeSkillCooldown and GetTradeSkillCooldown(i)
+        if type(left) == "number" and left > 0 then list[name].cd = time() + left end
+      end
     end
   end
   return prof, list

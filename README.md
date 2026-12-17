@@ -3,7 +3,7 @@
 A small WoW: Forever addon for the PvP Horde auction house. Under every item's tooltip it shows:
 
 - **AH**: the lowest price on the auction house (hold **Shift** to see how old it is, and the price of the whole stack)
-- **below / above usual**: when the AH price is 10% or more away from the usual price of the last 14 days (the market price: the cheapest 15-30% of the units on sale each hour, the way TradeSkillMaster counts it) (hold **Shift** for the usual price, the lowest, the highest and, after two weeks, the best time to sell and to buy)
+- **below / above average**: when the AH price is 10% or more away from the average price of the last 14 days (the market price: the cheapest 15-30% of the units on sale each hour, the way TradeSkillMaster counts it) (hold **Shift** for the usual price, the lowest, the highest and, after two weeks, the best time to sell and to buy)
 - **Disenchant**: what the item is worth when disenchanted (hold **Shift** to see the dust, essence and shard)
 - **Vendor**: what a merchant pays for it
 - **Best**: which of the three pays most

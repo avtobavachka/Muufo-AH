@@ -366,7 +366,7 @@ function ns.PricesRefresh()
   local vendor = ns.VendorSell(id)
   local vals = {
     { "AH now", unit and (WHITE .. ns.Money(unit) .. "|r") or (GREY .. "-|r") },
-    { usual and ns.HistoryLabel() or "Usual price", usual and (WHITE .. ns.Money(usual) .. "|r") or (GREY .. "-|r") },
+    { usual and ns.HistoryLabel() or "Average", usual and (WHITE .. ns.Money(usual) .. "|r") or (GREY .. "-|r") },
     { "Vendor", vendor and vendor > 0 and (WHITE .. ns.Money(vendor) .. "|r") or (GREY .. "-|r") },
   }
   for i, t in ipairs(d.tiles) do
@@ -379,8 +379,8 @@ function ns.PricesRefresh()
   local note = ""
   if unit and usual and usual > 0 then
     local diff = math.floor((unit - usual) / usual * 100 + 0.5)
-    if diff <= -10 then note = GREEN .. (-diff) .. "% below usual|r"
-    elseif diff >= 10 then note = RED .. diff .. "% above usual|r" end
+    if diff <= -10 then note = GREEN .. (-diff) .. "% below average|r"
+    elseif diff >= 10 then note = RED .. diff .. "% above average|r" end
   end
   d.note:SetText(note)
 

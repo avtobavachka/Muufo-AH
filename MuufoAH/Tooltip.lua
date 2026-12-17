@@ -134,9 +134,9 @@ local function add(tip, data)
       if ah and usual > 0 then
         local diff = math.floor((ah - usual) / usual * 100 + 0.5)
         if diff <= -10 then
-          note(tip, GREEN .. (-diff) .. "% below usual" .. R)
+          note(tip, GREEN .. (-diff) .. "% below average" .. R)
         elseif diff >= 10 then
-          note(tip, RED .. diff .. "% above usual" .. R)
+          note(tip, RED .. diff .. "% above average" .. R)
         end
       end
     end

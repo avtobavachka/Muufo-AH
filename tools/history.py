@@ -15,7 +15,8 @@ earlier kind (the lowest listing, <time>.txt.gz) are deleted, and Data.lua gets 
          hour: each snapshot against its own day's mean, pooled by 3-hour block over all the days;
          day:  each day's mean against the mean of the days around it (3 each side), pooled by weekday.
        Each is given only when the block / weekday is at least GAIN away, was at least WEEK_GAIN away in every
-       full week on its own, and stands far beyond the item's noise (z): a habit of the market, not chance.
+       week on its own, and stands far beyond the item's noise (z): a habit of the market, not chance. The hour
+       needs 2 weeks; the weekday, seen once a week, 3.
 
 Environment: HIST_DIR (default .history), OUT (default Data.lua).
 """
@@ -85,9 +86,10 @@ def load(now):
     return snaps
 
 
-def pick(groups, sign, z_needed):
+def pick(groups, sign, z_needed, min_weeks):
     """groups: key -> [(week, ratio)]. The key whose mean ratio, times sign, is largest, when it is GAIN or more,
-    WEEK_GAIN or more in every week that has it, and z_needed noise units above the rest; else None."""
+    WEEK_GAIN or more in each of at least min_weeks weeks that have it, and z_needed noise units above the rest;
+    else None."""
     scored = [(sign * statistics.mean(r for _, r in v), k) for k, v in groups.items() if len(v) >= 2]
     if len(scored) < 2:
         return None
@@ -102,7 +104,7 @@ def pick(groups, sign, z_needed):
     weeks = defaultdict(list)
     for w, r in groups[key]:
         weeks[w].append(sign * r)
-    if len(weeks) < 2 or any(statistics.mean(v) < WEEK_GAIN for v in weeks.values()):
+    if len(weeks) < min_weeks or any(statistics.mean(v) < WEEK_GAIN for v in weeks.values()):
         return None
     return key
 
@@ -131,8 +133,9 @@ def best_times(samples, now):
             weekdays[datetime.fromtimestamp(d * 86400, TZ).isoweekday()].append(((now - d * 86400) // WEEK, m / base - 1))
     out = []
     for sign in (1, -1):
-        h = pick(hours, sign, HOUR_Z)
-        w = pick(weekdays, sign, DAY_Z)
+        h = pick(hours, sign, HOUR_Z, 2)
+        # a weekday is seen once a week: it waits for 3 weeks, so two lucky weeks in a row are not taken for a habit
+        w = pick(weekdays, sign, DAY_Z, 3) if len(means) >= 21 else None
         out.append((w or 0) * 100 + ((h + 1) if h is not None else 0))
     return out[0], out[1]
 

@@ -94,11 +94,11 @@ function ns.ServerTime(dow, hour)
   return { math.floor(total / 24) + 1, total % 24 }
 end
 
--- "7 days avg" once a week of snapshots is there, until then how much there is: "Avg 3 days", "Avg 9 h"
+-- "14 days avg" once 14 days of snapshots are there, until then how much there is: "Avg 3 days", "Avg 9 h"
 function ns.HistoryLabel()
   local d = MuufoAH_PriceData
   local span = d and d.hs and d.t and (d.t - d.hs) or 0
-  if span >= 6.5 * 86400 then return "7 days avg" end
+  if span >= 13.5 * 86400 then return "14 days avg" end
   if span >= 86400 then return "Avg " .. math.floor(span / 86400 + 0.5) .. " days" end
   return "Avg " .. math.max(1, math.floor(span / 3600 + 0.5)) .. " h"
 end

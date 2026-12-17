@@ -24,23 +24,32 @@ NAMESPACE = f"dynamic-forever-{REGION}"
 API = f"https://{REGION}.api.blizzard.com"
 
 
-MARKET_SHARE = 0.15
+# The market price of one snapshot, the way TradeSkillMaster's AuctionDB describes its market value: the cheapest
+# units first; at least the cheapest 15% of all units, at most 30%, and past 15% no further than a jump of more
+# than 20% from one price to the next; then the units more than 1.5 standard deviations from their mean are left
+# out, and the market price is the mean of the rest.
+MIN_SHARE, MAX_SHARE, JUMP, SPREAD = 0.15, 0.30, 1.20, 1.5
 
 
 def market(listings):
-    """What the item really sells for in this snapshot: the average unit price, weighted by quantity, of the
-    cheapest 15% of all the units on sale (at least one unit), so one cheap listing of a single unit does not
-    set the price of a stack the market sells at more."""
-    total = sum(q for _, q in listings)
-    want = max(1, round(total * MARKET_SHARE))
-    got, paid = 0, 0
-    for unit, qty in sorted(listings):
-        take = min(qty, want - got)
-        got += take
-        paid += unit * take
-        if got >= want:
+    runs = sorted(listings)  # (unit price, quantity), cheapest first; worked on as runs, never unit by unit
+    total = sum(q for _, q in runs)
+    lo, hi = max(1, round(total * MIN_SHARE)), max(1, round(total * MAX_SHARE))
+    take, got, prev = [], 0, None
+    for unit, qty in runs:
+        # a run that starts past the first 15% stops the count when its price jumps
+        if got >= lo and prev is not None and unit > prev * JUMP:
             break
-    return round(paid / got)
+        n = min(qty, max(lo, hi) - got)
+        if n <= 0:
+            break
+        take.append((unit, n))
+        got += n
+        prev = unit
+    mean = sum(u * n for u, n in take) / got
+    sd = (sum(n * (u - mean) ** 2 for u, n in take) / got) ** 0.5
+    kept = [(u, n) for u, n in take if abs(u - mean) <= SPREAD * sd] or take
+    return round(sum(u * n for u, n in kept) / sum(n for _, n in kept))
 
 
 def token():

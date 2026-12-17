@@ -3,9 +3,11 @@
 Each new snapshot (the market price of every item in Data.lua: the weighted average of its cheapest 15% of units,
 tools/fetch_prices.py) is saved as HIST_DIR/<time>.mv.txt.gz, snapshots older than KEEP_DAYS and those of the
 earlier kind (the lowest listing, <time>.txt.gz) are deleted, and Data.lua gets two more fields:
-  hs = the time of the oldest snapshot the averages use (the addon shows "Avg 2 days" until a week is there)
-  h  = { [itemID] = { usual, lowest, highest, sellTime, buyTime } } over the last 7 days, for items seen in 6 or
-       more snapshots. usual is the median of the hourly market prices, so one odd hour does not move it.
+  hs = the time of the oldest snapshot the averages use (the addon shows "Avg 3 days" until 14 days are there)
+  h  = { [itemID] = { usual, lowest, highest, sellTime, buyTime } } over the last 14 days, for items seen in 6 or
+       more snapshots. usual follows TradeSkillMaster's AuctionDB: each day's market prices averaged, then the
+       days averaged with the recent ones weighing more (each day back weighs DECAY times the day after it);
+       lowest and highest are the extremes of the hourly market prices in those days.
        sellTime / buyTime (weekday 1-7 from Monday * 100 + the first hour of a 3-hour block, in UTC; the addon
        shows it in server time; 0 = none)
        is the block where the price is highest / lowest, given only when 14 days of snapshots are there, the block
@@ -27,6 +29,8 @@ HIST_DIR = os.environ.get("HIST_DIR", ".history")
 OUT = os.environ.get("OUT", "Data.lua")
 KEEP_DAYS = 15
 WEEK = 7 * 86400
+SPAN = 14 * 86400
+DECAY = 0.85
 MIN_SAMPLES = 6
 BEST_SPAN = 14 * 86400
 BEST_SAMPLES = 60
@@ -103,21 +107,23 @@ def main():
     text, now, prices = read_data(OUT)
     save(now, prices)
     snaps = load(now)
-    week = [(t, s) for t, s in snaps if t > now - WEEK]
+    used = [(t, s) for t, s in snaps if t > now - SPAN]
     span_all = now - snaps[0][0] if snaps else 0
-    per_week, per_all = defaultdict(list), defaultdict(list)
+    per_all = defaultdict(list)
     for t, s in snaps:
-        in_week = t > now - WEEK
         for i, p in s.items():
             per_all[i].append((t, p))
-            if in_week:
-                per_week[i].append(p)
     rows = []
-    for i in sorted(per_week):
-        ps = per_week[i]
-        if len(ps) < MIN_SAMPLES:
+    for i in sorted(per_all):
+        samples = [(t, p) for t, p in per_all[i] if t > now - SPAN]
+        if len(samples) < MIN_SAMPLES:
             continue
-        usual = int(statistics.median(ps))
+        days = defaultdict(list)
+        for t, p in samples:
+            days[(now - t) // 86400].append(p)
+        weights = {d: DECAY ** d for d in days}
+        usual = round(sum(weights[d] * statistics.mean(ps) for d, ps in days.items()) / sum(weights.values()))
+        ps = [p for _, p in samples]
         row = [usual, min(ps), max(ps)]
         if span_all >= BEST_SPAN and len(per_all[i]) >= BEST_SAMPLES and usual > 0:
             sell, buy = best_time(per_all[i], usual, now, 1), best_time(per_all[i], usual, now, -1)
@@ -126,13 +132,13 @@ def main():
         rows.append(f"[{i}]={{{','.join(map(str, row))}}},\n")
     if not text.endswith("} }\n"):
         sys.exit("Data.lua does not end as expected")
-    oldest = week[0][0] if week else now
+    oldest = used[0][0] if used else now
     out = text[: -len("} }\n")] + f"}}, hs = {oldest}, h = {{\n" + "".join(rows) + "} }\n"
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         f.write(out)
     os.replace(tmp, OUT)
-    print(f"history: {len(snaps)} snapshots, {len(week)} in the last 7 days, {len(rows)} items with an average")
+    print(f"history: {len(snaps)} snapshots, {len(used)} in the last 14 days, {len(rows)} items with an average")
 
 
 if __name__ == "__main__":

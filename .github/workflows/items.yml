@@ -1,11 +1,9 @@
 # The item list (MuufoAH/ItemNames.lua) from the Battle.net API: every WoW Forever item's quality, name and
-# vendor price (tools/item_db.py). Started by hand, and weekly for the items a patch adds; it commits the file
-# only when it changed.
+# vendor price (tools/item_db.py). Started by hand only (the owner, 17 Dec: once); items a later patch adds are
+# named in game (Prices.lua keeps every name the game gives). It commits the file only when it changed.
 name: items
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 4 * * 2'
 permissions:
   contents: write
 concurrency:

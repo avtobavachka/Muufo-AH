@@ -119,7 +119,7 @@ local function buildIndex()
   index, indexDirty = out, false
 end
 
--- what the search shows: on the AH first, then names that start with the text, then the rest, A to Z;
+-- what the search shows: on the AH first, then names that start with the text, then the rest, A to Z,
 -- an empty search lists everything on the AH
 local function find(text)
   if indexDirty or not index then buildIndex() end
@@ -129,15 +129,19 @@ local function find(text)
     for _, e in ipairs(index) do if e.ah then hits[#hits + 1] = e end end
     return hits
   end
-  local a, b, c, d = {}, {}, {}, {}
+  -- then the items of that kind ("helmet", "arrows"), on the AH first
+  local a, b, c, d, ka, kb = {}, {}, {}, {}, {}, {}
   for _, e in ipairs(index) do
     local at = e.low:find(q, 1, true)
     if at then
       local t = e.ah and (at == 1 and a or b) or (at == 1 and c or d)
       t[#t + 1] = e
+    elseif ns.KindMatch(e.id, q) then
+      local t = e.ah and ka or kb
+      t[#t + 1] = e
     end
   end
-  for _, t in ipairs({ a, b, c, d }) do
+  for _, t in ipairs({ a, b, c, d, ka, kb }) do
     for _, e in ipairs(t) do
       if #hits >= MAX_RESULTS then return hits end
       hits[#hits + 1] = e
@@ -356,7 +360,7 @@ function ns.PricesRefresh()
     end
   end
   font(lp.empty)
-  lp.empty:SetText(GREY .. "No item has that in its name.|r")
+  lp.empty:SetText(GREY .. "No item has that in its name or kind.|r")
   lp.empty:SetShown(#hits == 0)
 
   local d, id = P.detail, selectedID
@@ -365,7 +369,7 @@ function ns.PricesRefresh()
   for _, t in ipairs(d.tiles) do t:SetShown(has) end
   for _, kv in ipairs(d.kv) do kv.k:SetShown(false) kv.v:SetShown(false) kv.ln:SetShown(false) end
   font(d.hint, true)
-  d.hint:SetText(GREY .. "Type any part of a name · Shift+click an item to search it on the AH|r")
+  d.hint:SetText(GREY .. "Type a name or a kind (helmet, arrows) · Shift+click: search on the AH|r")
   if not has then return end
 
   local unit, qty, listings = ns.AH(id)

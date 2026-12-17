@@ -12,7 +12,16 @@ A small WoW: Forever addon for the PvP Horde auction house. Under every item's t
 
 In the profession window you see the profit beside every recipe, and the prices under the reagents.
 
-In the game: **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab, **/muuopt** the options.
+In the game: **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab,
+**/muuj** the Journal (what drops from which boss in the dungeons and raids that are in WoW Forever now, and the
+recipes that drop there), **/muuopt** the options. Every search also takes a kind of item: *helmet*, *arrows*,
+*bullets*, *ring*, *plate*.
+
+## Licence
+
+Muufo AH is free software under the GNU General Public License, version 2 (LICENSE). The Journal's loot tables
+come from [AtlasLoot Forever](https://www.curseforge.com/projects/1422985) by sliccer (GPL-2.0), made into
+`JournalData.lua` by `tools/journal_db.py`.
 
 ## Install (one command)
 

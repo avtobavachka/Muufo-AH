@@ -1,6 +1,6 @@
 -- The Muufo AH window. Its Best crafts tab: every recipe your characters know, one box per profession, sorted by
 -- what it earns when every material is bought on the auction house (/muucraft, the button on the AH). Its Prices
--- tab lives in Prices.lua (/muuah, the minimap button).
+-- tab lives in Prices.lua (/muuah, the minimap button), its Journal tab in Journal.lua (/muuj).
 local _, ns = ...
 
 local GREEN, RED, GREY, WHITE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea"
@@ -403,6 +403,7 @@ end)
 -- Building the window ---------------------------------------------------------
 
 local ACCENT = { 0.239, 0.482, 0.851 }
+local MIN_W = 720 -- the three tabs and a search box that still holds a word
 local MAX_ROWS = 40
 
 local function box(parent, r, g, b, er, eg, eb)
@@ -571,34 +572,38 @@ end
 
 -- which tab shows: its panes and the search's behaviour
 local function showTab()
-  local crafts = win.tab ~= "prices"
+  if win.tab ~= "prices" and win.tab ~= "journal" then win.tab = "crafts" end
+  local crafts = win.tab == "crafts"
   win.cardBar:SetShown(crafts)
   win.listPane:SetShown(crafts)
   win.detail:SetShown(crafts)
-  if ns.PricesShown then ns.PricesShown(not crafts) end
+  if ns.PricesShown then ns.PricesShown(win.tab == "prices") end
+  if ns.JournalShown then ns.JournalShown(win.tab == "journal") end
   for _, t in ipairs(win.tabs) do
-    local on = t.key == (crafts and "crafts" or "prices")
+    local on = t.key == win.tab
     if on then paint(t, 0.122, 0.165, 0.22, 0.122, 0.165, 0.22) else paint(t, 0.082, 0.086, 0.102, 0.082, 0.086, 0.102) end
     t.line:SetShown(on)
     font(t.text)
     t.text:SetText((on and "|cffffffff" or "|cff9aa0aa") .. t.label .. "|r")
   end
-  win.hint:SetText(GREY .. (crafts and "Search recipes" or "Search items") .. "|r")
+  local hints = { crafts = "Search recipes", prices = "Search items", journal = "Search loot, bosses, dungeons" }
+  win.hint:SetText(GREY .. hints[win.tab] .. "|r")
   win.results:Hide()
-  if not crafts and ns.PricesSetQuery then ns.PricesSetQuery(win.search:GetText()) end
+  if win.tab == "prices" and ns.PricesSetQuery then ns.PricesSetQuery(win.search:GetText()) end
+  if win.tab == "journal" and ns.JournalSetQuery then ns.JournalSetQuery(win.search:GetText()) end
 end
 
 local function build()
   local saved = MuufoAHDB.craftsWin or {}
   win = box(UIParent, 0.082, 0.086, 0.102, 0.165, 0.176, 0.2)
   _G.MuufoAHCrafts = win
-  win:SetSize(saved.w or 720, saved.h or 500)
+  win:SetSize(math.max(saved.w or 760, MIN_W), saved.h or 500)
   if saved.x then win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", saved.x, saved.y) else win:SetPoint("CENTER") end
   win:SetFrameStrata("HIGH")
   win:SetClampedToScreen(true)
   win:SetMovable(true)
   win:SetResizable(true)
-  if win.SetResizeBounds then win:SetResizeBounds(640, 420, 1400, 1000) elseif win.SetMinResize then win:SetMinResize(640, 420) end
+  if win.SetResizeBounds then win:SetResizeBounds(MIN_W, 420, 1400, 1000) elseif win.SetMinResize then win:SetMinResize(MIN_W, 420) end
   win:EnableMouse(true)
   win:RegisterForDrag("LeftButton")
   local function save()
@@ -627,13 +632,13 @@ local function build()
   win.sub = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -3)
   win.sub:SetWidth(170)
-  -- the two tabs: Prices and Best crafts
+  -- the three tabs: Prices, Best crafts, Journal
   win.tabs = {}
-  for i, t in ipairs({ { "prices", "Prices" }, { "crafts", "Best crafts" } }) do
+  for i, t in ipairs({ { "prices", "Prices" }, { "crafts", "Best crafts" }, { "journal", "Journal" } }) do
     local b = CreateFrame("Button", nil, head, "BackdropTemplate")
     if b.SetBackdrop then b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
-    b:SetSize(88, 26)
-    b:SetPoint("LEFT", head, "LEFT", 238 + (i - 1) * 92, 0)
+    b:SetSize(84, 26)
+    b:SetPoint("LEFT", head, "LEFT", 238 + (i - 1) * 88, 0)
     b.key, b.label = t[1], t[2]
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     b.text:SetPoint("CENTER", 0, 1)
@@ -678,7 +683,7 @@ local function build()
   -- the search: any part of a name is enough; picking a result opens its profession with it chosen
   local sb = box(head, 0.122, 0.129, 0.149, 0.2, 0.212, 0.239)
   sb:SetHeight(26)
-  sb:SetPoint("LEFT", win.tabs[2], "RIGHT", 16, 0)
+  sb:SetPoint("LEFT", win.tabs[#win.tabs], "RIGHT", 16, 0)
   sb:SetPoint("RIGHT", gear, "LEFT", -12, 0)
   local mag = sb:CreateTexture(nil, "ARTWORK")
   mag:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
@@ -752,15 +757,18 @@ local function build()
         for _, r in pairs(rs) do
           local name = r.out and itemName(r.out, r.name) or r.name or ""
           local at = name:lower():find(q, 1, true)
-          if at and not seen[r.out] then
+          -- or what it makes is of that kind ("bullets", "helmet"): after the names
+          local kind = not at and r.out and ns.KindMatch(r.out, q)
+          if (at or kind) and not seen[r.out] then
             seen[r.out] = true
-            hits[#hits + 1] = { prof = prof, out = r.out, name = name, starts = (at == 1) }
+            hits[#hits + 1] = { prof = prof, out = r.out, name = name, starts = (at == 1), byName = at ~= nil }
           end
         end
       end
     end
     -- names that start with the text first, then the rest, each alphabetically
     table.sort(hits, function(a, b)
+      if a.byName ~= b.byName then return a.byName end
       if a.starts ~= b.starts then return a.starts end
       return a.name < b.name
     end)
@@ -798,9 +806,9 @@ local function build()
   eb:SetScript("OnTextChanged", function(self)
     hint:SetShown(self:GetText() == "")
     clear:SetShown(self:GetText() ~= "")
-    if win.tab == "prices" then
-      -- the Prices tab filters its own list as you type
-      local ok, err = pcall(ns.PricesSetQuery, self:GetText())
+    if win.tab == "prices" or win.tab == "journal" then
+      -- the Prices and Journal tabs filter their own lists as you type
+      local ok, err = pcall(win.tab == "prices" and ns.PricesSetQuery or ns.JournalSetQuery, self:GetText())
       if not ok then print("|cffd9a63aMuufo AH|r search: " .. tostring(err)) end
       return
     end
@@ -808,7 +816,7 @@ local function build()
     if not ok then print("|cffd9a63aMuufo AH|r search: " .. tostring(err)) end
   end)
   eb:SetScript("OnEnterPressed", function(self)
-    if win.tab == "prices" then self:ClearFocus() return end
+    if win.tab ~= "crafts" then self:ClearFocus() return end
     if res.first then ns.CraftsGoTo(res.first.prof, res.first.out) end
   end)
   eb:SetScript("OnEscapePressed", function(self)
@@ -816,7 +824,7 @@ local function build()
     self:ClearFocus()
     res:Hide()
   end)
-  eb:SetScript("OnEditFocusGained", function() if win.tab ~= "prices" then showResults() end end)
+  eb:SetScript("OnEditFocusGained", function() if win.tab == "crafts" then showResults() end end)
   sb:EnableMouse(true)
   sb:SetScript("OnMouseDown", function() eb:SetFocus() end)
 
@@ -938,6 +946,7 @@ local function build()
   d.hint:SetPoint("BOTTOMLEFT", 12, 10)
   buildCraftBar(d)
   if ns.PricesBuild then ns.PricesBuild(win) end
+  if ns.JournalBuild then ns.JournalBuild(win) end
 
   -- the grip in the corner that resizes the window
   local grip = CreateFrame("Button", nil, win)
@@ -966,6 +975,7 @@ layout = function()
   if not win then return end
   local w, h = win:GetWidth(), win:GetHeight()
   if ns.PricesLayout then ns.PricesLayout(w, h) end
+  if ns.JournalLayout then ns.JournalLayout(w, h) end
   win.listPane:SetWidth(math.floor((w - 44) * 0.45))
   win.visibleRows = math.max(1, math.min(MAX_ROWS, math.floor((h - 130 - 16 - 34) / ROW_H)))
   local dw = w - 44 - math.floor((w - 44) * 0.45)
@@ -1057,6 +1067,10 @@ refresh = function()
     .. (ns.PricedCount and (" · " .. (BreakUpLargeNumbers or tostring)(ns.PricedCount()) .. " items") or "") .. "|r")
   if win.tab == "prices" then
     if ns.PricesRefresh then ns.PricesRefresh() end
+    return
+  end
+  if win.tab == "journal" then
+    if ns.JournalRefresh then ns.JournalRefresh() end
     return
   end
   font(win.listPane.hName, true) font(win.listPane.hProfit, true)
@@ -1234,7 +1248,7 @@ function ns.CraftsGoTo(prof, out)
   refresh()
 end
 
--- open the window on a tab ("prices" or "crafts"); the same tab again closes it, the other one switches to it
+-- open the window on a tab ("prices", "crafts" or "journal"); the same tab again closes it, another switches to it
 function ns.ToggleCrafts(tab)
   if InCombatLockdown() then
     print("|cffd9a63aMuufo AH|r: the window opens after combat.")

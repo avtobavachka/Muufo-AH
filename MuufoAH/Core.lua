@@ -36,6 +36,64 @@ local function merchantItem(i) -- price, quantity, numAvailable, extendedCost
   end
 end
 
+-- Kind of item ------------------------------------------------------------
+-- What an item is, as words a search can match besides its name: its slot, class and kind, with the words players
+-- use for them ("helmet" for the head, "arrows" for arrows). From the game's own item table, so it works for every
+-- item at once, also one this session has not seen yet.
+
+local SLOT_WORDS = {
+  INVTYPE_HEAD = "helmet helm hat", INVTYPE_NECK = "necklace amulet", INVTYPE_SHOULDER = "shoulders pauldrons",
+  INVTYPE_CLOAK = "cloak cape back", INVTYPE_CHEST = "chest", INVTYPE_ROBE = "chest robe",
+  INVTYPE_BODY = "shirt", INVTYPE_TABARD = "tabard", INVTYPE_WRIST = "bracers wrist",
+  INVTYPE_HAND = "gloves gauntlets hands", INVTYPE_WAIST = "belt waist", INVTYPE_LEGS = "pants leggings legs",
+  INVTYPE_FEET = "boots feet", INVTYPE_FINGER = "ring", INVTYPE_TRINKET = "trinket",
+  INVTYPE_SHIELD = "shield", INVTYPE_HOLDABLE = "off hand offhand", INVTYPE_2HWEAPON = "2h two-hand weapon",
+  INVTYPE_WEAPON = "1h one-hand weapon", INVTYPE_WEAPONMAINHAND = "1h main hand weapon",
+  INVTYPE_WEAPONOFFHAND = "off hand offhand weapon", INVTYPE_RANGED = "ranged weapon",
+  INVTYPE_RANGEDRIGHT = "ranged weapon", INVTYPE_THROWN = "thrown ranged weapon", INVTYPE_RELIC = "relic",
+  INVTYPE_AMMO = "ammo ammunition", INVTYPE_BAG = "bag", INVTYPE_QUIVER = "quiver",
+}
+
+local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local kinds = {}
+
+-- " head helmet helm hat armor plate " for a plate helmet: lower case, a space before and after every word
+function ns.Kind(id)
+  local k = kinds[id]
+  if k then return k end
+  k = " "
+  if instant then
+    local _, itemType, subType, equipLoc = instant(id)
+    local words = { itemType or "", subType or "", equipLoc and _G[equipLoc] or "", SLOT_WORDS[equipLoc] or "" }
+    -- "Arrow" also as "arrows", "Two-Handed Swords" also as "2h swords"
+    if subType and subType ~= "" then
+      words[#words + 1] = subType .. "s"
+      if subType:find("Two%-Handed") then words[#words + 1] = "2h" end
+      if subType:find("One%-Handed") then words[#words + 1] = "1h" end
+    end
+    k = " " .. table.concat(words, " "):lower():gsub("[%(%),]", " "):gsub("%s+", " ") .. " "
+  end
+  kinds[id] = k
+  return k
+end
+
+-- the slot and kind to show under an item's name: "Head · Plate", "Recipe · Blacksmithing"
+function ns.KindLabel(id)
+  if not instant then return "" end
+  local _, itemType, subType, equipLoc = instant(id)
+  local slot = equipLoc and equipLoc ~= "" and _G[equipLoc] or nil
+  if slot and subType and subType ~= "" and subType ~= "Miscellaneous" then return slot .. " · " .. subType end
+  if slot then return slot end
+  if itemType and subType and subType ~= "" and subType ~= itemType then return itemType .. " · " .. subType end
+  return itemType or ""
+end
+
+-- does a search (lower case, three letters or more) name this kind of item: a word of it starts with the search
+function ns.KindMatch(id, q)
+  if not q or #q < 3 then return false end
+  return ns.Kind(id):find(" " .. q, 1, true) ~= nil
+end
+
 function ns.DB() return MuufoAHDB end
 function ns.Opt() return MuufoAHDB.options end
 
@@ -222,16 +280,21 @@ f:SetScript("OnEvent", function(_, event, arg)
   end
 end)
 
--- /muuopt the options, /muucraft Best crafts (/muuah still works for both: /muuah, /muuah crafts)
+-- /muuopt the options, /muucraft Best crafts, /muuj the Journal (/muuah opens any: /muuah, /muuah crafts,
+-- /muuah journal)
 SLASH_MUUFOOPT1 = "/muuopt"
 SlashCmdList.MUUFOOPT = function() if ns.OpenOptions then ns.OpenOptions() end end
 SLASH_MUUFOCRAFT1 = "/muucraft"
 SlashCmdList.MUUFOCRAFT = function() if ns.ToggleCrafts then ns.ToggleCrafts("crafts") end end
+SLASH_MUUFOJOURNAL1 = "/muuj"
+SlashCmdList.MUUFOJOURNAL = function() if ns.ToggleCrafts then ns.ToggleCrafts("journal") end end
 SLASH_MUUFOAH1 = "/muuah"
 SlashCmdList.MUUFOAH = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "crafts" or msg == "craft" then
     if ns.ToggleCrafts then ns.ToggleCrafts("crafts") end
+  elseif msg == "journal" then
+    if ns.ToggleCrafts then ns.ToggleCrafts("journal") end
   elseif ns.TogglePrices then
     ns.TogglePrices()
   end

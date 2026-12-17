@@ -27,6 +27,7 @@ end
 local function remember(itemID, unit, qty, listings)
   if not (itemID and unit and unit > 0) then return end
   live().items[itemID] = { math.floor(unit + 0.5), qty or 1, listings or 1, t = time() }
+  if ns.PricesDirty then ns.PricesDirty() end
 end
 
 -- Full scan --------------------------------------------------------------
@@ -61,6 +62,7 @@ local function finish()
   end
   local L = live()
   L.full, L.fullT, L.items = p, time(), {}
+  if ns.PricesDirty then ns.PricesDirty() end
   print(("|cffd9a63aMuufo AH|r: scanned %d items."):format(n))
   scan = nil
   if ns.RefreshButton then ns.RefreshButton() end

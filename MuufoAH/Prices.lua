@@ -84,6 +84,15 @@ local function learnNames()
   end)
 end
 
+-- a price seen at the auction house (a search or a full scan) puts its item in the list at once
+-- (a full scan gives thousands at once: the list is rebuilt once, a second after the last)
+local dirtyTimer
+function ns.PricesDirty()
+  indexDirty = true
+  if dirtyTimer then dirtyTimer:Cancel() end
+  dirtyTimer = C_Timer.NewTimer(1, function() dirtyTimer = nil if ns.PricesRefresh then ns.PricesRefresh() end end)
+end
+
 local learn = CreateFrame("Frame")
 learn:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 learn:SetScript("OnEvent", function(_, _, id, ok)

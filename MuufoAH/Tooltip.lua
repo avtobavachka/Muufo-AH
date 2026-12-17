@@ -90,9 +90,10 @@ local function add(tip, data)
   local making = dedupe(ns.RecipesMaking(id))
   local compact = inProfessionWindow(tip) and #making > 0 and not shift
 
-  -- which of the three pays most: the auction after its cut, disenchanting or the vendor
+  -- which of the three pays most: the auction after its cut, disenchanting (its materials sold on the auction,
+  -- after the same cut) or the vendor
   local best, bestLabel = nil, nil
-  local options = { { ah and ns.Net(ah), "Sell on AH", "ah" }, { de, "Disenchant", "de" }, { vendor, "Vendor", "vendor" } }
+  local options = { { ah and ns.Net(ah), "Sell on AH", "ah" }, { de and ns.Net(de), "Disenchant", "de" }, { vendor, "Vendor", "vendor" } }
   local known = 0
   for _, c in ipairs(options) do
     if c[1] then

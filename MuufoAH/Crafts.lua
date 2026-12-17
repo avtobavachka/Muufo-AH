@@ -111,11 +111,15 @@ end
 local function hideProfession()
   local f = profFrame()
   if not f then return end
+  -- invisible first: that is never refused; moving it away and making it ignore the mouse can be refused while
+  -- the game is in the middle of its own secure opening, and then they wait for the next try
   f:SetAlpha(0)
-  f:EnableMouse(false)
-  f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 4000, -4000)
   hiddenProf = true
+  pcall(function()
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 4000, -4000)
+    f:EnableMouse(false)
+  end)
 end
 
 local releaseLater = CreateFrame("Frame")
@@ -240,17 +244,20 @@ local function buildCraftBar(d)
   bar.create:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
   bar.create:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
   bar.create:RegisterForClicks("AnyUp", "AnyDown")
+  -- the window to hide is marked before the click casts the profession: with "cast on key down" the profession
+  -- opens on the press, before any OnClick of the release
+  local function markHidden(self) if bar.create.mode ~= "craft" then wantHidden = true end end
+  bar.create:HookScript("PreClick", markHidden)
+  bar.all:HookScript("PreClick", markHidden)
   bar.create:HookScript("OnClick", function(self, _, down)
     if down then return end
-    if self.mode == "craft" then craft(self.recipe, math.max(1, bar.count:GetNumber())) else wantHidden = true end
+    if self.mode == "craft" then craft(self.recipe, math.max(1, bar.count:GetNumber())) end
   end)
   bar.all:HookScript("OnClick", function(self, _, down)
     if down then return end
     if bar.create.mode == "craft" then
       local n = canMake(bar.create.recipe)
       if n > 0 then bar.count:SetNumber(n) craft(bar.create.recipe, n) end
-    else
-      wantHidden = true
     end
   end)
 
@@ -367,6 +374,7 @@ tradeEvents:SetScript("OnEvent", function(_, ev)
     hideProfession()
     C_Timer.After(0, hideProfession)
     C_Timer.After(0.2, hideProfession)
+    C_Timer.After(0.6, hideProfession)
   elseif ev == "TRADE_SKILL_CLOSE" then
     hiddenProf = nil
     local f = profFrame()

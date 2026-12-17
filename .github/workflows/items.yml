@@ -1,9 +1,17 @@
 # The item list (MuufoAH/ItemNames.lua) from the Battle.net API: every WoW Forever item's quality, name and
-# vendor price (tools/item_db.py). Started by hand only (the owner, 17 Dec: once); items a later patch adds are
-# named in game (Prices.lua keeps every name the game gives). It commits the file only when it changed.
+# vendor price (tools/item_db.py). The whole walk is started by hand, once; every day the list only gains what it
+# lacks (UPDATE=1: Polestar's new items, and the auction's unnamed items asked alone). It commits the file only
+# when it changed.
 name: items
 on:
   workflow_dispatch:
+    inputs:
+      update:
+        description: only add what the list lacks (the daily run)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '43 2 * * *'
 permissions:
   contents: write
 concurrency:
@@ -22,6 +30,7 @@ jobs:
         env:
           EXTRA_IDS: tools/classic_item_ids.txt ${{ runner.temp }}/Data.lua
           POLESTAR_ITEMS: ${{ runner.temp }}/item.jsonl
+          UPDATE: ${{ (github.event_name == 'schedule' || inputs.update) && '1' || '0' }}
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
         run: python3 -u tools/item_db.py

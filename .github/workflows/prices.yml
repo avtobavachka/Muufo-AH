@@ -60,6 +60,12 @@ jobs:
           gh cache list --repo "${GITHUB_REPOSITORY}" --key history- --sort created_at --order desc --limit 100 --json id --jq '.[2:][].id' \
             | xargs -r -n1 gh cache delete --repo "${GITHUB_REPOSITORY}" || true
 
+      # GitHub's own timer is unreliable here, so the daily item update rides this chain: once, in the 02 UTC hour
+      - name: The daily item update
+        if: always()
+        run: |
+          if [ "$(date -u +%H)" = "02" ]; then gh workflow run items.yml --ref main --repo "${GITHUB_REPOSITORY}" -f update=true || true; fi
+
       - name: Start the next run
         if: always()
         run: gh workflow run prices.yml --ref main --repo "${GITHUB_REPOSITORY}"

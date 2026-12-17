@@ -7,6 +7,10 @@ the last auction snapshot) is asked of the Classic Era namespace (static-classic
 is named from Polestar's forever-db (POLESTAR_ITEMS, its data/item.jsonl, read from the WoW Forever client;
 GPL-3.0, https://github.com/fitzforge/polestar), with common quality until the game says otherwise.
 
+With UPDATE=1 nothing is searched: the list in OUT is read back, and only what it lacks is added (Polestar's new
+items, and the auction's items it cannot name, each asked alone); the file is written only when something was
+added. That is the daily run; the whole walk is done once, by hand.
+
 Output: ns.ITEM_NAMES = { [id] = "<quality digit><name>" }, ns.ITEM_SELL = { [id] = copper } (vendor sell price,
 only when above 0). Environment: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, REGION (eu), OUT
 (MuufoAH/ItemNames.lua), MAX_ID (400000), STEP (1000), EXTRA_IDS."""
@@ -83,6 +87,16 @@ def one(tok, item_id, namespace=CLASSIC):
     return None
 
 
+def auction_ids():
+    ids = set()
+    for path in os.environ.get("EXTRA_IDS", "").split():
+        if os.path.exists(path):
+            text = open(path, encoding="utf-8").read()
+            if text.startswith("MuufoAH_PriceData"):
+                ids.update(int(i) for i in re.findall(r"^\[(\d+)\]=", text, re.M))
+    return ids
+
+
 def extra_ids():
     ids = set()
     for path in os.environ.get("EXTRA_IDS", "").split():
@@ -100,11 +114,25 @@ def lua_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
+def read_back(path):
+    """The list already written: {id: (quality, name, sell)}."""
+    text = open(path, encoding="utf-8").read()
+    names, sells = text.split("ns.ITEM_SELL = {", 1) if "ns.ITEM_SELL = {" in text else (text, "")
+    sell = {int(i): int(v) for i, v in re.findall(r"^\[(\d+)\]=(\d+),", sells, re.M)}
+    items = {}
+    for i, body in re.findall(r'^\[(\d+)\]="((?:[^"\\]|\\.)*)",', names, re.M):
+        body = body.replace('\\"', '"').replace("\\\\", "\\")
+        items[int(i)] = (int(body[0]), body[1:], sell.get(int(i), 0))
+    return items
+
+
 def main():
     tok = token()
-    items = {}
+    update = os.environ.get("UPDATE") == "1"
+    items = read_back(OUT) if update else {}
+    before = len(items)
     started = time.time()
-    for lo in range(1, MAX_ID + 1, STEP):
+    for lo in ([] if update else range(1, MAX_ID + 1, STEP)):
         if lo % 50000 == 1:
             print(f"search at {lo}, {len(items)} items, {round(time.time() - started)} s", flush=True)
         hi = lo + STEP - 1
@@ -123,9 +151,13 @@ def main():
             page += 1
     searched = len(items)
     missing = sorted(extra_ids() - set(items))
+    if update:
+        # the daily run asks only for the auction's unnamed items, both namespaces each
+        missing = [i for i in missing if i in auction_ids()]
     print(f"search done: {len(items)} items, {round(time.time() - started)} s; asking {len(missing)} alone", flush=True)
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        for n, (item_id, x) in enumerate(zip(missing, pool.map(lambda i: one(tok, i), missing)), 1):
+        ask = (lambda i: one(tok, i, NAMESPACE) or one(tok, i)) if update else (lambda i: one(tok, i))
+        for n, (item_id, x) in enumerate(zip(missing, pool.map(ask, missing)), 1):
             if n % 1000 == 0:
                 print(f"alone {n} of {len(missing)}, {round(time.time() - started)} s", flush=True)
             if not x or not x.get("name"):
@@ -142,6 +174,9 @@ def main():
                 items[x["id"]] = (1, x["name"], 0)
                 polestar += 1
     print(f"Forever search {searched}, Classic Era {classic} of {len(missing)} asked, forever-db {polestar}")
+    if update and len(items) == before:
+        print(f"nothing new ({before} items)")
+        return
     if len(items) < 10000:
         sys.exit(f"only {len(items)} items: not written")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:

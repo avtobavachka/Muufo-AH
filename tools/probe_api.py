@@ -10,15 +10,14 @@ import urllib.request
 
 REGION = os.environ.get("REGION", "eu")
 API = f"https://{REGION}.api.blizzard.com"
-NAMESPACES = [f"static-forever-{REGION}", f"static-classic-{REGION}", f"static-classic1x-{REGION}", f"static-{REGION}"]
+NAMESPACES = [f"static-forever-{REGION}", f"static-classic1x-{REGION}"]
 PATHS = [
-    "/data/wow/item/4338",                    # Mageweave Cloth, in every version
-    "/data/wow/item/277042",                  # a WoW Forever item seen on its auction house
-    "/data/wow/search/item?id=4338&_pageSize=5",
-    "/data/wow/item-class/index",
-    "/data/wow/journal-expansion/index",
-    "/data/wow/journal-instance/index",
-    "/data/wow/journal-encounter/index",
+    "/data/wow/item/647",
+    "/data/wow/item/720",
+    "/data/wow/item/727",
+    "/data/wow/item/287068",
+    "/data/wow/item/287070",
+    "/data/wow/item/288206",
 ]
 
 

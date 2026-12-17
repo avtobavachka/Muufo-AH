@@ -150,6 +150,8 @@ end
 
 function ns.VendorSell(itemID)
   local sell = select(11, ns.ItemInfo(itemID))
+  -- before the game has loaded the item, the list from the Battle.net API (ItemNames.lua) knows it
+  if not sell and ns.ITEM_SELL then sell = ns.ITEM_SELL[itemID] end
   if sell and sell > 0 then return sell end
 end
 

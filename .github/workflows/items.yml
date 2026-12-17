@@ -24,7 +24,12 @@ jobs:
           POLESTAR_ITEMS: ${{ runner.temp }}/item.jsonl
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
-        run: python3 tools/item_db.py
+        run: python3 -u tools/item_db.py
+      # the list is kept with the run too, so a failed push does not lose it
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ItemNames
+          path: MuufoAH/ItemNames.lua
       - name: Commit when it changed
         run: |
           if git diff --quiet -- MuufoAH/ItemNames.lua; then echo "no change"; exit 0; fi

@@ -46,10 +46,15 @@ def search(tok, lo, hi, page):
     req.add_header("Authorization", f"Bearer {tok}")
     for attempt in range(5):
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=20) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503, 504) and attempt < 4:
+                time.sleep(2 * (attempt + 1))
+                continue
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError):
+            if attempt < 4:
                 time.sleep(2 * (attempt + 1))
                 continue
             raise
@@ -64,7 +69,7 @@ def one(tok, item_id, namespace=CLASSIC):
     req.add_header("Authorization", f"Bearer {tok}")
     for attempt in range(5):
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=15) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 404:
@@ -98,7 +103,10 @@ def lua_string(s):
 def main():
     tok = token()
     items = {}
+    started = time.time()
     for lo in range(1, MAX_ID + 1, STEP):
+        if lo % 50000 == 1:
+            print(f"search at {lo}, {len(items)} items, {round(time.time() - started)} s", flush=True)
         hi = lo + STEP - 1
         page = 1
         while True:
@@ -115,8 +123,11 @@ def main():
             page += 1
     searched = len(items)
     missing = sorted(extra_ids() - set(items))
+    print(f"search done: {len(items)} items, {round(time.time() - started)} s; asking {len(missing)} alone", flush=True)
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        for item_id, x in zip(missing, pool.map(lambda i: one(tok, i), missing)):
+        for n, (item_id, x) in enumerate(zip(missing, pool.map(lambda i: one(tok, i), missing)), 1):
+            if n % 1000 == 0:
+                print(f"alone {n} of {len(missing)}, {round(time.time() - started)} s", flush=True)
             if not x or not x.get("name"):
                 continue
             q = QUALITY.get(((x.get("quality") or {}).get("type") or "").upper(), 1)

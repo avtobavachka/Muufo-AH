@@ -99,7 +99,7 @@ learn:SetScript("OnEvent", function(_, _, id, ok)
   if ok and id and MuufoAHDB and MuufoAHDB.names then keep(id) end
 end)
 
--- one entry per named item: { id, name, lower name, on the AH }
+-- one entry per item on the auction house or among the favorites: { id, name, lower name, on the AH }
 local function buildIndex()
   MuufoAHDB.names = MuufoAHDB.names or {}
   local priced = pricedIDs()
@@ -112,9 +112,10 @@ local function buildIndex()
     seen[id] = true
     out[#out + 1] = { id = id, name = n, low = n:lower(), ah = priced[id] or false }
   end
+  -- Prices lists what is on the auction house (the snapshot and what was seen there since), and the favorites,
+  -- which stay even while none is on sale; the full item list (ItemNames.lua) only names them
   for id in pairs(priced) do add(id) end
-  for id in pairs(ns.ITEM_NAMES or {}) do add(id) end
-  for id in pairs(MuufoAHDB.names or {}) do add(id) end
+  for id in pairs((MuufoAHDB.fav and MuufoAHDB.fav.items) or {}) do add(id) end
   table.sort(out, function(a, b) return a.low < b.low end)
   index, indexDirty = out, false
 end

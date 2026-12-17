@@ -16,8 +16,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: The last auction snapshot
+        run: git fetch -q origin data && git show origin/data:Data.lua > "$RUNNER_TEMP/Data.lua" || true
       - name: Fetch every item
         env:
+          EXTRA_IDS: tools/classic_item_ids.txt ${{ runner.temp }}/Data.lua
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
         run: python3 tools/item_db.py

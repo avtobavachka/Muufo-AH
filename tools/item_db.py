@@ -1,11 +1,17 @@
 """Fetch every WoW Forever item from the Battle.net API (static-forever namespace, the item search walked in
 ranges of ids) and write MuufoAH/ItemNames.lua: each item's quality and name, and what a vendor pays for it.
 
+The search leaves items out (some 3000 of those on the auction house), so every id the search missed from
+EXTRA_IDS (files of ids or Data.lua files, space separated: the Classic item ids in tools/classic_item_ids.txt and
+the last auction snapshot) is asked for alone.
+
 Output: ns.ITEM_NAMES = { [id] = "<quality digit><name>" }, ns.ITEM_SELL = { [id] = copper } (vendor sell price,
 only when above 0). Environment: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, REGION (eu), OUT
-(MuufoAH/ItemNames.lua), MAX_ID (400000), STEP (1000)."""
+(MuufoAH/ItemNames.lua), MAX_ID (400000), STEP (1000), EXTRA_IDS."""
 import base64
+import concurrent.futures
 import json
+import re
 import os
 import sys
 import time
@@ -47,6 +53,39 @@ def search(tok, lo, hi, page):
             raise
 
 
+def one(tok, item_id):
+    q = urllib.parse.urlencode({"namespace": NAMESPACE, "locale": "en_US"})
+    req = urllib.request.Request(f"{API}/data/wow/item/{item_id}?{q}")
+    req.add_header("Authorization", f"Bearer {tok}")
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            if e.code in (429, 500, 502, 503, 504) and attempt < 4:
+                time.sleep(2 * (attempt + 1))
+                continue
+            return None
+        except Exception:  # noqa: BLE001
+            time.sleep(1)
+    return None
+
+
+def extra_ids():
+    ids = set()
+    for path in os.environ.get("EXTRA_IDS", "").split():
+        if not os.path.exists(path):
+            continue
+        text = open(path, encoding="utf-8").read()
+        if text.startswith("MuufoAH_PriceData"):
+            ids.update(int(i) for i in re.findall(r"^\[(\d+)\]=", text, re.M))
+        else:
+            ids.update(int(i) for i in text.split())
+    return ids
+
+
 def lua_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
@@ -69,6 +108,15 @@ def main():
             if page >= (d.get("pageCount") or 1):
                 break
             page += 1
+    searched = len(items)
+    missing = sorted(extra_ids() - set(items))
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        for item_id, x in zip(missing, pool.map(lambda i: one(tok, i), missing)):
+            if not x or not x.get("name"):
+                continue
+            q = QUALITY.get(((x.get("quality") or {}).get("type") or "").upper(), 1)
+            items[item_id] = (q, x["name"], int(x.get("sell_price") or 0))
+    print(f"search {searched}, asked alone {len(missing)}, found alone {len(items) - searched}")
     if len(items) < 10000:
         sys.exit(f"only {len(items)} items: not written")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:

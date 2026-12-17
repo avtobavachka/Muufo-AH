@@ -1,10 +1,11 @@
 """Keep the hourly price snapshots and add the price history to Data.lua.
 
-Each new snapshot (the lowest unit price of every item in Data.lua) is saved as HIST_DIR/<time>.txt.gz, snapshots
-older than KEEP_DAYS are deleted, and Data.lua gets two more fields:
+Each new snapshot (the market price of every item in Data.lua: the weighted average of its cheapest 15% of units,
+tools/fetch_prices.py) is saved as HIST_DIR/<time>.mv.txt.gz, snapshots older than KEEP_DAYS and those of the
+earlier kind (the lowest listing, <time>.txt.gz) are deleted, and Data.lua gets two more fields:
   hs = the time of the oldest snapshot the averages use (the addon shows "Avg 2 days" until a week is there)
   h  = { [itemID] = { usual, lowest, highest, sellTime, buyTime } } over the last 7 days, for items seen in 6 or
-       more snapshots. usual is the median of the hourly lowest prices, so one odd listing does not move it.
+       more snapshots. usual is the median of the hourly market prices, so one odd hour does not move it.
        sellTime / buyTime (weekday 1-7 from Monday * 100 + the first hour of a 3-hour block, in UTC; the addon
        shows it in server time; 0 = none)
        is the block where the price is highest / lowest, given only when 14 days of snapshots are there, the block
@@ -40,13 +41,17 @@ def read_data(path):
     m = re.match(r"MuufoAH_PriceData = \{ t = (\d+),", text)
     if not m:
         sys.exit("Data.lua has no header")
-    prices = {int(i): int(u) for i, u in re.findall(r"^\[(\d+)\]=\{(\d+),", text, re.M)}
+    # each entry is { lowest, quantity, listings, market }; the market price when the file has it
+    prices = {}
+    for i, fields in re.findall(r"^\[(\d+)\]=\{([\d,]+)\}", text, re.M):
+        f = fields.split(",")
+        prices[int(i)] = int(f[3] if len(f) > 3 else f[0])
     return text, int(m.group(1)), prices
 
 
 def save(t, prices):
     os.makedirs(HIST_DIR, exist_ok=True)
-    with gzip.open(os.path.join(HIST_DIR, f"{t}.txt.gz"), "wt") as f:
+    with gzip.open(os.path.join(HIST_DIR, f"{t}.mv.txt.gz"), "wt") as f:
         for i in sorted(prices):
             f.write(f"{i} {prices[i]}\n")
 
@@ -54,11 +59,14 @@ def save(t, prices):
 def load(now):
     snaps = []
     for name in os.listdir(HIST_DIR):
-        m = re.fullmatch(r"(\d+)\.txt\.gz", name)
+        path = os.path.join(HIST_DIR, name)
+        if re.fullmatch(r"\d+\.txt\.gz", name):
+            os.remove(path)  # the earlier kind: the lowest listing, not the market price
+            continue
+        m = re.fullmatch(r"(\d+)\.mv\.txt\.gz", name)
         if not m:
             continue
         t = int(m.group(1))
-        path = os.path.join(HIST_DIR, name)
         if t < now - KEEP_DAYS * 86400:
             os.remove(path)
             continue

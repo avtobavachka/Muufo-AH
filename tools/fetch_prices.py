@@ -24,6 +24,25 @@ NAMESPACE = f"dynamic-forever-{REGION}"
 API = f"https://{REGION}.api.blizzard.com"
 
 
+MARKET_SHARE = 0.15
+
+
+def market(listings):
+    """What the item really sells for in this snapshot: the average unit price, weighted by quantity, of the
+    cheapest 15% of all the units on sale (at least one unit), so one cheap listing of a single unit does not
+    set the price of a stack the market sells at more."""
+    total = sum(q for _, q in listings)
+    want = max(1, round(total * MARKET_SHARE))
+    got, paid = 0, 0
+    for unit, qty in sorted(listings):
+        take = min(qty, want - got)
+        got += take
+        paid += unit * take
+        if got >= want:
+            break
+    return round(paid / got)
+
+
 def token():
     data = urllib.parse.urlencode({"grant_type": "client_credentials"}).encode()
     req = urllib.request.Request("https://oauth.battle.net/token", data=data)
@@ -134,18 +153,12 @@ def main():
         print(f"no commodities ({e.code})")
         commodities = {}
 
-    prices = {}  # itemID -> [lowest unit price, quantity, listings]
+    listings = {}  # itemID -> [(unit price, quantity), ...]
 
     def add(item_id, unit, qty):
         if not item_id or not unit or unit <= 0:
             return
-        p = prices.get(item_id)
-        if p is None:
-            prices[item_id] = [unit, qty, 1]
-        else:
-            p[0] = min(p[0], unit)
-            p[1] += qty
-            p[2] += 1
+        listings.setdefault(item_id, []).append((unit, qty or 1))
 
     for a in data.get("auctions") or []:
         qty = a.get("quantity") or 1
@@ -155,14 +168,17 @@ def main():
     for a in commodities.get("auctions") or []:
         add((a.get("item") or {}).get("id"), a.get("unit_price"), a.get("quantity") or 1)
 
+    # itemID -> [lowest unit price, quantity, listings, market price]
+    prices = {i: [min(u for u, _ in ls), sum(q for _, q in ls), len(ls), market(ls)] for i, ls in listings.items()}
+
     when = int(email.utils.parsedate_to_datetime(stamp).timestamp()) if stamp else 0
     name = str(house.get("name", "?")).replace('"', "'")
     out = os.environ.get("OUT", "Data.lua")
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(f'MuufoAH_PriceData = {{ t = {when}, house = "{name}", p = {{\n')
         for item_id in sorted(prices):
-            u, q, n = prices[item_id]
-            f.write(f"[{item_id}]={{{u},{q},{n}}},\n")
+            u, q, n, m = prices[item_id]
+            f.write(f"[{item_id}]={{{u},{q},{n},{m}}},\n")
         f.write("} }\n")
     with open(out + ".stamp", "w") as f:
         f.write(stamp or "")

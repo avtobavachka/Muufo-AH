@@ -767,7 +767,7 @@ local function build()
   d.info = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.info:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
   d.tiles = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local t = box(d, 0.153, 0.161, 0.184, 0.231, 0.243, 0.271)
     t:SetHeight(42)
     t.label = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -777,15 +777,18 @@ local function build()
     d.tiles[i] = t
   end
   d.matHead = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  d.matHead:SetPoint("TOPLEFT", 12, -110)
+  -- the crafted item's price against its average, under the tiles
+  d.avgNote = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  d.avgNote:SetPoint("TOPLEFT", 12, -104)
+  d.matHead:SetPoint("TOPLEFT", 12, -128)
   d.bagHead = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  d.bagHead:SetPoint("TOPRIGHT", -84, -110)
+  d.bagHead:SetPoint("TOPRIGHT", -84, -128)
   d.mats = {}
   for i = 1, 8 do
     local m = CreateFrame("Button", nil, d)
     m:SetHeight(24)
-    m:SetPoint("TOPLEFT", 12, -128 - (i - 1) * 26)
-    m:SetPoint("TOPRIGHT", -12, -128 - (i - 1) * 26)
+    m:SetPoint("TOPLEFT", 12, -146 - (i - 1) * 26)
+    m:SetPoint("TOPRIGHT", -12, -146 - (i - 1) * 26)
     m.line = m:CreateTexture(nil, "BACKGROUND")
     m.line:SetColorTexture(0.122, 0.129, 0.145, 1)
     m.line:SetPoint("BOTTOMLEFT")
@@ -851,7 +854,7 @@ layout = function()
   win.listPane:SetWidth(math.floor((w - 44) * 0.45))
   win.visibleRows = math.max(1, math.min(MAX_ROWS, math.floor((h - 130 - 16 - 34) / ROW_H)))
   local dw = w - 44 - math.floor((w - 44) * 0.45)
-  local tw = math.floor((dw - 24 - 12) / 3)
+  local tw = math.floor((dw - 24 - 18) / 4)
   for i, t in ipairs(win.detail.tiles) do
     t:SetWidth(tw)
     t:ClearAllPoints()
@@ -984,7 +987,7 @@ refresh = function()
 
   local d, e = win.detail, selected
   d:Show()
-  for _, child in ipairs({ d.icon, d.name, d.info, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint, d.totalLine }) do child:SetShown(e ~= nil) end
+  for _, child in ipairs({ d.icon, d.name, d.info, d.avgNote, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint, d.totalLine }) do child:SetShown(e ~= nil) end
   for _, t in ipairs(d.tiles) do t:SetShown(e ~= nil) end
   if not e then for _, m in ipairs(d.mats) do m:Hide() end updateCraftBar(nil) return end
   local r, c = e.r, e.c
@@ -994,16 +997,28 @@ refresh = function()
   font(d.info, true)
   local _, _, listings = ns.AH(r.out)
   d.info:SetText(GREY .. current .. " · " .. (e.char or "?") .. (listings and (" · " .. listings .. " on the AH") or " · not on the AH") .. "|r")
+  local avg = ns.History(r.out)
   local vals = {
     c.cost and (WHITE .. ns.Money(c.cost) .. "|r") or (GREY .. "-|r"),
     c.net and (WHITE .. ns.Money(c.net) .. "|r") or (GREY .. "-|r"),
+    avg and (WHITE .. ns.Money(avg) .. "|r") or (GREY .. "-|r"),
     c.profit and ((c.profit >= 0 and GREEN or RED) .. ns.Money(c.profit, true) .. "|r") or (GREY .. "-|r"),
   }
   for i, t in ipairs(d.tiles) do
     font(t.label, true) font(t.value)
-    t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Profit" })[i] .. "|r")
+    t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Average", "Profit" })[i] .. "|r")
     t.value:SetText(vals[i])
   end
+  -- the AH price now against the average, when it is 10% or more away
+  local now = ns.AH(r.out)
+  local note = ""
+  if now and avg and avg > 0 then
+    local diff = math.floor((now - avg) / avg * 100 + 0.5)
+    if diff <= -10 then note = GREEN .. (-diff) .. "% below average now|r"
+    elseif diff >= 10 then note = RED .. diff .. "% above average now|r" end
+  end
+  font(d.avgNote, true)
+  d.avgNote:SetText(note)
   font(d.matHead) font(d.bagHead) font(d.hint, true)
   d.matHead:SetText("|cffaeb3bbMaterials|r")
   d.bagHead:SetText("|cffaeb3bbin bags|r")
@@ -1062,12 +1077,12 @@ refresh = function()
     m.price:SetPoint("RIGHT", m, "LEFT", priceRight, 0)
     m:SetWidth(priceRight)
     m:ClearAllPoints()
-    m:SetPoint("TOPLEFT", 12, -128 - (i - 1) * 26)
+    m:SetPoint("TOPLEFT", 12, -146 - (i - 1) * 26)
   end
   d.bagHead:ClearAllPoints()
-  d.bagHead:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + haveRight, -110)
+  d.bagHead:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + haveRight, -128)
   -- the total sits apart from the materials: a gap, a line, then the sum
-  local y = -128 - n * 26 - 12
+  local y = -146 - n * 26 - 12
   d.totalLine:ClearAllPoints()
   d.totalLine:SetPoint("TOPLEFT", d, "TOPLEFT", 12, y)
   d.totalLine:SetWidth(priceRight)

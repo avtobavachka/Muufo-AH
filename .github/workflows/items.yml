@@ -18,9 +18,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: The last auction snapshot
         run: git fetch -q origin data && git show origin/data:Data.lua > "$RUNNER_TEMP/Data.lua" || true
+      - name: Polestar's item names (forever-db, GPL-3.0)
+        run: curl -fsSL https://raw.githubusercontent.com/fitzforge/polestar/main/forever-db/data/item.jsonl -o "$RUNNER_TEMP/item.jsonl" || true
       - name: Fetch every item
         env:
           EXTRA_IDS: tools/classic_item_ids.txt ${{ runner.temp }}/Data.lua
+          POLESTAR_ITEMS: ${{ runner.temp }}/item.jsonl
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
         run: python3 tools/item_db.py

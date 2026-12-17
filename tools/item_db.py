@@ -1,9 +1,11 @@
 """Fetch every WoW Forever item from the Battle.net API (static-forever namespace, the item search walked in
 ranges of ids) and write MuufoAH/ItemNames.lua: each item's quality and name, and what a vendor pays for it.
 
-The search leaves items out (some 3000 of those on the auction house), so every id the search missed from
+The Forever namespace leaves items out (some 3000 of those on its own auction house), so every id it missed from
 EXTRA_IDS (files of ids or Data.lua files, space separated: the Classic item ids in tools/classic_item_ids.txt and
-the last auction snapshot) is asked for alone.
+the last auction snapshot) is asked of the Classic Era namespace (static-classic1x), and what is still missing
+is named from Polestar's forever-db (POLESTAR_ITEMS, its data/item.jsonl, read from the WoW Forever client;
+GPL-3.0, https://github.com/fitzforge/polestar), with common quality until the game says otherwise.
 
 Output: ns.ITEM_NAMES = { [id] = "<quality digit><name>" }, ns.ITEM_SELL = { [id] = copper } (vendor sell price,
 only when above 0). Environment: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, REGION (eu), OUT
@@ -53,8 +55,11 @@ def search(tok, lo, hi, page):
             raise
 
 
-def one(tok, item_id):
-    q = urllib.parse.urlencode({"namespace": NAMESPACE, "locale": "en_US"})
+CLASSIC = f"static-classic1x-{REGION}"
+
+
+def one(tok, item_id, namespace=CLASSIC):
+    q = urllib.parse.urlencode({"namespace": namespace, "locale": "en_US"})
     req = urllib.request.Request(f"{API}/data/wow/item/{item_id}?{q}")
     req.add_header("Authorization", f"Bearer {tok}")
     for attempt in range(5):
@@ -116,7 +121,16 @@ def main():
                 continue
             q = QUALITY.get(((x.get("quality") or {}).get("type") or "").upper(), 1)
             items[item_id] = (q, x["name"], int(x.get("sell_price") or 0))
-    print(f"search {searched}, asked alone {len(missing)}, found alone {len(items) - searched}")
+    classic = len(items) - searched
+    polestar = 0
+    path = os.environ.get("POLESTAR_ITEMS", "")
+    if path and os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            x = json.loads(line)
+            if x.get("id") not in items and x.get("name") and not x["name"].startswith("OLD"):
+                items[x["id"]] = (1, x["name"], 0)
+                polestar += 1
+    print(f"Forever search {searched}, Classic Era {classic} of {len(missing)} asked, forever-db {polestar}")
     if len(items) < 10000:
         sys.exit(f"only {len(items)} items: not written")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:

@@ -361,13 +361,11 @@ function ns.PricesRefresh()
   end
   d.note:SetText(note)
 
-  local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
-  local function when(b) return DAYS[b[1]] .. " " .. b[2] .. "-" .. ((b[2] + 3) % 24) .. "h" end
-  local lines = {}
+    local lines = {}
   if low then lines[#lines + 1] = { "Lowest", ns.Money(low) } end
   if high then lines[#lines + 1] = { "Highest", ns.Money(high) } end
-  if sellTime then lines[#lines + 1] = { "Best time to sell", when(sellTime) } end
-  if buyTime then lines[#lines + 1] = { "Best time to buy", when(buyTime) } end
+  if sellTime then lines[#lines + 1] = { "Best time to sell", sellTime } end
+  if buyTime then lines[#lines + 1] = { "Best time to buy", buyTime } end
   lines[#lines + 1] = { "In your bags", tostring(U.bagCount(id)) }
   local top = note ~= "" and -132 or -112
   for i, kv in ipairs(d.kv) do

@@ -68,30 +68,38 @@ function ns.PriceTime(itemID)
   return t
 end
 
--- The last week of an item's price from the downloaded file: usual (the median of the hourly lowest prices),
--- lowest, highest, and when it sells highest and when it is cheapest ({ weekday 1-7 from Monday, first hour of a
--- 3-hour block }, or nil when the market has no such habit).
+-- An item's price over the last 14 days from the downloaded file: usual (its market price, recent days weighing
+-- more), lowest, highest, and when it sells highest and when it is cheapest, as text in server time
+-- ("Wed · 18-21h", "Wed", "18-21h") or nil when the market has no such habit (tools/history.py).
 function ns.History(itemID)
   local d = MuufoAH_PriceData
   local h = itemID and d and d.h and d.h[itemID]
   if not h then return nil end
-  local function when(v) if v and v > 0 then return ns.ServerTime(math.floor(v / 100), v % 100) end end
-  return h[1], h[2], h[3], when(h[4]), when(h[5])
+  return h[1], h[2], h[3], ns.WhenText(h[4]), ns.WhenText(h[5])
 end
 
--- A weekday (1-7 from Monday) and hour in UTC, moved to the realm's own clock: { weekday, hour }.
--- The realm's offset is read from the game (its clock against UTC), so summer time needs nothing.
-function ns.ServerTime(dow, hour)
-  local off = 0
-  if GetGameTime and GetServerTime then
-    local sh, sm = GetGameTime()
-    local u = date("!*t", GetServerTime())
-    local diff = (sh * 60 + sm) - (u.hour * 60 + u.min)
-    if diff > 720 then diff = diff - 1440 elseif diff < -720 then diff = diff + 1440 end
-    off = math.floor(diff / 60 + 0.5)
-  end
-  local total = ((dow - 1) * 24 + hour + off) % 168
-  return { math.floor(total / 24) + 1, total % 24 }
+local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+
+-- the realm's clock against UTC, in whole hours, read from the game (so summer time needs nothing)
+function ns.ServerOffset()
+  if not (GetGameTime and GetServerTime) then return 0 end
+  local sh, sm = GetGameTime()
+  local u = date("!*t", GetServerTime())
+  local diff = (sh * 60 + sm) - (u.hour * 60 + u.min)
+  if diff > 720 then diff = diff - 1440 elseif diff < -720 then diff = diff + 1440 end
+  return math.floor(diff / 60 + 0.5)
+end
+
+-- day * 100 + hour + 1 in UTC (0 = none of it) as text in server time
+function ns.WhenText(v)
+  if not v or v <= 0 then return nil end
+  local day, hour = math.floor(v / 100), v % 100 - 1
+  if hour < 0 then return day > 0 and DAYS[day] or nil end
+  local at = hour + ns.ServerOffset()
+  local h = at % 24
+  local span = h .. "-" .. ((h + 3) % 24) .. "h"
+  if day == 0 then return span end
+  return DAYS[(day - 1 + math.floor(at / 24)) % 7 + 1] .. " · " .. span
 end
 
 -- "14 days avg" once 14 days of snapshots are there, until then how much there is: "Avg 3 days", "Avg 9 h"

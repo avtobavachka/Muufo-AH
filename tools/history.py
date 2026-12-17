@@ -8,11 +8,14 @@ earlier kind (the lowest listing, <time>.txt.gz) are deleted, and Data.lua gets 
        more snapshots. usual follows TradeSkillMaster's AuctionDB: each day's market prices averaged, then the
        days averaged with the recent ones weighing more (each day back weighs DECAY times the day after it);
        lowest and highest are the extremes of the hourly market prices in those days.
-       sellTime / buyTime (weekday 1-7 from Monday * 100 + the first hour of a 3-hour block, in UTC; the addon
-       shows it in server time; 0 = none)
-       is the block where the price is highest / lowest, given only when 14 days of snapshots are there, the block
-       is at least 10% away from the item's usual price, it was so in each of the last two weeks on its own, and
-       the gap is far beyond the item's hour-to-hour noise (z >= 4 over 56 blocks): a habit of the market, not chance.
+       sellTime / buyTime: when it sells highest / is cheapest, as day * 100 + hour + 1 (day 1-7 from Monday,
+       0 = no day; hour the first of a 3-hour block in UTC, the addon shows it in server time; +1 so 0 = no hour;
+       0 as a whole = neither). Day and hour are found apart, each on enough data, over up to KEEP_DAYS of
+       snapshots once 14 days are there, with the item's trend taken out first:
+         hour: each snapshot against its own day's mean, pooled by 3-hour block over all the days;
+         day:  each day's mean against the mean of the days around it (3 each side), pooled by weekday.
+       Each is given only when the block / weekday is at least GAIN away, was at least WEEK_GAIN away in every
+       full week on its own, and stands far beyond the item's noise (z): a habit of the market, not chance.
 
 Environment: HIST_DIR (default .history), OUT (default Data.lua).
 """
@@ -27,16 +30,18 @@ from zoneinfo import ZoneInfo
 
 HIST_DIR = os.environ.get("HIST_DIR", ".history")
 OUT = os.environ.get("OUT", "Data.lua")
-KEEP_DAYS = 15
+KEEP_DAYS = 29
 WEEK = 7 * 86400
 SPAN = 14 * 86400
 DECAY = 0.85
 MIN_SAMPLES = 6
 BEST_SPAN = 14 * 86400
-BEST_SAMPLES = 60
-BEST_GAIN = 0.10
-BEST_WEEK_GAIN = 0.08
-BEST_Z = 4.0
+BEST_SAMPLES = 150
+GAIN = 0.08
+WEEK_GAIN = 0.05
+HOUR_Z = 4.0
+DAY_Z = 3.0
+FULL_DAY = 12  # snapshots a day needs to count
 TZ = ZoneInfo("UTC")
 
 
@@ -80,27 +85,56 @@ def load(now):
     return snaps
 
 
-def best_time(samples, usual, now, sign):
-    """sign +1: the block that sells highest; -1: the block that is cheapest."""
-    blocks = defaultdict(list)
+def pick(groups, sign, z_needed):
+    """groups: key -> [(week, ratio)]. The key whose mean ratio, times sign, is largest, when it is GAIN or more,
+    WEEK_GAIN or more in every week that has it, and z_needed noise units above the rest; else None."""
+    scored = [(sign * statistics.mean(r for _, r in v), k) for k, v in groups.items() if len(v) >= 2]
+    if len(scored) < 2:
+        return None
+    gain, key = max(scored)
+    if gain < GAIN:
+        return None
+    every = [sign * r for v in groups.values() for _, r in v]
+    sd = statistics.pstdev(every)
+    noise = sd / len(groups[key]) ** 0.5
+    if noise > 0 and (gain - statistics.mean(every)) / noise < z_needed:
+        return None
+    weeks = defaultdict(list)
+    for w, r in groups[key]:
+        weeks[w].append(sign * r)
+    if len(weeks) < 2 or any(statistics.mean(v) < WEEK_GAIN for v in weeks.values()):
+        return None
+    return key
+
+
+def best_times(samples, now):
+    """(sellTime, buyTime) of one item from its hourly market prices; see the header for the code."""
+    days = defaultdict(list)
     for t, p in samples:
-        d = datetime.fromtimestamp(t, TZ)
-        blocks[(d.isoweekday(), d.hour // 3 * 3)].append(((now - t) // WEEK, sign * (p / usual - 1)))
-    scored = [(statistics.mean(r for _, r in v), k) for k, v in blocks.items() if len(v) >= 2]
-    if not scored:
-        return 0
-    gain, (dow, hour) = max(scored)
-    if gain < BEST_GAIN:
-        return 0
-    every = [r for v in blocks.values() for _, r in v]
-    noise = statistics.pstdev(every) / len(blocks[(dow, hour)]) ** 0.5
-    if noise > 0 and (gain - statistics.mean(every)) / noise < BEST_Z:
-        return 0
-    for week in (0, 1):
-        gaps = [r for w, r in blocks[(dow, hour)] if w == week]
-        if not gaps or statistics.mean(gaps) < BEST_WEEK_GAIN:
-            return 0
-    return dow * 100 + hour
+        days[t // 86400].append((t, p))
+    means = {d: statistics.mean(p for _, p in v) for d, v in days.items() if len(v) >= FULL_DAY}
+    if len(means) < 14:
+        return 0, 0
+    hours = defaultdict(list)
+    for d, v in days.items():
+        if d not in means or means[d] <= 0:
+            continue
+        for t, p in v:
+            hours[datetime.fromtimestamp(t, TZ).hour // 3 * 3].append(((now - t) // WEEK, p / means[d] - 1))
+    weekdays = defaultdict(list)
+    for d, m in means.items():
+        around = [means[e] for e in range(d - 3, d + 4) if e in means]
+        if len(around) < 5:
+            continue
+        base = statistics.mean(around)
+        if base > 0:
+            weekdays[datetime.fromtimestamp(d * 86400, TZ).isoweekday()].append(((now - d * 86400) // WEEK, m / base - 1))
+    out = []
+    for sign in (1, -1):
+        h = pick(hours, sign, HOUR_Z)
+        w = pick(weekdays, sign, DAY_Z)
+        out.append((w or 0) * 100 + ((h + 1) if h is not None else 0))
+    return out[0], out[1]
 
 
 def main():
@@ -125,8 +159,8 @@ def main():
         usual = round(sum(weights[d] * statistics.mean(ps) for d, ps in days.items()) / sum(weights.values()))
         ps = [p for _, p in samples]
         row = [usual, min(ps), max(ps)]
-        if span_all >= BEST_SPAN and len(per_all[i]) >= BEST_SAMPLES and usual > 0:
-            sell, buy = best_time(per_all[i], usual, now, 1), best_time(per_all[i], usual, now, -1)
+        if span_all >= BEST_SPAN and len(per_all[i]) >= BEST_SAMPLES:
+            sell, buy = best_times(per_all[i], now)
             if sell or buy:
                 row += [sell, buy]
         rows.append(f"[{i}]={{{','.join(map(str, row))}}},\n")

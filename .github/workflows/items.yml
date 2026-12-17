@@ -1,0 +1,31 @@
+# The item list (MuufoAH/ItemNames.lua) from the Battle.net API: every WoW Forever item's quality, name and
+# vendor price (tools/item_db.py). Started by hand, and weekly for the items a patch adds; it commits the file
+# only when it changed.
+name: items
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 2'
+permissions:
+  contents: write
+concurrency:
+  group: items
+jobs:
+  items:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch every item
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python3 tools/item_db.py
+      - name: Commit when it changed
+        run: |
+          if git diff --quiet -- MuufoAH/ItemNames.lua; then echo "no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add MuufoAH/ItemNames.lua
+          git commit -m "Item list from the Battle.net API"
+          git push

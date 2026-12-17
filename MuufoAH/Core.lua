@@ -216,13 +216,13 @@ end)
 SLASH_MUUFOOPT1 = "/muuopt"
 SlashCmdList.MUUFOOPT = function() if ns.OpenOptions then ns.OpenOptions() end end
 SLASH_MUUFOCRAFT1 = "/muucraft"
-SlashCmdList.MUUFOCRAFT = function() if ns.ToggleCrafts then ns.ToggleCrafts() end end
+SlashCmdList.MUUFOCRAFT = function() if ns.ToggleCrafts then ns.ToggleCrafts("crafts") end end
 SLASH_MUUFOAH1 = "/muuah"
 SlashCmdList.MUUFOAH = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "crafts" or msg == "craft" then
-    if ns.ToggleCrafts then ns.ToggleCrafts() end
-  elseif ns.OpenOptions then
-    ns.OpenOptions()
+    if ns.ToggleCrafts then ns.ToggleCrafts("crafts") end
+  elseif ns.TogglePrices then
+    ns.TogglePrices()
   end
 end

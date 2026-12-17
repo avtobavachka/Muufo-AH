@@ -1,5 +1,6 @@
--- The Best crafts window: every recipe your characters know, one tab per profession, sorted by what it
--- earns when every material is bought on the auction house. /muucraft, the minimap button or the button on the AH.
+-- The Muufo AH window. Its Best crafts tab: every recipe your characters know, one box per profession, sorted by
+-- what it earns when every material is bought on the auction house (/muucraft, the button on the AH). Its Prices
+-- tab lives in Prices.lua (/muuah, the minimap button).
 local _, ns = ...
 
 local GREEN, RED, GREY, WHITE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea"
@@ -395,6 +396,91 @@ end
 
 local refresh, layout
 
+-- one row of a list: zebra, a faint line under it, a blue box with a bar when chosen, icon, name, a number right
+local function makeRow(parent, i)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetHeight(ROW_H)
+  b:SetPoint("TOPLEFT", 5, -30 - (i - 1) * ROW_H)
+  b:SetPoint("TOPRIGHT", -5, -30 - (i - 1) * ROW_H)
+  -- every other row a shade lighter, so the rows don't run together
+  b.zebra = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+  b.zebra:SetAllPoints()
+  b.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0)
+  -- a faint line under each row
+  b.div = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+  b.div:SetPoint("BOTTOMLEFT", 6, 0)
+  b.div:SetPoint("BOTTOMRIGHT", -6, 0)
+  b.div:SetHeight(1)
+  b.div:SetColorTexture(1, 1, 1, 0.06)
+  -- the chosen row: a clear blue box with a bar on its left
+  b.sel = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+  b.sel:SetAllPoints()
+  b.sel:SetColorTexture(0.165, 0.267, 0.388, 1)
+  b.bar = b:CreateTexture(nil, "ARTWORK")
+  b.bar:SetPoint("TOPLEFT")
+  b.bar:SetPoint("BOTTOMLEFT")
+  b.bar:SetWidth(3)
+  b.bar:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.07)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(22, 22)
+  b.icon:SetPoint("LEFT", 10, 0)
+  b.profit = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.profit:SetPoint("RIGHT", -10, 0)
+  b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
+  b.name:SetPoint("RIGHT", b.profit, "LEFT", -6, 0)
+  b.name:SetJustifyH("LEFT")
+  b.name:SetWordWrap(false)
+  b:Hide()
+  return b
+end
+
+-- what the Prices tab builds with: the same boxes, rows, buttons and fonts as this tab
+ns.UI = {
+  box = box, paint = paint, font = font, flat = flat, row = makeRow,
+  itemIcon = itemIcon, qualityColor = qualityColor, bagCount = bagCount,
+  ACCENT = ACCENT, ROW_H = ROW_H, MAX_ROWS = MAX_ROWS,
+}
+
+-- put an item's name in the open auction house's search and run it; with the auction house closed, link it in chat
+function ns.SearchOnAH(id)
+  local name, link = ns.ItemInfo(id)
+  name = name or (ns.ItemName and ns.ItemName(id))
+  if not name then return end
+  local ah = _G.AuctionHouseFrame
+  if ah and ah:IsShown() and ah.SearchBar then
+    local bar = ah.SearchBar
+    if bar.SearchBox then bar.SearchBox:SetText(name) end
+    if bar.StartSearch then bar:StartSearch() end
+  elseif _G.AuctionFrame and _G.AuctionFrame:IsShown() and _G.BrowseName then
+    _G.BrowseName:SetText(name)
+    if _G.AuctionFrameBrowse_Search then _G.AuctionFrameBrowse_Search() end
+  elseif link and ChatEdit_InsertLink then
+    ChatEdit_InsertLink(link)
+  end
+end
+
+-- which tab shows: its panes and the search's behaviour
+local function showTab()
+  local crafts = win.tab ~= "prices"
+  win.cardBar:SetShown(crafts)
+  win.listPane:SetShown(crafts)
+  win.detail:SetShown(crafts)
+  if ns.PricesShown then ns.PricesShown(not crafts) end
+  for _, t in ipairs(win.tabs) do
+    local on = t.key == (crafts and "crafts" or "prices")
+    if on then paint(t, 0.122, 0.165, 0.22, 0.122, 0.165, 0.22) else paint(t, 0.082, 0.086, 0.102, 0.082, 0.086, 0.102) end
+    t.line:SetShown(on)
+    font(t.text)
+    t.text:SetText((on and "|cffffffff" or "|cff9aa0aa") .. t.label .. "|r")
+  end
+  win.hint:SetText(GREY .. (crafts and "Search recipes" or "Search items") .. "|r")
+  win.results:Hide()
+  if not crafts and ns.PricesSetQuery then ns.PricesSetQuery(win.search:GetText()) end
+end
+
 local function build()
   local saved = MuufoAHDB.craftsWin or {}
   win = box(UIParent, 0.082, 0.086, 0.102, 0.165, 0.176, 0.2)
@@ -405,7 +491,7 @@ local function build()
   win:SetClampedToScreen(true)
   win:SetMovable(true)
   win:SetResizable(true)
-  if win.SetResizeBounds then win:SetResizeBounds(560, 420, 1400, 1000) elseif win.SetMinResize then win:SetMinResize(560, 420) end
+  if win.SetResizeBounds then win:SetResizeBounds(640, 420, 1400, 1000) elseif win.SetMinResize then win:SetMinResize(640, 420) end
   win:EnableMouse(true)
   win:RegisterForDrag("LeftButton")
   local function save()
@@ -433,6 +519,27 @@ local function build()
   win.title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -1)
   win.sub = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -3)
+  win.sub:SetWidth(170)
+  -- the two tabs: Prices and Best crafts
+  win.tabs = {}
+  for i, t in ipairs({ { "prices", "Prices" }, { "crafts", "Best crafts" } }) do
+    local b = CreateFrame("Button", nil, head, "BackdropTemplate")
+    if b.SetBackdrop then b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
+    b:SetSize(88, 26)
+    b:SetPoint("LEFT", head, "LEFT", 238 + (i - 1) * 92, 0)
+    b.key, b.label = t[1], t[2]
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.text:SetPoint("CENTER", 0, 1)
+    b.line = b:CreateTexture(nil, "ARTWORK")
+    b.line:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+    b.line:SetPoint("BOTTOMLEFT")
+    b.line:SetPoint("BOTTOMRIGHT")
+    b.line:SetHeight(2)
+    b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.05)
+    b:SetScript("OnClick", function(self) win.tab = self.key showTab() layout() refresh() end)
+    win.tabs[i] = b
+  end
   local function flatButton(texture, tip, onClick)
     local bt = box(head, 0.122, 0.129, 0.149, 0.122, 0.129, 0.149)
     bt:SetSize(24, 24)
@@ -463,7 +570,8 @@ local function build()
 
   -- the search: any part of a name is enough; picking a result opens its profession with it chosen
   local sb = box(head, 0.122, 0.129, 0.149, 0.2, 0.212, 0.239)
-  sb:SetSize(230, 26)
+  sb:SetHeight(26)
+  sb:SetPoint("LEFT", win.tabs[2], "RIGHT", 16, 0)
   sb:SetPoint("RIGHT", gear, "LEFT", -12, 0)
   local mag = sb:CreateTexture(nil, "ARTWORK")
   mag:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
@@ -493,7 +601,7 @@ local function build()
   hint:SetPoint("LEFT", 0, 0)
   hint:SetText(GREY .. "Search recipes|r")
   win.search = eb
-  win.sub:SetPoint("RIGHT", sb, "LEFT", -12, 0)
+  win.hint = hint
   win.sub:SetJustifyH("LEFT")
   win.sub:SetWordWrap(false)
 
@@ -579,13 +687,21 @@ local function build()
     eb:ClearFocus()
     res:Hide()
   end)
+  -- on the Prices tab Enter only leaves the search; the first hit is already chosen
   eb:SetScript("OnTextChanged", function(self)
     hint:SetShown(self:GetText() == "")
     clear:SetShown(self:GetText() ~= "")
+    if win.tab == "prices" then
+      -- the Prices tab filters its own list as you type
+      local ok, err = pcall(ns.PricesSetQuery, self:GetText())
+      if not ok then print("|cffd9a63aMuufo AH|r search: " .. tostring(err)) end
+      return
+    end
     local ok, err = pcall(showResults)
     if not ok then print("|cffd9a63aMuufo AH|r search: " .. tostring(err)) end
   end)
   eb:SetScript("OnEnterPressed", function(self)
+    if win.tab == "prices" then self:ClearFocus() return end
     if res.first then ns.CraftsGoTo(res.first.prof, res.first.out) end
   end)
   eb:SetScript("OnEscapePressed", function(self)
@@ -593,7 +709,7 @@ local function build()
     self:ClearFocus()
     res:Hide()
   end)
-  eb:SetScript("OnEditFocusGained", function() showResults() end)
+  eb:SetScript("OnEditFocusGained", function() if win.tab ~= "prices" then showResults() end end)
   sb:EnableMouse(true)
   sb:SetScript("OnMouseDown", function() eb:SetFocus() end)
 
@@ -625,43 +741,8 @@ local function build()
   lpLine:SetHeight(1)
   win.rows = {}
   for i = 1, MAX_ROWS do
-    local b = CreateFrame("Button", nil, lp)
-    b:SetHeight(ROW_H)
-    b:SetPoint("TOPLEFT", 5, -30 - (i - 1) * ROW_H)
-    b:SetPoint("TOPRIGHT", -5, -30 - (i - 1) * ROW_H)
-    -- every other row a shade lighter, so the rows don't run together
-    b.zebra = b:CreateTexture(nil, "BACKGROUND", nil, -2)
-    b.zebra:SetAllPoints()
-    b.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0)
-    -- a faint line under each row
-    b.div = b:CreateTexture(nil, "BACKGROUND", nil, -1)
-    b.div:SetPoint("BOTTOMLEFT", 6, 0)
-    b.div:SetPoint("BOTTOMRIGHT", -6, 0)
-    b.div:SetHeight(1)
-    b.div:SetColorTexture(1, 1, 1, 0.06)
-    -- the chosen row: a clear blue box with a bar on its left
-    b.sel = b:CreateTexture(nil, "BACKGROUND", nil, -1)
-    b.sel:SetAllPoints()
-    b.sel:SetColorTexture(0.165, 0.267, 0.388, 1)
-    b.bar = b:CreateTexture(nil, "ARTWORK")
-    b.bar:SetPoint("TOPLEFT")
-    b.bar:SetPoint("BOTTOMLEFT")
-    b.bar:SetWidth(3)
-    b.bar:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
-    b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
-    b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.07)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(22, 22)
-    b.icon:SetPoint("LEFT", 10, 0)
-    b.profit = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    b.profit:SetPoint("RIGHT", -10, 0)
-    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
-    b.name:SetPoint("RIGHT", b.profit, "LEFT", -6, 0)
-    b.name:SetJustifyH("LEFT")
-    b.name:SetWordWrap(false)
+    local b = makeRow(lp, i)
     b:SetScript("OnClick", function(self) if self.entry then selectedOut = self.entry.r.out refresh() end end)
-    b:Hide()
     win.rows[i] = b
   end
 
@@ -724,21 +805,7 @@ local function build()
     m:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Shift+click: search it on the open auction house; with the auction house closed, link it in chat
     m:SetScript("OnClick", function(self)
-      if not (self.itemID and IsShiftKeyDown()) then return end
-      local name, link = ns.ItemInfo(self.itemID)
-      name = name or ((C_Item and C_Item.GetItemNameByID) and C_Item.GetItemNameByID(self.itemID))
-      if not name then return end
-      local ah = _G.AuctionHouseFrame
-      if ah and ah:IsShown() and ah.SearchBar then
-        local bar = ah.SearchBar
-        if bar.SearchBox then bar.SearchBox:SetText(name) end
-        if bar.StartSearch then bar:StartSearch() end
-      elseif _G.AuctionFrame and _G.AuctionFrame:IsShown() and _G.BrowseName then
-        _G.BrowseName:SetText(name)
-        if _G.AuctionFrameBrowse_Search then _G.AuctionFrameBrowse_Search() end
-      elseif link and ChatEdit_InsertLink then
-        ChatEdit_InsertLink(link)
-      end
+      if self.itemID and IsShiftKeyDown() then ns.SearchOnAH(self.itemID) end
     end)
     d.mats[i] = m
   end
@@ -750,6 +817,7 @@ local function build()
   d.hint = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.hint:SetPoint("BOTTOMLEFT", 12, 10)
   buildCraftBar(d)
+  if ns.PricesBuild then ns.PricesBuild(win) end
 
   -- the grip in the corner that resizes the window
   local grip = CreateFrame("Button", nil, win)
@@ -762,7 +830,7 @@ local function build()
   grip:SetScript("OnMouseUp", function() win:StopMovingOrSizing() save() end)
   win:SetScript("OnSizeChanged", function() layout() refresh() end)
 
-  win:SetScript("OnShow", function() layout() refresh() end)
+  win:SetScript("OnShow", function() showTab() layout() refresh() end)
   win:HookScript("OnHide", function() win.results:Hide() win.search:ClearFocus() releaseProfession() end)
   win:Hide()
 end
@@ -771,6 +839,7 @@ end
 layout = function()
   if not win then return end
   local w, h = win:GetWidth(), win:GetHeight()
+  if ns.PricesLayout then ns.PricesLayout(w, h) end
   win.listPane:SetWidth(math.floor((w - 44) * 0.45))
   win.visibleRows = math.max(1, math.min(MAX_ROWS, math.floor((h - 130 - 16 - 34) / ROW_H)))
   local dw = w - 44 - math.floor((w - 44) * 0.45)
@@ -855,18 +924,26 @@ end
 refresh = function()
   if not (win and win:IsShown()) then return end
   font(win.title, false, true)
-  win.title:SetText("|cfff3f4f6Best crafts|r")
+  win.title:SetText("|cfff3f4f6Muufo AH|r")
+  font(win.sub, true)
+  win.sub:SetWordWrap(false)
+  win.sub:SetText(GREY .. "Prices " .. (ns.AgeText() or "not loaded")
+    .. (ns.PricedCount and (" · " .. (BreakUpLargeNumbers or tostring)(ns.PricedCount()) .. " items") or "") .. "|r")
+  if win.tab == "prices" then
+    if ns.PricesRefresh then ns.PricesRefresh() end
+    return
+  end
   font(win.listPane.hName, true) font(win.listPane.hProfit, true)
   win.listPane.hName:SetText(GREY .. "Recipe|r")
   win.listPane.hProfit:SetText(GREY .. "Profit|r")
-  font(win.sub, true)
-  win.sub:SetText(GREY .. "Buy the materials on the AH, craft, sell · prices " .. (ns.AgeText() or "not loaded") .. "|r")
 
   if not setCards() then
     list = {}
     for _, b in ipairs(win.rows) do b:Hide() end
     win.detail:Hide()
-    win.sub:SetText(GREY .. "Open a profession window once on each character to learn its recipes.|r")
+    win.listPane:Show()
+    win.listPane.hName:SetText(GREY .. "Open a profession window once on each character to learn its recipes.|r")
+    win.listPane.hProfit:SetText("")
     return
   end
   local rows = win.visibleRows or 14
@@ -1008,14 +1085,19 @@ function ns.CraftsGoTo(prof, out)
   refresh()
 end
 
-function ns.ToggleCrafts()
+-- open the window on a tab ("prices" or "crafts"); the same tab again closes it, the other one switches to it
+function ns.ToggleCrafts(tab)
   if InCombatLockdown() then
-    print("|cffd9a63aMuufo AH|r: Best crafts opens after combat.")
+    print("|cffd9a63aMuufo AH|r: the window opens after combat.")
     return
   end
   if not win then build() end
-  if win:IsShown() then win:Hide() else win:Show() end
+  tab = tab or "crafts"
+  if win:IsShown() and win.tab == tab then win:Hide() return end
+  win.tab = tab
+  if win:IsShown() then showTab() layout() refresh() else win:Show() end
 end
+function ns.TogglePrices() ns.ToggleCrafts("prices") end
 
 -- names and icons arrive late for items the game has not seen this session: draw again then
 local pending

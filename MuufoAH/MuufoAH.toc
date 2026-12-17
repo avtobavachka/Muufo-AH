@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Muufo AH
-## Notes: Auction prices, disenchant value and craft profit in the tooltip. /muuopt options, /muucraft Best crafts.
+## Notes: Auction prices, disenchant value and craft profit in the tooltip. /muuah prices, /muucraft Best crafts, /muuopt options.
 ## Author: Muufo
 ## Version: 1.0.0
 ## IconTexture: Interface\AddOns\MuufoAH\Media\Logo
@@ -8,6 +8,7 @@
 
 Data.lua
 VendorPrices.lua
+ItemNames.lua
 Core.lua
 Scan.lua
 Disenchant.lua
@@ -15,5 +16,6 @@ Recipes.lua
 Tooltip.lua
 Professions.lua
 Crafts.lua
+Prices.lua
 Minimap.lua
 Options.lua

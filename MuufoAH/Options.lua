@@ -53,7 +53,7 @@ local function build()
   head:SetText(ns.name)
   local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
   sub:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -2)
-  sub:SetText("/muuopt  ·  /muucraft")
+  sub:SetText("/muuah  ·  /muucraft  ·  /muuopt")
 
   local L, R = 16, 300
   -- left column

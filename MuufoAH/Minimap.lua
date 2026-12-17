@@ -1,14 +1,14 @@
--- The Muufo AH button on the minimap: left click opens Best crafts, right click the options.
+-- The Muufo AH button on the minimap: left click opens the Prices tab, right click the options.
 local _, ns = ...
 
 local ICON = "Interface\\AddOns\\MuufoAH\\Media\\Logo"
 
 local function onClick(_, button)
-  if button == "RightButton" then ns.OpenOptions() else ns.ToggleCrafts() end
+  if button == "RightButton" then ns.OpenOptions() else ns.TogglePrices() end
 end
 local function onTooltip(tip)
   tip:AddLine("Muufo AH")
-  tip:AddLine("|cffffffffClick:|r Best crafts", 0.6, 0.6, 0.65)
+  tip:AddLine("|cffffffffClick:|r Prices", 0.6, 0.6, 0.65)
   tip:AddLine("|cffffffffRight-click:|r options", 0.6, 0.6, 0.65)
 end
 

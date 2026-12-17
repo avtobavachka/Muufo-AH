@@ -12,7 +12,7 @@ A small WoW: Forever addon for the PvP Horde auction house. Under every item's t
 
 In the profession window you see the profit beside every recipe, and the prices under the reagents.
 
-In the game: **/muuopt** opens the options, **/muucraft** the Best crafts window.
+In the game: **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab, **/muuopt** the options.
 
 ## Install (one command)
 

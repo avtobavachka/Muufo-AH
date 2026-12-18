@@ -11,6 +11,7 @@ Usage: ATLASLOOT_VERSION=v1.7.2 python tools/journal_db.py <path to data.lua> [o
 The version (the "## Version" line of AtlasLoot Forever's toc) is written into the file's first lines, where the
 nightly check reads it to know whether there is anything new.
 """
+import json
 import os
 import sys
 from pathlib import Path
@@ -19,6 +20,9 @@ from lupa import LuaRuntime
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "MuufoAH" / "JournalData.lua"
+# the game's own picture of a boss (the dungeon journal's, ui-ej-boss-*), by boss name: file ids found in the
+# community listfile of WoW's files (github.com/wowdev/wow-listfile); Forever's own bosses have none
+PICTURES = json.loads((ROOT / "tools" / "boss_pictures.json").read_text(encoding="utf-8"))
 
 # The dungeons and raids in Forever now, in the order they are shown, with the
 # English name for the ones AtlasLoot names through C_Map.GetAreaInfo.
@@ -180,7 +184,7 @@ def main():
         "-- (AtlasLoot Forever by sliccer, GPL-2.0). Do not edit by hand.",
         "-- AtlasLoot Forever " + os.environ.get("ATLASLOOT_VERSION", "unknown"),
         "local _, ns = ...",
-        "-- { key, name, kind, levels or players, { { boss, npc id, { item ids }, display id }, ... } }",
+        "-- { key, name, kind, levels or players, { { boss, npc id, { item ids }, display id, picture file id }, ... } }",
         "ns.JOURNAL = {",
     ]
     total = 0
@@ -198,7 +202,8 @@ def main():
             parts = []
             for bname, npc, ids, display in bosses:
                 total += len(ids)
-                parts.append("{" + lua_str(bname) + "," + str(npc) + ",{" + ",".join(map(str, ids)) + "}," + str(display) + "}")
+                parts.append("{" + lua_str(bname) + "," + str(npc) + ",{" + ",".join(map(str, ids)) + "}," + str(display)
+                             + "," + str(PICTURES.get(bname, 0)) + "}")
             lines.append(
                 "  {" + ",".join([lua_str(key), lua_str(name), lua_str(kind), lua_str(size)])
                 + ",{\n    " + ",\n    ".join(parts) + "}},"

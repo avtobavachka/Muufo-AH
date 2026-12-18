@@ -465,13 +465,17 @@ function ns.JournalShown(shown)
   end
 end
 
--- an icon, a loading screen ({ file = id }, its middle as a square) or a creature's portrait ({ display = id }: its
+-- an icon, a picture by file id ({ file = id, crop = { left, right, top, bottom } }: a loading screen or the
+-- dungeon journal's picture of a boss, a square from its middle) or a creature's portrait ({ display = id }: its
 -- look in the game); a picture the game does not have falls back
+local SCREEN_CROP = { 0.18, 0.82, 0.04, 0.96 }
+local BOSS_CROP = { 0.25, 0.75, 0, 1 }
 local function setIcon(tex, icon)
   tex:SetTexCoord(0, 1, 0, 1)
   if type(icon) == "table" then
     if icon.file and tex:SetTexture(icon.file) ~= false then
-      tex:SetTexCoord(0.18, 0.82, 0.04, 0.96)
+      local c = icon.crop or SCREEN_CROP
+      tex:SetTexCoord(c[1], c[2], c[3], c[4])
       return
     end
     if icon.display and SetPortraitTextureFromCreatureDisplayID
@@ -525,8 +529,9 @@ local function displayOf(boss)
 end
 local function bossIcon(boss)
   local d = displayOf(boss)
-  if d then return { display = d, fallback = BOSS_ICON } end
-  return BOSS_ICON
+  local icon = d and { display = d, fallback = BOSS_ICON } or BOSS_ICON
+  if (boss[5] or 0) > 0 then return { file = boss[5], crop = BOSS_CROP, fallback = icon } end
+  return icon
 end
 -- each dungeon's loading screen, by the game's file id (the community listfile of WoW's files)
 local LOADSCREEN = {

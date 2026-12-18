@@ -1,5 +1,5 @@
 """One-off check of what the Battle.net Game Data API gives for WoW Forever: items (name, quality, vendor prices)
-and the dungeon journal (instances, bosses, their loot). Prints status codes and a short summary of each answer,
+the dungeon journal (instances, bosses, their loot) and creatures (their looks, for boss portraits). Prints status codes and a short summary of each answer,
 never the token. Run by .github/workflows/probe.yml by hand."""
 import base64
 import json
@@ -12,12 +12,10 @@ REGION = os.environ.get("REGION", "eu")
 API = f"https://{REGION}.api.blizzard.com"
 NAMESPACES = [f"static-forever-{REGION}", f"static-classic1x-{REGION}"]
 PATHS = [
-    "/data/wow/item/647",
-    "/data/wow/item/720",
-    "/data/wow/item/727",
-    "/data/wow/item/287068",
-    "/data/wow/item/287070",
-    "/data/wow/item/288206",
+    "/data/wow/search/creature?name.en_US=Chillhowl&orderby=id",
+    "/data/wow/search/creature?name.en_US=Faldrim%20Anvilmar&orderby=id",
+    "/data/wow/search/creature?name.en_US=Onyxia&orderby=id",
+    "/data/wow/search/creature?name.en_US=Edwin%20VanCleef&orderby=id",
 ]
 
 

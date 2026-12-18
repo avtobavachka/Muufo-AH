@@ -63,5 +63,75 @@
    279322,
    18291
   ]
+ },
+ "Ragefire|Taragaman the Hungerer": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   14540
+  ]
+ },
+ "WailingCaverns|Lord Cobrahn": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   9738
+  ]
+ },
+ "WailingCaverns|Lady Anacondra": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   9739,
+   14159,
+   273098
+  ]
+ },
+ "WailingCaverns|Kresh": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   6443
+  ]
+ },
+ "WailingCaverns|Lord Pythas": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   9740
+  ]
+ },
+ "WailingCaverns|Skum": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   6443
+  ]
+ },
+ "WailingCaverns|Lord Serpentis": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   9741,
+   273087
+  ]
+ },
+ "WailingCaverns|Verdan the Everliving": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   6443
+  ]
+ },
+ "WailingCaverns|Mutanus the Devourer": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   6443
+  ]
+ },
+ "WailingCaverns|Deviate Faerie Dragon": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   6443,
+   252775
+  ]
+ },
+ "TheDeadmines|Sneed's Shredder": {
+  "source": "wowhead.com/forever/npc=<id> Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   7365
+  ]
  }
 }

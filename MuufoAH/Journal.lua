@@ -725,15 +725,17 @@ function ns.JournalRefresh()
 end
 
 -- What drops from a boss and is not in the list yet ----------------------------------------------------------
--- Who died is kept for the session (the combat log gives the name of each one that dies); a loot window then
--- tells which dead creature each item came from. Only green and better are counted, never what any list already
--- has under another boss or trash; when it shows under the boss is dropsOf's.
+-- A boss is known by his GUID once he is seen as boss1-5 in a fight, or as the target or mouseover (the combat log
+-- is closed to addons in this client); a loot window then tells from which creature each item came. Only green and
+-- better are counted, never what any list already has under another boss or trash; when it shows under the boss is
+-- dropsOf's. A recipe from any creature in a raid or dungeon goes to its Trash at once: recipes are no random loot.
 
-local bossByName, listed
+local bossByName, listed, instByName
 local function bosses()
   if bossByName then return bossByName end
-  bossByName, listed = {}, {}
+  bossByName, listed, instByName = {}, {}, {}
   for _, inst in ipairs(ns.JOURNAL or {}) do
+    instByName[low(inst[2]):gsub("^the ", "")] = inst
     for _, boss in ipairs(inst[5]) do
       bossByName[boss[1]] = bossByName[boss[1]] or { inst, boss }
       for _, id in ipairs(boss[3]) do listed[id] = true end
@@ -742,45 +744,64 @@ local function bosses()
   return bossByName
 end
 
-local dead = {}
-local watch = CreateFrame("Frame")
-watch:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-watch:RegisterEvent("LOOT_OPENED")
-watch:SetScript("OnEvent", function(_, event)
-  if event == "COMBAT_LOG_EVENT_UNFILTERED" then
-    local _, sub, _, _, _, _, _, guid, name = CombatLogGetCurrentEventInfo()
-    if sub == "UNIT_DIED" and guid and name and bosses()[name] then dead[guid] = name end
-    return
+local bossGUID = {}
+local function note(unit)
+  local ok, guid, name = pcall(function() return UnitGUID(unit), UnitName(unit) end)
+  if not ok or type(guid) ~= "string" or type(name) ~= "string" then return end
+  if issecretvalue and (issecretvalue(guid) or issecretvalue(name)) then return end
+  if bosses()[name] then bossGUID[guid] = name end
+end
+
+-- the Journal's dungeon or raid the player is in now, by its name
+local function hereInst()
+  local name, kind = GetInstanceInfo()
+  if kind ~= "party" and kind ~= "raid" or type(name) ~= "string" then return nil end
+  bosses()
+  name = low(name):gsub("^the ", "")
+  return instByName[name]
+end
+
+local function count(key, id, source, sure)
+  local s = seen()
+  s[key] = s[key] or {}
+  local v = s[key][id]
+  if type(v) ~= "table" then v = { n = 0 } s[key][id] = v end
+  local changed
+  -- one kill counts once, however often its loot window opens
+  if v.last ~= source then
+    v.n, v.last = v.n + 1, source
+    changed = v.n == 2
   end
-  if not (GetNumLootItems and GetLootSourceInfo and next(dead)) then return end
+  if sure and not v.sure then v.sure, changed = true, true end
+  return changed
+end
+
+local watch = CreateFrame("Frame")
+for _, ev in ipairs({ "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }) do
+  pcall(watch.RegisterEvent, watch, ev)
+end
+watch:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_TARGET_CHANGED" then note("target") return end
+  if event == "UPDATE_MOUSEOVER_UNIT" then note("mouseover") return end
+  if event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then for i = 1, 5 do note("boss" .. i) end return end
+  if not (GetNumLootItems and GetLootSourceInfo) then return end
+  local here = hereInst()
   local changed
   for slot = 1, GetNumLootItems() do
     local link = GetLootSlotLink(slot)
     local id = link and tonumber(link:match("item:(%d+)"))
     local quality = select(5, GetLootSlotInfo(slot))
-    if id and (quality or 0) >= 2 then
+    if id and (quality or 0) >= 2 and not listed[id] then
       local src = { GetLootSourceInfo(slot) }
       for k = 1, #src, 2 do
-        local who = dead[src[k]]
+        local who = bossGUID[src[k]]
         local hit = who and bosses()[who]
         if hit then
-          local inst, boss = hit[1], hit[2]
-          if not listed[id] then
-            local key = inst[1] .. "|" .. boss[1]
-            local s = seen()
-            s[key] = s[key] or {}
-            local v = s[key][id]
-            if type(v) ~= "table" then v = { n = 0 } s[key][id] = v end
-            -- one kill counts once, however often its loot window opens
-            if v.last ~= src[k] then
-              v.n, v.last = v.n + 1, src[k]
-              changed = changed or v.n == 2
-            end
-            -- an epic that binds when picked up is the boss's own
-            if not v.sure and (quality or 0) >= 4 and select(14, ns.ItemInfo(link)) == 1 then
-              v.sure, changed = true, true
-            end
-          end
+          -- an epic that binds when picked up is the boss's own
+          local sure = (quality or 0) >= 4 and select(14, ns.ItemInfo(link)) == 1 or recipeProf(id) ~= nil
+          changed = count(hit[1][1] .. "|" .. hit[2][1], id, src[k], sure) or changed
+        elseif here and recipeProf(id) then
+          changed = count(here[1] .. "|Trash", id, src[k], true) or changed
         end
       end
     end

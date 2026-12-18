@@ -309,10 +309,10 @@ end
 -- Enter in the search: the first hit is already chosen; it stays so
 function ns.PricesFirst() return firstID() end
 
-function ns.PricesShown(shown)
+function ns.PricesShown(on)
   if not P then return end
-  P:SetShown(shown)
-  if shown then
+  P:SetShown(on)
+  if on then
     learnNames()
     if indexDirty or not index then hits = shown(query) end
     if not selectedID then selectedID = firstID() end

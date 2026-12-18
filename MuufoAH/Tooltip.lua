@@ -202,6 +202,24 @@ local function add(tip, data)
     end
   end
 
+  -- with Shift: the item's id and its icon's id, small at the end
+  if shift then
+    sep()
+    line(tip, GREY .. "Item ID" .. R, WHITE .. id .. R, true)
+    local icon = ((C_Item and C_Item.GetItemIconByID) or GetItemIcon)(id)
+    if icon then line(tip, GREY .. "Icon ID" .. R, WHITE .. icon .. R, true) end
+  end
+
+  tip:Show()
+end
+
+-- a spell's tooltip, with Shift: its id and its icon's id
+local function spellIDs(tip, data)
+  if not IsShiftKeyDown() or not data or type(data.id) ~= "number" then return end
+  if issecretvalue and issecretvalue(data.id) then return end
+  line(tip, GREY .. "Spell ID" .. R, WHITE .. data.id .. R, true)
+  local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(data.id)
+  if icon and not (issecretvalue and issecretvalue(icon)) then line(tip, GREY .. "Icon ID" .. R, WHITE .. icon .. R, true) end
   tip:Show()
 end
 
@@ -226,6 +244,11 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
     if tip == GameTooltip or tip == ItemRefTooltip then add(tip, data) end
   end)
+  if Enum.TooltipDataType.Spell then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Spell, function(tip, data)
+      if tip == GameTooltip then spellIDs(tip, data) end
+    end)
+  end
 end
 hookTip(GameTooltip)
 hookTip(ItemRefTooltip)

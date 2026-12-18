@@ -143,6 +143,22 @@ function ns.RecipeSources(id)
   return e and e.sources
 end
 
+-- the recipe that makes an item, and where that recipe comes from, for the Prices tab; nil when the Journal has
+-- no recipe for it (a trainer's, or a world drop)
+local recipeOf
+function ns.RecipeFor(made)
+  if not recipes then buildRecipes() end
+  if not recipeOf then
+    recipeOf = {}
+    for id, e in pairs(recipeByID or {}) do
+      local m = madeBy(id)
+      if m and not recipeOf[m] then recipeOf[m] = e end
+    end
+  end
+  local e = recipeOf[made]
+  if e then return e.id, e.sources end
+end
+
 -- The search -------------------------------------------------------------------------------------------------
 
 local function low(s) return (s or ""):lower() end

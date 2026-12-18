@@ -268,6 +268,7 @@ function ns.PricesBuild(win)
   d.stats = U.stats(d, 6)
   d.mat = U.matCard(d)
   d.src = U.lineCard(d, 6)
+  d.recipe = U.lineCard(d, 4)
   d.ahButton = U.flat(d, 130, "Search on AH")
   d.ahButton:SetPoint("BOTTOMLEFT", 12, 34)
   d.ahButton:SetScript("OnClick", function() if selectedID and ahOpen() then ns.SearchOnAH(selectedID) end end)
@@ -376,7 +377,7 @@ function ns.PricesRefresh()
   local has = id ~= nil
   for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.ahButton, d.chatButton }) do child:SetShown(has) end
   for _, t in ipairs(d.tiles) do t:SetShown(has) end
-  d.note:Hide() d.stats:Hide() d.mat:Hide() d.src:Hide()
+  d.note:Hide() d.stats:Hide() d.mat:Hide() d.src:Hide() d.recipe:Hide()
   font(d.hint, true)
   d.hint:SetText(GREY .. "Type a name or a kind (helmet, arrows) · Shift+click: search on the AH|r")
   if not has then return end
@@ -496,11 +497,31 @@ function ns.PricesRefresh()
     local room = math.max(1, math.floor((d:GetHeight() + below - 64 - 78) / 34))
     d.mat:ClearAllPoints()
     d.mat:SetPoint("TOPLEFT", 12, below) d.mat:SetPoint("TOPRIGHT", -12, below)
-    d.mat:Put({
+    -- the recipe it is made by and where that comes from, in a card under the materials
+    local rid, rsrc = nil, nil
+    if ns.RecipeFor then rid, rsrc = ns.RecipeFor(id) end
+    if rid then room = math.max(1, room - 3) end
+    local h = d.mat:Put({
       mats = bestMats, rows = room, tone = craftTone,
       title = "Materials" .. (bestMade > 1 and (" for " .. bestMade) or ""),
       pill = #who > 0 and { "Known by " .. table.concat(who, ", "), "green" } or { "No character of yours knows it", "grey" },
     })
+    if rid then
+      local lines, drop = {}, false
+      for _, src in ipairs(rsrc or {}) do
+        local boss, inst = src:match("^(.-) · (.+)$")
+        if boss and not src:find("^Quest") then drop = true end
+        lines[#lines + 1] = { boss or src, inst }
+      end
+      local more = #lines > 3 and (#lines - 2) or 0
+      if more > 0 then
+        for i = #lines, 3, -1 do lines[i] = nil end
+        lines[3] = { "and " .. more .. " more", "in the Journal" }
+      end
+      d.recipe:ClearAllPoints()
+      d.recipe:SetPoint("TOPLEFT", 12, below - h - 8) d.recipe:SetPoint("TOPRIGHT", -12, below - h - 8)
+      d.recipe:Put({ title = (ns.ItemName(rid) or "Recipe") .. (drop and " · drops from" or " · comes from"), lines = lines, tone = "blue" })
+    end
   end
 
   -- Search on AH works only while the auction house is open

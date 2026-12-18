@@ -474,7 +474,7 @@ function ns.PricesRefresh()
   end
 
   -- the price now against its average, as a pill under the tiles
-  local top = U.avgPill(d.note, unit, usual) and -132 or -106
+  local top = U.avgPill(d.note, ns.Market(id), usual) and -132 or -106
 
   -- the figures in one box, three a line
   local lines = {}

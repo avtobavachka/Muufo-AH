@@ -153,9 +153,10 @@ local function add(tip, data)
         if sellTime then line(tip, GREY .. "  best time to sell" .. R, GREY .. sellTime .. R, true) end
         if buyTime then line(tip, GREY .. "  best time to buy" .. R, GREY .. buyTime .. R, true) end
       end
-      -- the AH price against the usual one, when it is at least 10% away
-      if ah and usual > 0 then
-        local diff = math.floor((ah - usual) / usual * 100 + 0.5)
+      -- the market price now against the usual one, when it is at least 10% away
+      local market = ns.Market(id)
+      if market and usual > 0 then
+        local diff = math.floor((market - usual) / usual * 100 + 0.5)
         if diff <= -10 then
           note(tip, DOWN .. GREEN .. (-diff) .. "% below average" .. R)
         elseif diff >= 10 then

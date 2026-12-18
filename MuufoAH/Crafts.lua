@@ -1396,7 +1396,7 @@ refresh = function()
     t.value:SetText(vals[i])
   end
   -- the AH price now against the average, when it is 10% or more away: a pill under the tiles
-  local top = avgPill(d.avgPill, ns.AH(r.out), avg, " now") and -132 or -106
+  local top = avgPill(d.avgPill, ns.Market(r.out), avg, " now") and -132 or -106
   font(d.hint, true)
   d.hint:SetText(GREY .. "Shift+click a material to search it on the AH.|r")
   -- the materials in a card, its edge green when the recipe earns, red when it loses; room above the craft bar

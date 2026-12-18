@@ -379,9 +379,10 @@ local function checkFavs()
   MuufoAHDB.favTold = MuufoAHDB.favTold or {}
   local told, entries = MuufoAHDB.favTold, {}
   for id in pairs(list) do
-    local ah, usual = ns.AH(id), ns.History(id)
-    if ah and usual and usual > 0 then
-      local below = math.floor((usual - ah) / usual * 100 + 0.5)
+    -- the market price now against the average (like against like); the card shows the price you pay now
+    local ah, market, usual = ns.AH(id), ns.Market(id), ns.History(id)
+    if ah and market and usual and usual > 0 then
+      local below = math.floor((usual - market) / usual * 100 + 0.5)
       if below < pct then
         told[id] = nil
       elseif not told[id] or ah < told[id] then

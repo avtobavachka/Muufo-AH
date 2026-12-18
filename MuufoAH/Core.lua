@@ -113,6 +113,14 @@ function ns.AH(itemID)
   if p then return p[1], p[2], p[3] end
 end
 
+-- the market price now: the average of the cheapest 15% of the units on the auction house (tools/fetch_prices.py),
+-- the same kind of price the average is made of, so "below/above average" weighs like against like; nil when the
+-- file has none (a single cheap listing does not make the market cheap)
+function ns.Market(itemID)
+  local p = itemID and MuufoAH_PriceData and MuufoAH_PriceData.p and MuufoAH_PriceData.p[itemID]
+  return p and p[4] or nil
+end
+
 -- the time of the price ns.AH gives: the file's, or the scan's when the scan is newer
 function ns.PriceTime(itemID)
   local d = MuufoAH_PriceData

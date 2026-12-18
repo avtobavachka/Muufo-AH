@@ -244,7 +244,7 @@ function ns.PricesBuild(win)
   d.info = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.info:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
   d.tiles = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local t = U.box(d, 0.153, 0.161, 0.184, 0.231, 0.243, 0.271)
     t:SetHeight(42)
     t.label = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -290,7 +290,7 @@ function ns.PricesLayout(w, h)
   P.list:SetWidth(math.floor((w - 44) * 0.5))
   P.visibleRows = math.max(1, math.min(U.MAX_ROWS, math.floor((h - 68 - 16 - 34) / U.ROW_H)))
   local dw = w - 44 - math.floor((w - 44) * 0.5)
-  local tw = math.floor((dw - 24 - 12) / 3)
+  local tw = math.floor((dw - 24 - 18) / 4)
   for i, t in ipairs(P.detail.tiles) do
     t:SetWidth(tw)
     t:ClearAllPoints()
@@ -401,7 +401,16 @@ function ns.PricesRefresh()
     { "AH now", unit and (WHITE .. ns.Money(unit) .. "|r") or (GREY .. "-|r") },
     { usual and ns.HistoryLabel() or "Average", usual and (WHITE .. ns.Money(usual) .. "|r") or (GREY .. "-|r") },
     { "Vendor", vendor and vendor > 0 and (WHITE .. ns.Money(vendor) .. "|r") or (GREY .. "-|r") },
+    { "Craft cost", GREY .. "-|r" },
   }
+  -- what one costs to make with the materials bought on the AH, by the cheapest recipe one of your
+  -- characters knows; "-" when none knows one or a material has no price
+  local cheapest
+  for _, e in ipairs(ns.RecipesMaking and ns.RecipesMaking(id) or {}) do
+    local each = e.c.cost and e.c.cost / (e.r.made or 1)
+    if each and (not cheapest or each < cheapest) then cheapest = each end
+  end
+  if cheapest then vals[4][2] = WHITE .. ns.Money(math.floor(cheapest + 0.5)) .. "|r" end
   for i, t in ipairs(d.tiles) do
     font(t.label, true) font(t.value)
     t.label:SetText(GREY .. vals[i][1] .. "|r")

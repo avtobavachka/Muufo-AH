@@ -170,6 +170,28 @@ function ns.RecipeFor(made)
   if rid and recipeProf(rid) then return rid, nil end
 end
 
+-- where an item drops, for the tooltip with Shift: { { boss, dungeon or raid }, ... } (bosses first, then trash),
+-- from the Journal's lists and what was seen dropping; nil when it drops in none
+local dropIndex
+function ns.ItemSources(id)
+  if not dropIndex then
+    dropIndex = {}
+    for _, inst in ipairs(ns.JOURNAL or {}) do
+      for _, boss in ipairs(inst[5]) do
+        for _, item in ipairs(dropsOf(inst, boss)) do
+          local list = dropIndex[item]
+          if not list then list = {} dropIndex[item] = list end
+          local trash = boss[1] == "Trash" or boss[1] == "Boss unknown"
+          table.insert(list, trash and #list + 1 or 1, { boss[1], inst[2], trash })
+        end
+      end
+    end
+    -- what drops is learnt while playing: the index is built again after a while
+    C_Timer.After(300, function() dropIndex = nil end)
+  end
+  return dropIndex[id]
+end
+
 -- The search -------------------------------------------------------------------------------------------------
 
 local function low(s) return (s or ""):lower() end

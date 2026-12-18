@@ -202,9 +202,20 @@ local function add(tip, data)
     end
   end
 
-  -- with Shift: the item's id and its icon's id, small at the end
+  -- with Shift: where it drops in the dungeons and raids (the Journal), then the item's id and its icon's id
   if shift then
     sep()
+    local from = ns.ItemSources and ns.ItemSources(id)
+    if from then
+      line(tip, GREY .. "Drops from" .. R, " ", true)
+      for i, f in ipairs(from) do
+        if i > 3 then
+          line(tip, GREY .. "  and " .. (#from - 3) .. " more in the Journal" .. R, " ", true)
+          break
+        end
+        line(tip, WHITE .. "  " .. f[1] .. R .. GREY .. "  " .. f[2] .. R, " ", true)
+      end
+    end
     line(tip, GREY .. "Item ID" .. R, WHITE .. id .. R, true)
     local icon = ((C_Item and C_Item.GetItemIconByID) or GetItemIcon)(id)
     if icon then line(tip, GREY .. "Icon ID" .. R, WHITE .. icon .. R, true) end

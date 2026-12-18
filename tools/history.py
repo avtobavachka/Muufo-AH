@@ -7,7 +7,8 @@ earlier kind (the lowest listing, <time>.txt.gz) are deleted, and Data.lua gets 
   h  = { [itemID] = { usual, lowest, highest, sellTime, buyTime } } over the last 14 days, for items seen in 6 or
        more snapshots. usual follows TradeSkillMaster's AuctionDB: each day's market prices averaged, then the
        days averaged with the recent ones weighing more (each day back weighs DECAY times the day after it);
-       lowest and highest are the extremes of the hourly market prices in those days.
+       lowest and highest are the extremes of the hourly market prices ever seen, kept in HIST_DIR/extremes.txt.gz
+       (they outlive the snapshots; the owner's call of 18 Dec 2026: lowest and highest are just that).
        sellTime / buyTime: when it sells highest / is cheapest, as day * 100 + hour + 1 (day 1-7 from Monday,
        0 = no day; hour the first of a 3-hour block in UTC, the addon shows it in server time; +1 so 0 = no hour;
        0 as a whole = neither). Day and hour are found apart, each on enough data, over up to KEEP_DAYS of
@@ -109,6 +110,31 @@ def pick(groups, sign, z_needed, min_weeks):
     return key
 
 
+def extremes(snaps):
+    """{item: [lowest, highest]} of the market price ever seen: the kept file, widened by every snapshot."""
+    path = os.path.join(HIST_DIR, "extremes.txt.gz")
+    ext = {}
+    if os.path.exists(path):
+        with gzip.open(path, "rt") as f:
+            for ln in f:
+                parts = ln.split()
+                if len(parts) == 3:
+                    ext[int(parts[0])] = [int(parts[1]), int(parts[2])]
+    for _, s in snaps:
+        for i, p in s.items():
+            e = ext.get(i)
+            if e is None:
+                ext[i] = [p, p]
+            else:
+                e[0], e[1] = min(e[0], p), max(e[1], p)
+    tmp = path + ".tmp"
+    with gzip.open(tmp, "wt") as f:
+        for i in sorted(ext):
+            f.write(f"{i} {ext[i][0]} {ext[i][1]}\n")
+    os.replace(tmp, path)
+    return ext
+
+
 def best_times(samples, now):
     """(sellTime, buyTime) of one item from its hourly market prices; see the header for the code."""
     days = defaultdict(list)
@@ -150,6 +176,7 @@ def main():
     for t, s in snaps:
         for i, p in s.items():
             per_all[i].append((t, p))
+    ext = extremes(snaps)
     rows = []
     for i in sorted(per_all):
         samples = [(t, p) for t, p in per_all[i] if t > now - SPAN]
@@ -161,7 +188,8 @@ def main():
         weights = {d: DECAY ** d for d in days}
         usual = round(sum(weights[d] * statistics.mean(ps) for d, ps in days.items()) / sum(weights.values()))
         ps = [p for _, p in samples]
-        row = [usual, min(ps), max(ps)]
+        low, high = ext.get(i, [min(ps), max(ps)])
+        row = [usual, low, high]
         if span_all >= BEST_SPAN and len(per_all[i]) >= BEST_SAMPLES:
             sell, buy = best_times(per_all[i], now)
             if sell or buy:

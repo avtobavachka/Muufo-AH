@@ -689,7 +689,9 @@ function ns.JournalRefresh()
       c.id = id
       c.icon:SetTexture(U.itemIcon(id))
       font(c.name) font(c.kind, true) font(c.price, true)
-      c.name:SetText(colorOf(id) .. nameOf(id) .. "|r")
+      -- a recipe one of your characters knows has the tick here too
+      local known = recipeProf(id) and #knownBy(id) > 0
+      c.name:SetText(colorOf(id) .. nameOf(id) .. "|r" .. (known and (" " .. TICK) or ""))
       c.kind:SetText(GREY .. ns.KindLabel(id) .. "|r")
       c.price:SetText(priceText(id))
       c:Show()

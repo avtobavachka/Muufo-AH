@@ -133,5 +133,20 @@
   "items": [
    7365
   ]
+ },
+ "BarrowDeepsRaid|Ravus and Darlissa": {
+  "source": "wowhead.com/forever/npc=259906 Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026",
+  "items": [
+   278556
+  ]
+ },
+ "OnyxiasLairNew|Onyxia": {
+  "source": "wowhead.com/forever/npc=10184 Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026; only her own loot, the classic world drops left out",
+  "items": [
+   17966,
+   18422,
+   18423,
+   18705
+  ]
  }
 }

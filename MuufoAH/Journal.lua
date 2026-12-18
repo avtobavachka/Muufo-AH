@@ -494,17 +494,40 @@ local BOSS_ICON = "Interface\\Icons\\Achievement_Boss_General_01"
 local TRASH_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 local QUEST_ICON = "Interface\\GossipFrame\\AvailableQuestIcon" -- the yellow ! of the game
 
--- a boss's portrait, a dungeon's is its last boss's (the game has no pictures of its own for Forever's dungeons)
+-- a boss's portrait, a dungeon's is its last boss's (the game has no pictures of its own for Forever's dungeons).
+-- AtlasLoot has no look for Forever's own bosses: their dungeons get an icon of their own here, and Onyxia her look.
+local DISPLAY = { Onyxia = 8570 }
+local INST_FALLBACK = {
+  BarrowDeepsRaid = "Interface\\Icons\\Spell_Shadow_RaiseDead",
+  MountHyjal = "Interface\\Icons\\Spell_Nature_Tranquility",
+  OnyxiasLairNew = "Interface\\Icons\\INV_Misc_Head_Dragon_Black",
+  TheHallOfThanes = "Interface\\Icons\\INV_Misc_Head_Dwarf_01",
+  TheRuinsOfLordaeron = "Interface\\Icons\\Spell_Shadow_AnimateDead",
+  ExcavationSiteWetlands = "Interface\\Icons\\Trade_Mining",
+  TheCityOfDalaran = "Interface\\Icons\\Spell_Holy_MagicalSentry",
+  TheDrownedCity = "Interface\\Icons\\Spell_Frost_SummonWaterElemental",
+  TheKrolDokStronghold = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+  TheAlcazPrison = "Interface\\Icons\\INV_Misc_Key_03",
+  TheBlackmawHold = "Interface\\Icons\\Ability_Druid_Maul",
+  ShapersTerrace = "Interface\\Icons\\Ability_Hunter_Pet_Raptor",
+}
+local function displayOf(boss)
+  local d = boss[4] or 0
+  if d > 0 then return d end
+  return DISPLAY[boss[1]]
+end
 local function bossIcon(boss)
-  if (boss[4] or 0) > 0 then return { display = boss[4], fallback = BOSS_ICON } end
+  local d = displayOf(boss)
+  if d then return { display = d, fallback = BOSS_ICON } end
   return BOSS_ICON
 end
 local function instIcon(inst)
+  local own = INST_FALLBACK[inst[1]] or INST_ICON[inst[3]]
   for i = #inst[5], 1, -1 do
-    local b = inst[5][i]
-    if (b[4] or 0) > 0 then return { display = b[4], fallback = INST_ICON[inst[3]] } end
+    local d = displayOf(inst[5][i])
+    if d then return { display = d, fallback = own } end
   end
-  return INST_ICON[inst[3]]
+  return own
 end
 local PROF_ICON = {
   Alchemy = "Interface\\Icons\\Trade_Alchemy", Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing",

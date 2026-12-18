@@ -489,6 +489,18 @@ function ns.JournalBuild(win)
   d.info:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
   d.info:SetPoint("RIGHT", -12, 0)
   d.info:SetJustifyH("LEFT")
+  -- the item the recipe makes, under the mouse: its own tooltip; Shift+click searches it on the AH
+  d.hover = CreateFrame("Button", nil, d)
+  d.hover:SetPoint("TOPLEFT", d.icon, "TOPLEFT")
+  d.hover:SetPoint("BOTTOMRIGHT", d.icon, "BOTTOMRIGHT", 260, 0)
+  d.hover:SetScript("OnEnter", function(self)
+    if not d.shown then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetItemByID(d.shown)
+    GameTooltip:Show()
+  end)
+  d.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  d.hover:SetScript("OnClick", function() if d.shown and IsShiftKeyDown() then ns.SearchOnAH(d.shown) end end)
   d.info:SetWordWrap(false)
   -- where it comes from in a card, its AH price and who knows it in a box
   d.src = U.lineCard(d, 8)
@@ -725,16 +737,18 @@ function ns.JournalRefresh()
     d:Show()
     local id = b and b.id
     d.id = id
-    for _, child in ipairs({ d.icon, d.name, d.info, d.ahButton, d.chatButton }) do child:SetShown(id ~= nil) end
+    for _, child in ipairs({ d.icon, d.name, d.info, d.hover, d.ahButton, d.chatButton }) do child:SetShown(id ~= nil) end
     d.src:Hide() d.stats:Hide()
     J.hint:SetText(TICK .. GREY .. " one of your characters knows it · Shift+click: search on the AH|r")
     if not id then return end
-    d.icon:SetTexture(U.itemIcon(id))
-    font(d.name, false, true)
-    d.name:SetText(colorOf(id) .. nameOf(id) .. "|r")
-    font(d.info, true)
+    -- the finished item on top (the recipe is the row on the left); an enchant makes none: the recipe then
     local made = madeBy(id)
-    d.info:SetText(GREY .. (a.prof or "") .. (made and (" · makes " .. nameOf(made)) or "") .. "|r")
+    d.shown = made or id
+    d.icon:SetTexture(U.itemIcon(d.shown))
+    font(d.name, false, true)
+    d.name:SetText(colorOf(d.shown) .. nameOf(d.shown) .. "|r")
+    font(d.info, true)
+    d.info:SetText(GREY .. (made and (nameOf(id) .. " · ") or "") .. (a.prof or "") .. "|r")
     local lines, quest = {}, false
     for _, src in ipairs(b.sources) do
       local boss, inst = src:match("^(.-) · (.+)$")
@@ -750,7 +764,7 @@ function ns.JournalRefresh()
     d.stats:ClearAllPoints()
     d.stats:SetPoint("TOPLEFT", 12, -88 - h - 10) d.stats:SetPoint("TOPRIGHT", -12, -88 - h - 10)
     d.stats:Put({
-      { "AH price", price ~= "" and price or (GREY .. (bop and "binds when picked up" or "-") .. "|r") },
+      { "Recipe on the AH", price ~= "" and price or (GREY .. (bop and "binds when picked up" or "-") .. "|r") },
       { "Known by", #who > 0 and (GREEN .. table.concat(who, ", ") .. "|r") or (GREY .. "no one yet|r") },
     })
     return

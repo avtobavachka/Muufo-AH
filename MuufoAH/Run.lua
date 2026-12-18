@@ -1,0 +1,417 @@
+-- The Run card (/muugh opens and hides it; it never opens by itself): the time since you entered the dungeon you
+-- are in, until it is reset; how many new dungeons you entered in the last hour (the game allows 5) and when the
+-- next one is free; and a farming session you start, pause, end and reset yourself from the right-click menu,
+-- with the money you looted, what the items you looted sell for at a vendor, the two together and per hour.
+-- The menu also resets the dungeon and locks the card in place. Built from the window's parts (Crafts.lua, ns.UI).
+local _, ns = ...
+
+local LIMIT, HOUR = 5, 3600
+local KEEP = 30 * 60 -- an emptied dungeon is kept by the game about this long: entering it again is the same run
+local W = 330
+
+local function db()
+  MuufoAHDB.run = MuufoAHDB.run or {}
+  local r = MuufoAHDB.run
+  r.entries = r.entries or {}
+  r.session = r.session or { state = "stopped", elapsed = 0, money = 0, items = 0 }
+  return r
+end
+
+local function clock(s)
+  s = math.max(0, math.floor(s or 0))
+  local h, m, sec = math.floor(s / 3600), math.floor(s % 3600 / 60), s % 60
+  if h > 0 then return string.format("%d:%02d:%02d", h, m, sec) end
+  return string.format("%d:%02d", m, sec)
+end
+
+local function secret(v) return issecretvalue and issecretvalue(v) end
+
+-- Dungeons entered ----------------------------------------------------------------------------------------------
+
+local function entriesThisHour()
+  local r, now = db(), time()
+  local keep = {}
+  for _, t in ipairs(r.entries) do if t > now - HOUR then keep[#keep + 1] = t end end
+  table.sort(keep)
+  r.entries = keep
+  return keep
+end
+
+local function onZone()
+  local r = db()
+  local name, kind, _, _, _, _, _, mapID = GetInstanceInfo()
+  local inside = (kind == "party" or kind == "raid") and not secret(name)
+  local cur, now = r.cur, time()
+  if inside then
+    local same = cur and cur.map == mapID and not cur.resetAt and (not cur.leftAt or now - cur.leftAt < KEEP)
+    if same then
+      cur.leftAt = nil
+    else
+      r.cur = { name = name, map = mapID, kind = kind, enteredAt = now }
+      table.insert(r.entries, now)
+    end
+  elseif cur and not cur.leftAt and not cur.resetAt then
+    cur.leftAt = now
+  end
+end
+
+-- "%s has been reset." from the game's own text, as a pattern
+local resetPattern
+local function onSystem(msg)
+  if type(msg) ~= "string" or secret(msg) then return end
+  if not resetPattern then
+    local s = INSTANCE_RESET_SUCCESS or "%s has been reset."
+    resetPattern = "^" .. s:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$"
+  end
+  local which = msg:match(resetPattern)
+  local cur = db().cur
+  if which and cur and not cur.resetAt and which == cur.name then cur.resetAt = time() end
+end
+
+-- The session -----------------------------------------------------------------------------------------------
+
+local function elapsed()
+  local s = db().session
+  return (s.elapsed or 0) + ((s.state == "running" and s.resumedAt) and (time() - s.resumedAt) or 0)
+end
+
+local function counting() return db().session.state == "running" end
+
+local function startSession()
+  local s = db().session
+  if s.state == "running" then return end
+  if s.state ~= "paused" then
+    s.elapsed, s.money, s.items = 0, 0, 0
+  end
+  s.state, s.resumedAt = "running", time()
+end
+
+local function pauseSession()
+  local s = db().session
+  if s.state ~= "running" then return end
+  s.elapsed, s.state, s.resumedAt = elapsed(), "paused", nil
+end
+
+local function endSession()
+  local s = db().session
+  if s.state ~= "running" and s.state ~= "paused" then return end
+  s.elapsed, s.state, s.resumedAt = elapsed(), "ended", nil
+end
+
+local function resetSession()
+  local s = db().session
+  s.state, s.elapsed, s.money, s.items, s.resumedAt = "stopped", 0, 0, 0, nil
+end
+
+-- Loot: the money that comes while a loot window is open (or with the game's money line, a share of a group's
+-- loot), and every item taken from a loot window at what a vendor pays for it
+local lootOpen, slots = false, {}
+local lastMoney, pending, msgAt = nil, nil, 0
+
+local function addMoney(n)
+  if counting() and n and n > 0 then db().session.money = db().session.money + n end
+end
+
+local function readSlots()
+  wipe(slots)
+  for slot = 1, (GetNumLootItems and GetNumLootItems() or 0) do
+    local link = GetLootSlotLink(slot)
+    local id = type(link) == "string" and not secret(link) and tonumber(link:match("item:(%d+)"))
+    if id then
+      local qty = select(3, GetLootSlotInfo(slot))
+      slots[slot] = { id, (type(qty) == "number" and not secret(qty) and qty > 0) and qty or 1 }
+    end
+  end
+end
+
+local function onMoney()
+  local now = GetMoney()
+  if secret(now) then return end
+  local delta = lastMoney and (now - lastMoney) or 0
+  lastMoney = now
+  if delta <= 0 then return end
+  if lootOpen or GetTime() - msgAt < 2 then addMoney(delta) else pending = { delta, GetTime() } end
+end
+
+local function onMoneyMessage()
+  if pending and GetTime() - pending[2] < 2 then addMoney(pending[1]) pending = nil return end
+  msgAt = GetTime()
+end
+
+-- The card ----------------------------------------------------------------------------------------------------
+
+local card, menu
+local TILES = {
+  { "Gold looted", "gold" }, { "Gold items", "purple" }, { "Gold total", "blue" }, { "Gold / hour", "green" },
+}
+local EXTRA = { gold = { 0.886, 0.71, 0.227 }, purple = { 0.706, 0.549, 0.949 } }
+
+local function toneRGB(t) return EXTRA[t] or ns.UI.TONE[t] or ns.UI.TONE.grey end
+
+local function build()
+  local U = ns.UI
+  local f = U.box(UIParent, 0.082, 0.086, 0.102, 0.169, 0.18, 0.212)
+  f:SetSize(W, 190)
+  f:SetFrameStrata("MEDIUM")
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function(self) if not db().locked then self:StartMoving() end end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, rel, x, y = self:GetPoint()
+    db().pos = { point, rel, x, y }
+  end)
+  f:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then ns.RunMenu(self) end end)
+
+  f.icon = f:CreateTexture(nil, "ARTWORK")
+  f.icon:SetSize(34, 34)
+  f.icon:SetPoint("TOPLEFT", 12, -12)
+  f.icon:SetTexture("Interface\\AddOns\\MuufoAH\\Media\\Logo")
+  f.timer = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.timer:SetPoint("TOPRIGHT", -12, -10)
+  f.caption = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.caption:SetPoint("TOPRIGHT", f.timer, "BOTTOMRIGHT", 0, -2)
+  f.name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -1)
+  f.name:SetPoint("RIGHT", f.timer, "LEFT", -8, 0)
+  f.name:SetJustifyH("LEFT")
+  f.name:SetWordWrap(false)
+  f.info = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.info:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
+  f.info:SetJustifyH("LEFT")
+  f.info:SetWordWrap(false)
+  f.resets = U.pill(f)
+  f.resets:SetPoint("TOPLEFT", 12, -56)
+  f.tiles = {}
+  local tw = (W - 24 - 6) / 2
+  for i, spec in ipairs(TILES) do
+    local t = U.box(f, 0.153, 0.161, 0.184, 0.231, 0.243, 0.271)
+    t:SetSize(tw, 42)
+    local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
+    t:SetPoint("TOPLEFT", 12 + col * (tw + 6), -84 - line * 48)
+    local c = toneRGB(spec[2])
+    t.strip = t:CreateTexture(nil, "OVERLAY")
+    t.strip:SetPoint("TOPLEFT", 1, -1)
+    t.strip:SetPoint("TOPRIGHT", -1, -1)
+    t.strip:SetHeight(3)
+    t.strip:SetColorTexture(c[1], c[2], c[3], 1)
+    t.label = U.eyebrow(t)
+    t.label:SetPoint("TOPLEFT", 8, -7)
+    t.value = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    t.value:SetPoint("TOPLEFT", 8, -22)
+    t.tone = spec[2]
+    t.text = spec[1]
+    f.tiles[i] = t
+  end
+  f:Hide()
+  return f
+end
+
+local function place(f)
+  f:ClearAllPoints()
+  local p = db().pos
+  if p then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+  else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -260, -220) end
+end
+
+local STATE = { running = { "running", "green" }, paused = { "paused", "yellow" }, ended = { "ended", "blue" },
+  stopped = { "not started", "grey" } }
+
+local function draw()
+  if not (card and card:IsShown()) then return end
+  local U, r, now = ns.UI, db(), time()
+  local font, hex = U.font, U.hexOf
+  local cur = r.cur
+  -- the dungeon and its time
+  font(card.name, false, true)
+  font(card.timer, false, true)
+  card.timer:SetFont(card.timer:GetFont(), 24, select(3, card.timer:GetFont()))
+  font(card.caption, true)
+  font(card.info, true)
+  if cur then
+    local inside = not cur.leftAt and not cur.resetAt
+    card.name:SetText("|cffe4e6ea" .. (cur.name or "?") .. "|r")
+    card.timer:SetText((inside and "|cffe4e6ea" or "|cff8b9099") .. clock((cur.resetAt or now) - cur.enteredAt) .. "|r")
+    card.caption:SetText("|cff8b9099" .. (cur.resetAt and "until the reset" or inside and "since you entered" or "you left it, not reset") .. "|r")
+  else
+    card.name:SetText("|cffe4e6eaNo dungeon yet|r")
+    card.timer:SetText("|cff8b9099--:--|r")
+    card.caption:SetText("|cff8b9099enter a dungeon|r")
+  end
+  local s = r.session
+  local st = STATE[s.state] or STATE.stopped
+  card.info:SetText("|cff8b9099Session " .. clock(elapsed()) .. " · |r" .. hex(U.TONE[st[2]]) .. st[1] .. "|r")
+  -- the dungeons of the last hour
+  local list = entriesThisHour()
+  local n = #list
+  local text = "Resets " .. n .. "/" .. LIMIT
+  if n > 0 then text = text .. " · next free in " .. math.max(1, math.ceil((list[1] + HOUR - now) / 60)) .. " min" end
+  card.resets:Put(text, n >= LIMIT and "red" or (n >= 3 and "yellow" or "green"))
+  -- the money of the session
+  local total = (s.money or 0) + (s.items or 0)
+  local hours = elapsed() / 3600
+  local vals = { s.money or 0, s.items or 0, total, hours >= 1 / 60 and total / hours or nil }
+  for i, t in ipairs(card.tiles) do
+    font(t.label, true)
+    t.label:SetText(hex(toneRGB(t.tone)) .. string.upper(t.text) .. "|r")
+    font(t.value)
+    local v = vals[i]
+    t.value:SetText(v and ((i == 4 and "|cff5fd068" or "|cffe4e6ea") .. ns.Money(math.floor(v + 0.5)) .. "|r") or "|cff8b9099-|r")
+  end
+end
+
+local ticker
+local function show(on)
+  if on then
+    card = card or build()
+    place(card)
+    card:Show()
+    draw()
+    if not ticker then ticker = C_Timer.NewTicker(1, draw) end
+  else
+    if card then card:Hide() end
+    if menu then menu:Hide() end
+    if ticker then ticker:Cancel() ticker = nil end
+  end
+  db().shown = on and true or false
+end
+
+function ns.RunToggle() show(not (card and card:IsShown())) end
+
+-- The right-click menu: our own dark list, the card's colours ----------------------------------------------------
+
+local function buildMenu()
+  local U = ns.UI
+  local m = U.box(UIParent, 0.106, 0.11, 0.129, 0.29, 0.306, 0.345)
+  m:SetFrameStrata("DIALOG")
+  m:SetClampedToScreen(true)
+  m:EnableMouse(true)
+  m.title = U.eyebrow(m)
+  m.title:SetPoint("TOPLEFT", 12, -8)
+  m.rows = {}
+  m:Hide()
+  -- a click anywhere else closes it
+  m:SetScript("OnUpdate", function(self)
+    if (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) and not self:IsMouseOver()
+      and not (card and card:IsMouseOver()) then self:Hide() end
+  end)
+  return m
+end
+
+function ns.RunMenu(anchor)
+  menu = menu or buildMenu()
+  local U = ns.UI
+  local s = db().session
+  local items = {}
+  local function add(text, tone, fn) items[#items + 1] = { text = text, tone = tone, fn = fn } end
+  local function line() items[#items + 1] = { line = true } end
+  if s.state == "running" then
+    add("Pause session", nil, pauseSession)
+  else
+    add(s.state == "paused" and "Resume session" or "Start session", "green", startSession)
+  end
+  if s.state == "running" or s.state == "paused" then add("End session", nil, endSession) end
+  add("Reset session", nil, resetSession)
+  line()
+  add("Reset dungeon", "red", function() if ResetInstances then ResetInstances() end end)
+  line()
+  add((db().locked and "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t " or "") .. "Lock position", nil,
+    function() db().locked = not db().locked end)
+  add("Hide", nil, function() show(false) end)
+
+  menu.title:Put("Muufo Moolah · Run")
+  local y = -26
+  local used = 0
+  for _, it in ipairs(items) do
+    used = used + 1
+    local row = menu.rows[used]
+    if not row then
+      row = CreateFrame("Button", nil, menu)
+      row:SetHeight(22)
+      row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      row.text:SetPoint("LEFT", 12, 0)
+      row.rule = row:CreateTexture(nil, "ARTWORK")
+      row.rule:SetColorTexture(0.204, 0.216, 0.243, 1)
+      row.rule:SetHeight(1)
+      row.rule:SetPoint("LEFT", 1, 0)
+      row.rule:SetPoint("RIGHT", -1, 0)
+      row:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+      row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.06)
+      menu.rows[used] = row
+    end
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 1, y)
+    row:SetPoint("TOPRIGHT", -1, y)
+    if it.line then
+      row:SetHeight(9)
+      row.text:SetText("")
+      row.rule:Show()
+      row:EnableMouse(false)
+      row:SetScript("OnClick", nil)
+      y = y - 9
+    else
+      row:SetHeight(22)
+      row.rule:Hide()
+      row:EnableMouse(true)
+      U.font(row.text)
+      local c = it.tone and U.TONE[it.tone]
+      row.text:SetText((c and U.hexOf(c) or "|cffe4e6ea") .. it.text .. "|r")
+      row:SetScript("OnClick", function() menu:Hide() it.fn() draw() end)
+      y = y - 22
+    end
+    row:Show()
+  end
+  for i = used + 1, #menu.rows do menu.rows[i]:Hide() end
+  menu:SetSize(190, -y + 6)
+  menu:ClearAllPoints()
+  local x, cy = GetCursorPosition()
+  local scale = UIParent:GetEffectiveScale()
+  menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale + 4, cy / scale - 4)
+  menu:Show()
+end
+
+-- Events ------------------------------------------------------------------------------------------------------
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "CHAT_MSG_SYSTEM", "LOOT_READY", "LOOT_OPENED",
+  "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "PLAYER_MONEY", "CHAT_MSG_MONEY" }) do
+  pcall(ev.RegisterEvent, ev, e)
+end
+ev:SetScript("OnEvent", function(_, event, arg)
+  if not MuufoAHDB then return end
+  if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+    if lastMoney == nil then local m = GetMoney() if not secret(m) then lastMoney = m end end
+    onZone()
+  elseif event == "CHAT_MSG_SYSTEM" then
+    onSystem(arg)
+  elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
+    lootOpen = true
+    readSlots()
+  elseif event == "LOOT_SLOT_CLEARED" then
+    local it = type(arg) == "number" and slots[arg]
+    if it and counting() then
+      local each = ns.VendorSell(it[1])
+      if each then db().session.items = db().session.items + each * it[2] end
+    end
+    if type(arg) == "number" then slots[arg] = nil end
+  elseif event == "LOOT_CLOSED" then
+    lootOpen = false
+    wipe(slots)
+  elseif event == "PLAYER_MONEY" then
+    onMoney()
+  elseif event == "CHAT_MSG_MONEY" then
+    onMoneyMessage()
+  end
+  if card and card:IsShown() then draw() end
+end)
+
+local ready = ns.OnReady
+ns.OnReady = function()
+  if ready then ready() end
+  if db().shown then C_Timer.After(1, function() show(true) end) end
+end
+
+SLASH_MUUFOGH1 = "/muugh"
+SlashCmdList.MUUFOGH = function() ns.RunToggle() end

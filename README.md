@@ -5,10 +5,10 @@
 A small WoW: Forever addon for the PvP Horde auction house. Under every item's tooltip it shows:
 
 - **AH**: the lowest price on the auction house (hold **Shift** to see how old it is, and the price of the whole stack)
-- **below / above average**: when the AH price is 10% or more away from the average price of the last 14 days (the market price: the cheapest 15-30% of the units on sale each hour, the way TradeSkillMaster counts it) (hold **Shift** for the usual price, the lowest, the highest and, after two weeks, the best time to sell and to buy)
+- **below / above average**: when the market price now is 10% or more away from the average price of the last 14 days (the market price: the cheapest 15-30% of the units on sale each hour, the way TradeSkillMaster counts it) (hold **Shift** for the usual price, the lowest, the highest and, after two weeks, the best time to sell and to buy)
 - **Disenchant**: what the item is worth when disenchanted (hold **Shift** to see the dust, essence and shard)
 - **Vendor**: what a merchant pays for it
-- **Best**: which of the three pays most
+- **BEST**: beside the one of the three that pays most
 - for things you can craft: the **profit** after the 5% auction cut (hold **Shift** for the full sum)
 - for materials: what the crafts made from them sell for
 
@@ -16,7 +16,10 @@ In the profession window you see the profit beside every recipe, and the prices 
 
 In the game: **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab,
 **/muuj** the Journal (what drops from which boss in the dungeons and raids that are in WoW Forever now, and the
-recipes that drop there), **/muuopt** the options. Every search also takes a kind of item: *helmet*, *arrows*,
+recipes that drop there), **/muugh** the Run card (the time since you entered the dungeon, the dungeons
+entered in the last hour of the 5 the game allows and when the next is free, and a farming session you start, pause,
+end and reset from its right-click menu: money looted, items at their vendor price, the total and per hour; the menu
+also resets the dungeon and locks the card), **/muuopt** the options. Every search also takes a kind of item: *helmet*, *arrows*,
 *bullets*, *ring*, *plate*.
 
 When a profession cooldown is over (a transmute, Mooncloth), on any of your characters, a READY TO CRAFT card

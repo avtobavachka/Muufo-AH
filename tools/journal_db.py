@@ -212,6 +212,11 @@ def main():
                 for extra in EXTRA.get(key + "|" + bname, []):
                     if extra not in ids:
                         ids.append(extra)
+            # an item a boss now has is no longer of an unknown boss
+            known = {i for bname, _, ids, _ in bosses if bname != "Boss unknown" for i in ids}
+            bosses = [(bname, npc, [i for i in ids if i not in known] if bname == "Boss unknown" else ids, display)
+                      for bname, npc, ids, display in bosses]
+            bosses = [b for b in bosses if b[0] != "Boss unknown" or b[2]]
             parts = []
             for bname, npc, ids, display in bosses:
                 total += len(ids)

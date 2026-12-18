@@ -141,12 +141,51 @@
   ]
  },
  "OnyxiasLairNew|Onyxia": {
-  "source": "wowhead.com/forever/npc=10184 Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026; only her own loot, the classic world drops left out",
+  "source": "wowhead.com/forever/npc=10184 Drops, at least 3% of kills (quest items and recipes 1%), 18 Dec 2026; only her own loot, the classic world drops left out; her recipes added at the owner's word",
   "items": [
    17966,
    18422,
    18423,
-   18705
+   18705,
+   9297,
+   10608,
+   16253,
+   16245,
+   14509,
+   14494,
+   13492,
+   14498
+  ]
+ },
+ "BarrowDeepsRaid|Del'lynar Songwood": {
+  "source": "wowhead.com/forever/object=665113 Del'lynar's Effects, Contains, 18 Dec 2026",
+  "items": [
+   278945,
+   278943,
+   278940,
+   278665,
+   279499,
+   278671,
+   278971
+  ]
+ },
+ "MountHyjal|The Wild King": {
+  "source": "wowhead.com/forever/npc=250079 Valdrus Blackthorne, Drops, 18 Dec 2026",
+  "items": [
+   280212
+  ]
+ },
+ "MountHyjal|Nythus the Dreambound": {
+  "source": "wowhead.com/forever/object=673725 Dreambound Cache, Contains, 18 Dec 2026",
+  "items": [
+   278408
+  ]
+ },
+ "MountHyjal|Council of Thorns": {
+  "source": "wowhead.com/forever/guide/raids/hyjal-summit/rewards-loot-item-levels, Council of Thorns, 18 Dec 2026",
+  "items": [
+   291869,
+   278481
   ]
  }
 }

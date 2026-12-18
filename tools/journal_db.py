@@ -143,7 +143,14 @@ def boss_entries(lua, inst):
             npc = b["npcID"]
             if not isinstance(npc, int):
                 npc = 0
-            out.append((name, npc, ids))
+            # the creature's look, for its portrait in the game
+            display = 0
+            d = b["DisplayIDs"]
+            if d is not None and lua.eval("type")(d) == "table" and d[1] is not None:
+                first = d[1][1] if lua.eval("type")(d[1]) == "table" else d[1]
+                if isinstance(first, int):
+                    display = first
+            out.append((name, npc, ids, display))
     return out
 
 
@@ -173,7 +180,7 @@ def main():
         "-- (AtlasLoot Forever by sliccer, GPL-2.0). Do not edit by hand.",
         "-- AtlasLoot Forever " + os.environ.get("ATLASLOOT_VERSION", "unknown"),
         "local _, ns = ...",
-        "-- { key, name, kind, levels or players, { { boss, npc id, { item ids } }, ... } }",
+        "-- { key, name, kind, levels or players, { { boss, npc id, { item ids }, display id }, ... } }",
         "ns.JOURNAL = {",
     ]
     total = 0
@@ -189,9 +196,9 @@ def main():
             size = str(players) if players else level_text(inst)
             bosses = boss_entries(lua, inst)
             parts = []
-            for bname, npc, ids in bosses:
+            for bname, npc, ids, display in bosses:
                 total += len(ids)
-                parts.append("{" + lua_str(bname) + "," + str(npc) + ",{" + ",".join(map(str, ids)) + "}}")
+                parts.append("{" + lua_str(bname) + "," + str(npc) + ",{" + ",".join(map(str, ids)) + "}," + str(display) + "}")
             lines.append(
                 "  {" + ",".join([lua_str(key), lua_str(name), lua_str(kind), lua_str(size)])
                 + ",{\n    " + ",\n    ".join(parts) + "}},"

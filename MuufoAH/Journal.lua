@@ -465,12 +465,23 @@ function ns.JournalShown(shown)
   end
 end
 
+-- an icon, or a creature's portrait ({ display = id }: its look in the game)
+local function setIcon(tex, icon)
+  if type(icon) == "table" then
+    if SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, tex, icon.display) then
+      return
+    end
+    icon = icon.fallback
+  end
+  tex:SetTexture(icon)
+end
+
 -- a list row: icon, a name, a grey or white value right
 local function fillRow(b, icon, text, right, on)
   local U = ns.UI
   U.undoHeader(b)
   U.font(b.name) U.font(b.profit, true)
-  b.icon:SetTexture(icon)
+  setIcon(b.icon, icon)
   b.name:SetText(text)
   b.profit:SetText(right or "")
   b.sel:SetShown(on)
@@ -481,7 +492,20 @@ end
 local INST_ICON = { d = "Interface\\Icons\\INV_Misc_Key_10", r = "Interface\\Icons\\INV_Misc_Head_Dragon_Black" }
 local BOSS_ICON = "Interface\\Icons\\Achievement_Boss_General_01"
 local TRASH_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
-local QUEST_ICON = "Interface\\Icons\\INV_Misc_Note_01"
+local QUEST_ICON = "Interface\\GossipFrame\\AvailableQuestIcon" -- the yellow ! of the game
+
+-- a boss's portrait, a dungeon's is its last boss's (the game has no pictures of its own for Forever's dungeons)
+local function bossIcon(boss)
+  if (boss[4] or 0) > 0 then return { display = boss[4], fallback = BOSS_ICON } end
+  return BOSS_ICON
+end
+local function instIcon(inst)
+  for i = #inst[5], 1, -1 do
+    local b = inst[5][i]
+    if (b[4] or 0) > 0 then return { display = b[4], fallback = INST_ICON[inst[3]] } end
+  end
+  return INST_ICON[inst[3]]
+end
 local PROF_ICON = {
   Alchemy = "Interface\\Icons\\Trade_Alchemy", Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing",
   Engineering = "Interface\\Icons\\Trade_Engineering", Tailoring = "Interface\\Icons\\Trade_Tailoring",
@@ -517,7 +541,7 @@ function ns.JournalRefresh()
     if v then
       row.key = v.inst and v.inst[1] or v.prof
       if v.inst then
-        fillRow(row, INST_ICON[mode], WHITE .. v.inst[2] .. "|r", GREY .. v.inst[4] .. "|r", v == a)
+        fillRow(row, instIcon(v.inst), WHITE .. v.inst[2] .. "|r", GREY .. v.inst[4] .. "|r", v == a)
       else
         fillRow(row, (MuufoAHDB.profIcons and MuufoAHDB.profIcons[v.prof]) or PROF_ICON[v.prof] or 134400,
           WHITE .. v.prof .. "|r", GREY .. #v.items .. "|r", v == a)
@@ -541,7 +565,7 @@ function ns.JournalRefresh()
     if v and v.boss then
       row.key, row.id = v.boss[1], nil
       local trash = v.boss[1] == "Trash" or v.boss[1] == QUESTS or v.boss[1]:find("^Other drops")
-      local icon = v.boss[1] == QUESTS and QUEST_ICON or trash and TRASH_ICON or BOSS_ICON
+      local icon = v.boss[1] == QUESTS and QUEST_ICON or trash and TRASH_ICON or bossIcon(v.boss)
       fillRow(row, icon, (trash and GREY or WHITE) .. v.boss[1] .. "|r",
         GREY .. #v.items .. "|r", v == b)
     elseif v then

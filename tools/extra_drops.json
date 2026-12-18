@@ -1,11 +1,67 @@
 {
-  "_about": "Drops AtlasLoot Forever does not list yet, added to its lists by tools/journal_db.py: instance key | list name -> item ids, each with its public source. Remove an entry once AtlasLoot has it.",
-  "BarrowDeepsRaid|Trash": {
-    "source": "zockify.com/forever/professions/*/recipes: Drop: The Barrow Deeps (Trash), 18 Dec 2026",
-    "items": [279295, 279297, 279298, 279300, 279308, 279309, 279310, 279311, 279314, 279321, 279322]
-  },
-  "MountHyjal|Trash": {
-    "source": "zockify.com/forever/professions/enchanting/recipes: Drop: Hyjal Summit (Trash), 18 Dec 2026",
-    "items": [279297, 279300]
-  }
+ "_about": "Drops AtlasLoot Forever does not list yet, added to its lists by tools/journal_db.py: instance key | list name -> item ids, each with its public source. Remove an entry once AtlasLoot has it.",
+ "BarrowDeepsRaid|Trash": {
+  "source": "wowhead.com/forever/item=<id> 'Dropped by' (The Barrow Deeps, zone 16871), 18 Dec 2026; 279309-279311, 279314 by zockify.com (Drop: The Barrow Deeps (Trash))",
+  "items": [
+   279295,
+   279296,
+   279297,
+   279298,
+   279299,
+   279300,
+   279301,
+   279302,
+   279303,
+   279304,
+   279305,
+   279306,
+   279307,
+   279308,
+   279309,
+   279310,
+   279311,
+   279312,
+   279313,
+   279314,
+   279315,
+   279316,
+   279317,
+   279318,
+   279319,
+   279320,
+   279321,
+   279322,
+   18291
+  ]
+ },
+ "MountHyjal|Trash": {
+  "source": "wowhead.com/forever/item=<id> 'Dropped by' (Hyjal Summit, zone 16597), 18 Dec 2026",
+  "items": [
+   279295,
+   279296,
+   279297,
+   279298,
+   279299,
+   279300,
+   279301,
+   279302,
+   279303,
+   279304,
+   279305,
+   279306,
+   279307,
+   279308,
+   279312,
+   279313,
+   279315,
+   279316,
+   279317,
+   279318,
+   279319,
+   279320,
+   279321,
+   279322,
+   18291
+  ]
+ }
 }

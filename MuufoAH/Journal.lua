@@ -766,12 +766,8 @@ end
 local bossGUID = {}
 -- The bosses' looks ------------------------------------------------------------------------------------------
 -- AtlasLoot has no look for Forever's own bosses. The game draws a creature by its NPC id (Wowhead's npc=...),
--- through a hidden model: its look is read once and kept. A boss seen as the target, the mouseover or boss1-5
+-- through a hidden model (the ids, boss[2], from tools/boss_npcs.json): its look is read once and kept. A boss seen as the target, the mouseover or boss1-5
 -- gives his look straight from the unit. Either way his portrait shows in the Journal from then on.
-local NPC = {
-  ["Faldrim Anvilmar"] = 261306, ["The Baron"] = 250660, ["Elder Tangleclaw"] = 259904,
-  ["Slavecrusher Grox"] = 258966, ["Chillhowl"] = 259867, ["Amethrax"] = 259907, ["Well of Sorrow"] = 259866,
-}
 local reading = {}
 local function readLook(name, set)
   if looks()[name] or reading[name] then return end
@@ -817,15 +813,23 @@ local asking
 local function askLooks()
   if asking then return end
   asking = true
-  local todo = {}
-  for name, npc in pairs(NPC) do if not looks()[name] then todo[#todo + 1] = { name, npc } end end
+  local todo, seenName = {}, {}
+  for _, inst in ipairs(ns.JOURNAL or {}) do
+    for _, boss in ipairs(inst[5]) do
+      local name, npc = boss[1], boss[2] or 0
+      if npc > 0 and (boss[4] or 0) == 0 and (boss[5] or 0) == 0 and not looks()[name] and not seenName[name] then
+        seenName[name] = true
+        todo[#todo + 1] = { name, npc }
+      end
+    end
+  end
   local i = 0
   local function nextOne()
     i = i + 1
     local t = todo[i]
     if not t then return end
     readLook(t[1], function(m) m:SetCreature(t[2]) end)
-    C_Timer.After(6, nextOne)
+    C_Timer.After(1.5, nextOne)
   end
   nextOne()
 end

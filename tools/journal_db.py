@@ -26,6 +26,9 @@ PICTURES = json.loads((ROOT / "tools" / "boss_pictures.json").read_text(encoding
 # drops AtlasLoot does not list yet, each with its public source: "<instance key>|<list name>" -> item ids
 EXTRA = {k: v["items"] for k, v in json.loads((ROOT / "tools" / "extra_drops.json").read_text(encoding="utf-8")).items()
          if not k.startswith("_")}
+# Wowhead's NPC ids of the bosses AtlasLoot has no look for: the game draws them by id
+BOSS_NPCS = {k: v for k, v in json.loads((ROOT / "tools" / "boss_npcs.json").read_text(encoding="utf-8")).items()
+             if not k.startswith("_")}
 # recipes from no dungeon or raid for the Recipes view: item id -> where they come from
 OTHER_RECIPES = {int(k): v["from"] for k, v in json.loads((ROOT / "tools" / "extra_recipes.json").read_text(encoding="utf-8")).items()
                  if not k.startswith("_")}
@@ -151,8 +154,8 @@ def boss_entries(lua, inst):
                     ids.append(v)
         if ids:
             npc = b["npcID"]
-            if not isinstance(npc, int):
-                npc = 0
+            if not isinstance(npc, int) or npc == 0:
+                npc = BOSS_NPCS.get(name, 0)
             # the creature's look, for its portrait in the game
             display = 0
             d = b["DisplayIDs"]

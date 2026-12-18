@@ -22,13 +22,16 @@ local off = { a = 0, b = 0, c = 0 }
 
 local function seen() MuufoAHDB.journalSeen = MuufoAHDB.journalSeen or {} return MuufoAHDB.journalSeen end
 
--- a boss's drops: the list's, then what was looted from it that the list lacks
+-- a boss's drops: the list's, then what the list lacks and was looted from this boss in two kills or more (a
+-- random drop seldom comes twice from the same boss; the boss's own loot does)
 local function dropsOf(inst, boss)
   local extra = seen()[inst[1] .. "|" .. boss[1]]
   if not extra then return boss[3] end
   local out, have = {}, {}
   for _, id in ipairs(boss[3]) do out[#out + 1] = id have[id] = true end
-  for id in pairs(extra) do if not have[id] then out[#out + 1] = id end end
+  for id, v in pairs(extra) do
+    if not have[id] and type(v) == "table" and (v.n or 0) >= 2 then out[#out + 1] = id end
+  end
   return out
 end
 
@@ -131,29 +134,9 @@ end
 -- Dungeons and raids: { { inst, bosses = { { boss, items = { ids } } } } }; a search keeps a whole dungeon when
 -- its name has the text, a whole boss when his does, else the items that have it in their name or kind.
 -- Recipes: { { prof, items = { entries } } }
--- In raids the gear (weapons and armour) shows only when epic or better: green and blue gear is random loot. What
--- is this boss's own stays whatever its colour: quest items, set tokens, recipes, books. An item whose quality the
--- game has not told yet stays until it does (then the list is made again), so an epic is never hidden while it loads.
-local GEAR = { [2] = true, [4] = true } -- Enum.ItemClass Weapon, Armor
-local waitingQuality
-local function epicOrUnknown(id)
-  local classID = instant and select(6, instant(id))
-  if classID and not GEAR[classID] then return true end
-  local q = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
-  if not q then
-    local e = (ns.ITEM_NAMES and ns.ITEM_NAMES[id]) or (MuufoAHDB.names and MuufoAHDB.names[id])
-    q = e and tonumber(e:sub(1, 1))
-    -- the built-in list marks an item it knows only by name as common: that is not its quality
-    if q == 1 then q = nil end
-  end
-  if not q then waitingQuality = true return true end
-  return q >= 4
-end
-
 local function buildView()
   local q = low(query):gsub("^%s+", ""):gsub("%s+$", "")
   view = {}
-  waitingQuality = false
   if mode == "recipes" then
     if not recipes then buildRecipes() end
     local profs = {}
@@ -175,13 +158,7 @@ local function buildView()
       local wholeInst = q == "" or low(inst[2]):find(q, 1, true)
       for _, boss in ipairs(inst[5]) do
         local drops = dropsOf(inst, boss)
-        if mode == "r" then
-          local epics = {}
-          for _, id in ipairs(drops) do if epicOrUnknown(id) then epics[#epics + 1] = id end end
-          drops = epics
-        end
-        if #drops == 0 then -- nothing epic from it: left out
-        elseif wholeInst or low(boss[1]):find(q, 1, true) then
+        if wholeInst or low(boss[1]):find(q, 1, true) then
           bosses[#bosses + 1] = { boss = boss, items = drops }
         else
           local items = {}
@@ -491,7 +468,6 @@ local PROF_ICON = {
 
 function ns.JournalRefresh()
   if not (J and J:IsShown()) then return end
-  if waitingQuality then buildView() end
   local U = ns.UI
   local font = U.font
   local w, h = J:GetParent():GetWidth(), J:GetParent():GetHeight()
@@ -633,14 +609,18 @@ end
 
 -- What drops from a boss and is not in the list yet ----------------------------------------------------------
 -- Who died is kept for the session (the combat log gives the name of each one that dies); a loot window then
--- tells which dead creature each item came from. Only green and better are kept.
+-- tells which dead creature each item came from. Only green and better are counted, never what any list already
+-- has under another boss or trash; an item shows under the boss once it came from two of his kills (dropsOf).
 
-local bossByName
+local bossByName, listed
 local function bosses()
   if bossByName then return bossByName end
-  bossByName = {}
+  bossByName, listed = {}, {}
   for _, inst in ipairs(ns.JOURNAL or {}) do
-    for _, boss in ipairs(inst[5]) do bossByName[boss[1]] = bossByName[boss[1]] or { inst, boss } end
+    for _, boss in ipairs(inst[5]) do
+      bossByName[boss[1]] = bossByName[boss[1]] or { inst, boss }
+      for _, id in ipairs(boss[3]) do listed[id] = true end
+    end
   end
   return bossByName
 end
@@ -668,13 +648,17 @@ watch:SetScript("OnEvent", function(_, event)
         local hit = who and bosses()[who]
         if hit then
           local inst, boss = hit[1], hit[2]
-          local known = false
-          for _, have in ipairs(boss[3]) do if have == id then known = true break end end
-          if not known then
+          if not listed[id] then
             local key = inst[1] .. "|" .. boss[1]
             local s = seen()
             s[key] = s[key] or {}
-            if not s[key][id] then s[key][id] = true changed = true end
+            local v = s[key][id]
+            if type(v) ~= "table" then v = { n = 0 } s[key][id] = v end
+            -- one kill counts once, however often its loot window opens
+            if v.last ~= src[k] then
+              v.n, v.last = v.n + 1, src[k]
+              changed = changed or v.n == 2
+            end
           end
         end
       end

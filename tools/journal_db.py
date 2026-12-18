@@ -23,6 +23,9 @@ OUT = ROOT / "MuufoAH" / "JournalData.lua"
 # the game's own picture of a boss (the dungeon journal's, ui-ej-boss-*), by boss name: file ids found in the
 # community listfile of WoW's files (github.com/wowdev/wow-listfile); Forever's own bosses have none
 PICTURES = json.loads((ROOT / "tools" / "boss_pictures.json").read_text(encoding="utf-8"))
+# drops AtlasLoot does not list yet, each with its public source: "<instance key>|<list name>" -> item ids
+EXTRA = {k: v["items"] for k, v in json.loads((ROOT / "tools" / "extra_drops.json").read_text(encoding="utf-8")).items()
+         if not k.startswith("_")}
 
 # The dungeons and raids in Forever now, in the order they are shown, with the
 # English name for the ones AtlasLoot names through C_Map.GetAreaInfo.
@@ -199,6 +202,10 @@ def main():
                 name = inst["name"]
             size = str(players) if players else level_text(inst)
             bosses = boss_entries(lua, inst)
+            for i, (bname, npc, ids, display) in enumerate(bosses):
+                for extra in EXTRA.get(key + "|" + bname, []):
+                    if extra not in ids:
+                        ids.append(extra)
             parts = []
             for bname, npc, ids, display in bosses:
                 total += len(ids)

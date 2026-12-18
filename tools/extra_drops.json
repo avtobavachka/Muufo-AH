@@ -1,0 +1,11 @@
+{
+  "_about": "Drops AtlasLoot Forever does not list yet, added to its lists by tools/journal_db.py: instance key | list name -> item ids, each with its public source. Remove an entry once AtlasLoot has it.",
+  "BarrowDeepsRaid|Trash": {
+    "source": "zockify.com/forever/professions/*/recipes: Drop: The Barrow Deeps (Trash), 18 Dec 2026",
+    "items": [279295, 279297, 279298, 279300, 279308, 279309, 279310, 279311, 279314, 279321, 279322]
+  },
+  "MountHyjal|Trash": {
+    "source": "zockify.com/forever/professions/enchanting/recipes: Drop: Hyjal Summit (Trash), 18 Dec 2026",
+    "items": [279297, 279300]
+  }
+}

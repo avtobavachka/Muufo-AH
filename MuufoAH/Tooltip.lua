@@ -5,6 +5,8 @@ local _, ns = ...
 local GREEN, RED, GREY, WHITE, BLUE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea", "|cff5b95ec"
 -- each way to sell in its own colour: disenchanting purple as enchanting, the vendor gold as coins
 local PURPLE, GOLD = "|cffb48cf2", "|cffe2b53a"
+-- the ids shown with Shift
+local ORANGE = "|cffff9f40"
 -- the addon's logo before its name
 local LOGO = "|TInterface\\AddOns\\MuufoAH\\Media\\Logo:14:14:0:0|t "
 local R = "|r"
@@ -216,9 +218,9 @@ local function add(tip, data)
         line(tip, WHITE .. "  " .. f[1] .. R .. GREY .. "  " .. f[2] .. R, " ", true)
       end
     end
-    line(tip, GREY .. "Item ID" .. R, WHITE .. id .. R, true)
+    line(tip, ORANGE .. "Item ID" .. R, WHITE .. id .. R, true)
     local icon = ((C_Item and C_Item.GetItemIconByID) or GetItemIcon)(id)
-    if icon then line(tip, GREY .. "Icon ID" .. R, WHITE .. icon .. R, true) end
+    if icon then line(tip, ORANGE .. "Icon ID" .. R, WHITE .. icon .. R, true) end
   end
 
   tip:Show()
@@ -228,9 +230,9 @@ end
 local function spellIDs(tip, data)
   if not IsShiftKeyDown() or not data or type(data.id) ~= "number" then return end
   if issecretvalue and issecretvalue(data.id) then return end
-  line(tip, GREY .. "Spell ID" .. R, WHITE .. data.id .. R, true)
+  line(tip, ORANGE .. "Spell ID" .. R, WHITE .. data.id .. R, true)
   local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(data.id)
-  if icon and not (issecretvalue and issecretvalue(icon)) then line(tip, GREY .. "Icon ID" .. R, WHITE .. icon .. R, true) end
+  if icon and not (issecretvalue and issecretvalue(icon)) then line(tip, ORANGE .. "Icon ID" .. R, WHITE .. icon .. R, true) end
   tip:Show()
 end
 

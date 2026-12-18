@@ -251,8 +251,8 @@ function ns.PricesBuild(win)
     t.label:SetPoint("TOPLEFT", 8, -6)
     t.value = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     t.value:SetPoint("TOPLEFT", 8, -22)
-    -- AH now green, Craft cost blue: a strip along the top
-    local c = (i == 1 and { 0.373, 0.816, 0.408 }) or (i == 4 and { 0.239, 0.482, 0.851 }) or nil
+    -- a strip along the top: AH now blue, Craft cost green or red against buying it (set in the refresh)
+    local c = (i == 1 and { 0.239, 0.482, 0.851 }) or (i == 4 and { 0.545, 0.565, 0.6 }) or nil
     if c then
       t.strip = t:CreateTexture(nil, "OVERLAY")
       t.strip:SetColorTexture(c[1], c[2], c[3], 1)
@@ -457,7 +457,15 @@ function ns.PricesRefresh()
     end
   end
   if cheapest then vals[4][2] = WHITE .. ns.Money(math.floor(cheapest + 0.5)) .. "|r" end
-  local LABEL = { [1] = "|cff5fd068", [4] = "|cff5b95ec" }
+  -- crafting against buying: green when making it costs no more than the AH now (else its average), red when more
+  local buy = unit or usual
+  local craftC, craftRGB = GREY, { 0.545, 0.565, 0.6 }
+  if cheapest and buy and buy > 0 then
+    if cheapest <= buy then craftC, craftRGB = GREEN, { 0.373, 0.816, 0.408 }
+    else craftC, craftRGB = RED, { 0.937, 0.42, 0.373 } end
+  end
+  d.tiles[4].strip:SetColorTexture(craftRGB[1], craftRGB[2], craftRGB[3], 1)
+  local LABEL = { [1] = "|cff5b95ec", [4] = craftC }
   for i, t in ipairs(d.tiles) do
     font(t.label, true) font(t.value)
     t.label:SetText((LABEL[i] or GREY) .. vals[i][1] .. "|r")

@@ -133,7 +133,15 @@ function ns.History(itemID)
   local d = MuufoAH_PriceData
   local h = itemID and d and d.h and d.h[itemID]
   if not h then return nil end
-  return h[1], h[2], h[3], ns.WhenText(h[4]), ns.WhenText(h[5])
+  -- the file's extremes are of the hourly market price (tools/history.py); the cheapest listing now is a price of
+  -- those days too, so the lowest and highest take it in and AH now never lies below the lowest
+  local low, high = h[2], h[3]
+  local now = ns.AH(itemID)
+  if now then
+    if not low or now < low then low = now end
+    if not high or now > high then high = now end
+  end
+  return h[1], low, high, ns.WhenText(h[4]), ns.WhenText(h[5])
 end
 
 local DAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }

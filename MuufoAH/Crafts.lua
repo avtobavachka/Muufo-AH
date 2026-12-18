@@ -557,7 +557,10 @@ local function eyebrow(parent)
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   fs:SetJustifyH("LEFT")
   fs:SetWordWrap(false)
-  function fs:Put(text) font(self, true) self:SetText("|cff8b9099" .. string.upper(text or "") .. "|r") end
+  function fs:Put(text, tone)
+    font(self, true)
+    self:SetText((tone and hexOf(TONE[tone] or TONE.grey) or "|cff8b9099") .. string.upper(text or "") .. "|r")
+  end
   return fs
 end
 
@@ -622,7 +625,7 @@ local function stats(parent, max)
       if i <= n then
         local col, line = (i - 1) % per, math.floor((i - 1) / per)
         local x, y = 1 + col * w, -line * 44
-        c.label:Put(l[1])
+        c.label:Put(l[1], l[3])
         c.label:ClearAllPoints() c.label:SetPoint("TOPLEFT", x + 10, y - 7) c.label:SetWidth(w - 16)
         font(c.value)
         c.value:SetText(l[2])

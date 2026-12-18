@@ -1,8 +1,14 @@
 -- The lines Muufo Moolah adds under an item's tooltip.
 local _, ns = ...
 
-local GREEN, YELLOW, RED, GREY, WHITE = "|cff1eff00", "|cffffd100", "|cffff4d4d", "|cff8a8a98", "|cffffffff"
+-- the colours of the Muufo Moolah window
+local GREEN, RED, GREY, WHITE, BLUE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea", "|cff5b95ec"
 local R = "|r"
+-- the game's fonts have no arrow glyphs: the arrow textures, tinted
+local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:11:11:0:-2:32:32:0:32:0:32:95:208:104|t "
+local UP = "|TInterface\\Buttons\\Arrow-Up-Up:11:11:0:2:32:32:0:32:0:32:239:107:95|t "
+-- a thin rule after the label, as on the window's cards
+local RULE = "  |TInterface\\Buttons\\WHITE8x8:1:110:0:4:8:8:0:8:0:8:59:62:69|t"
 
 local touched = {} -- [fontString] = true for the lines whose font we changed
 
@@ -102,17 +108,28 @@ local function add(tip, data)
     end
   end
   if known < 2 then best = nil end
-  local function label(text, key) return ((best and best[3] == key) and GREEN or YELLOW) .. text .. R end
+  -- the best of the three gets a green BEST after its name
+  local function label(text, key, color)
+    local tag = (o.lines.best and best and best[3] == key) and ("  " .. GREEN .. "BEST" .. R) or ""
+    return color .. text .. R .. tag
+  end
 
   local count = shift and stackCount(tip) or 1 -- the whole stack's worth shows with Shift
 
   local first = true
-  local function sep() if first then tip:AddLine(" ") first = false end end
+  -- before the first line: a gap, then MUUFO MOOLAH small in capitals with a rule
+  local function sep()
+    if not first then return end
+    first = false
+    tip:AddLine(" ")
+    tip:AddLine(GREY .. "MUUFO MOOLAH" .. R .. RULE)
+    styleLast(tip, true)
+  end
 
   if not compact then
     if o.lines.ah and ah then
       sep()
-      line(tip, label("AH", "ah"), WHITE .. ns.Money(ah) .. R)
+      line(tip, label("AH", "ah", BLUE), WHITE .. ns.Money(ah) .. R)
       if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(ah * count) .. R) end
       if shift then
         local age = ns.AgeText(id)
@@ -124,7 +141,7 @@ local function add(tip, data)
       -- the usual price and the rest of the week show with Shift; without it only the note below, when it matters
       if shift then
         sep()
-        line(tip, YELLOW .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
+        line(tip, GREY .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
         line(tip, GREY .. "  lowest" .. R, GREY .. ns.Money(low) .. R, true)
         line(tip, GREY .. "  highest" .. R, GREY .. ns.Money(high) .. R, true)
         if sellTime then line(tip, GREY .. "  best time to sell" .. R, GREY .. sellTime .. R, true) end
@@ -134,15 +151,15 @@ local function add(tip, data)
       if ah and usual > 0 then
         local diff = math.floor((ah - usual) / usual * 100 + 0.5)
         if diff <= -10 then
-          note(tip, GREEN .. (-diff) .. "% below average" .. R)
+          note(tip, DOWN .. GREEN .. (-diff) .. "% below average" .. R)
         elseif diff >= 10 then
-          note(tip, RED .. diff .. "% above average" .. R)
+          note(tip, UP .. RED .. diff .. "% above average" .. R)
         end
       end
     end
     if o.lines.disenchant and de then
       sep()
-      line(tip, label("Disenchant", "de"), WHITE .. ns.Money(de) .. R)
+      line(tip, label("Disenchant", "de", GREY), WHITE .. ns.Money(de) .. R)
       if deParts and shift then
         for _, part in ipairs(deParts) do
           tip:AddDoubleLine(GREY .. "  " .. part[1] .. R, GREY .. math.floor(part[2] + 0.5) .. "%" .. R)
@@ -152,11 +169,8 @@ local function add(tip, data)
     end
     if o.lines.vendor and vendor then
       sep()
-      line(tip, label("Vendor", "vendor"), WHITE .. ns.Money(vendor) .. R)
+      line(tip, label("Vendor", "vendor", GREY), WHITE .. ns.Money(vendor) .. R)
       if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(vendor * count) .. R) end
-    end
-    if o.lines.best and best then
-      line(tip, GREEN .. "Best" .. R, GREEN .. best[2] .. R)
     end
   end
 

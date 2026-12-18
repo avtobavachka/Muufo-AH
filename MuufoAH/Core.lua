@@ -176,12 +176,15 @@ function ns.WhenText(v)
   return DAYS[(day - 1 + math.floor(at / 24)) % 7 + 1] .. " · " .. span
 end
 
--- "14 days avg" once 14 days of snapshots are there, until then how much there is: "Avg 3 days", "Avg 9 h"
+-- "Avg 14 days" once 14 days of snapshots are there, until then how much there is: "Avg 3 days", "Avg 1 day", "Avg 9 h"
 function ns.HistoryLabel()
   local d = MuufoAH_PriceData
   local span = d and d.hs and d.t and (d.t - d.hs) or 0
-  if span >= 13.5 * 86400 then return "14 days avg" end
-  if span >= 86400 then return "Avg " .. math.floor(span / 86400 + 0.5) .. " days" end
+  if span >= 13.5 * 86400 then return "Avg 14 days" end
+  if span >= 86400 then
+    local days = math.floor(span / 86400 + 0.5)
+    return "Avg " .. days .. (days == 1 and " day" or " days")
+  end
   return "Avg " .. math.max(1, math.floor(span / 3600 + 0.5)) .. " h"
 end
 

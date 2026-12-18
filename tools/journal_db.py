@@ -26,6 +26,9 @@ PICTURES = json.loads((ROOT / "tools" / "boss_pictures.json").read_text(encoding
 # drops AtlasLoot does not list yet, each with its public source: "<instance key>|<list name>" -> item ids
 EXTRA = {k: v["items"] for k, v in json.loads((ROOT / "tools" / "extra_drops.json").read_text(encoding="utf-8")).items()
          if not k.startswith("_")}
+# recipes from no dungeon or raid for the Recipes view: item id -> where they come from
+OTHER_RECIPES = {int(k): v["from"] for k, v in json.loads((ROOT / "tools" / "extra_recipes.json").read_text(encoding="utf-8")).items()
+                 if not k.startswith("_")}
 
 # The dungeons and raids in Forever now, in the order they are shown, with the
 # English name for the ones AtlasLoot names through C_Map.GetAreaInfo.
@@ -215,6 +218,11 @@ def main():
                 "  {" + ",".join([lua_str(key), lua_str(name), lua_str(kind), lua_str(size)])
                 + ",{\n    " + ",\n    ".join(parts) + "}},"
             )
+    lines.append("}")
+    lines.append("-- recipes from no dungeon or raid, for the Recipes view: [item id] = where they come from")
+    lines.append("ns.JOURNAL_OTHER = {")
+    for i in sorted(OTHER_RECIPES):
+        lines.append("  [" + str(i) + "]=" + lua_str(OTHER_RECIPES[i]) + ",")
     lines.append("}")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{out}: {len(DUNGEONS) + len(RAIDS) - len(missing)} instances, {total} drops")

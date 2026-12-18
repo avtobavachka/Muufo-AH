@@ -1,0 +1,11 @@
+{
+  "_about": "Recipes that come from no dungeon or raid but belong in the Journal's Recipes view: item id -> where it comes from, each with its public source. Written into JournalData.lua by tools/journal_db.py.",
+  "274389": {
+    "from": "Quest: Choice Ammunition · Hyjal, Guardians of Hyjal Friendly",
+    "source": "wowhead.com/forever/item=274389, wow-boost.com/guides/wow-forever-choice-ammunition, 18 Dec 2026"
+  },
+  "274390": {
+    "from": "Quest: Choice Ammunition · Hyjal, Guardians of Hyjal Friendly",
+    "source": "wowhead.com/forever/item=274390, wow-boost.com/guides/wow-forever-choice-ammunition, 18 Dec 2026"
+  }
+}

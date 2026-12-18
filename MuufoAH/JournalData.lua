@@ -431,3 +431,8 @@ ns.JOURNAL = {
   {"OnyxiasLairNew","Onyxia's Lair","r","40",{
     {"Onyxia",0,{279031,279032,279033,279047,278548,278552,278553,278549,18205,17078,278550,18813,17064,278551,17068,17075,228166,228162,228165,17067},0,0}}},
 }
+-- recipes from no dungeon or raid, for the Recipes view: [item id] = where they come from
+ns.JOURNAL_OTHER = {
+  [274389]="Quest: Choice Ammunition · Hyjal, Guardians of Hyjal Friendly",
+  [274390]="Quest: Choice Ammunition · Hyjal, Guardians of Hyjal Friendly",
+}

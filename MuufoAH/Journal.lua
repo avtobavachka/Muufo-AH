@@ -120,6 +120,15 @@ local function buildRecipes()
       end
     end
   end
+  -- and those from no dungeon or raid (a quest, a reputation): where they come from instead of a boss
+  for id, from in pairs(ns.JOURNAL_OTHER or {}) do
+    local prof = recipeProf(id)
+    if prof and not byID[id] then
+      byID[id] = { id = id, sources = { from } }
+      recipes[prof] = recipes[prof] or {}
+      table.insert(recipes[prof], byID[id])
+    end
+  end
   for _, list in pairs(recipes) do
     table.sort(list, function(a, b) return nameOf(a.id) < nameOf(b.id) end)
   end
@@ -175,14 +184,19 @@ local function buildView()
             recipeIDs[id] = true
             if wholeRecipes or wholeBoss or itemHit(id, q) then recipeHits[#recipeHits + 1] = id end
           end
-          if not isQuest(id) then
+          if isQuest(id) then
+            -- below, under Quests
+          elseif boss[1] == "Trash" and recipeProf(id) then
+            -- Trash's recipes are only under Recipes
+          else
             drops[#drops + 1] = id
-          elseif not questIDs[id] then
+          end
+          if isQuest(id) and not questIDs[id] then
             questIDs[id] = true
             if wholeQuests or wholeBoss or itemHit(id, q) then questHits[#questHits + 1] = id end
           end
         end
-        if #drops == 0 then -- only quest items: they are under Quests
+        if #drops == 0 then -- only quest items or trash recipes: under Quests and Recipes
         elseif wholeBoss then
           bosses[#bosses + 1] = { boss = boss, items = drops }
         else
@@ -669,7 +683,8 @@ function ns.JournalRefresh()
     local lines = {}
     for i, s in ipairs(b.sources) do
       local boss, inst = s:match("^(.-) · (.+)$")
-      lines[#lines + 1] = { i == 1 and "Drops from" or "", (boss or s) .. GREY .. "  " .. (inst or "") .. "|r" }
+      local label = i == 1 and (s:find("^Quest") and "Comes from" or "Drops from") or ""
+      lines[#lines + 1] = { label, (boss or s) .. GREY .. "  " .. (inst or "") .. "|r" }
     end
     local price = priceText(id)
     local bop = select(14, ns.ItemInfo(id)) == 1

@@ -576,6 +576,7 @@ local PROF_ICON = {
   Leatherworking = "Interface\\Icons\\Trade_LeatherWorking", Enchanting = "Interface\\Icons\\Trade_Engraving",
   Cooking = "Interface\\Icons\\INV_Misc_Food_15", ["First Aid"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
   Fishing = "Interface\\Icons\\Trade_Fishing", Jewelcrafting = "Interface\\Icons\\INV_Misc_Gem_01",
+  Book = "Interface\\Icons\\INV_Misc_Book_09", -- tomes and librams
 }
 
 function ns.JournalRefresh()

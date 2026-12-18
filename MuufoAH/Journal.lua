@@ -9,13 +9,14 @@ local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t" -- the game's fo
 local CELL_H = 38
 local MAX_CELLS = 40
 local RECIPE_CLASS = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+local QUEST_CLASS = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
 local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 
 local J                        -- the tab's frame
-local mode = "d"               -- "d" dungeons, "r" raids, "recipes"
+local mode = "d"               -- "d" dungeons, "r" raids, "recipes", "quests"
 local query = ""
 local view = {}                -- what the search leaves of the chosen mode, see buildView
-local sel = { d = {}, r = {}, recipes = {} } -- per mode: inst / boss, or prof / recipe
+local sel = { d = {}, r = {}, recipes = {}, quests = {} } -- per mode: inst / boss, prof / recipe, inst / item
 local off = { a = 0, b = 0, c = 0 }
 
 -- The data ---------------------------------------------------------------------------------------------------
@@ -48,6 +49,11 @@ local function recipeProf(id)
   if not instant then return nil end
   local _, _, subType, _, _, classID = instant(id)
   if classID == RECIPE_CLASS then return subType end
+end
+
+-- quest items are kept apart, in Quests, not in the bosses' loot
+local function isQuest(id)
+  return instant and select(6, instant(id)) == QUEST_CLASS
 end
 
 -- "Plans: Protector's Gloves" -> "Protector's Gloves"
@@ -118,6 +124,32 @@ local function buildRecipes()
   end
 end
 
+-- every quest item that drops, by dungeon or raid: { { inst, items = { { id, sources = { "Boss" } } } } }
+local quests
+local function buildQuests()
+  quests = {}
+  for _, inst in ipairs(ns.JOURNAL or {}) do
+    local items, byID = {}, {}
+    for _, boss in ipairs(inst[5]) do
+      for _, id in ipairs(dropsOf(inst, boss)) do
+        if isQuest(id) then
+          local e = byID[id]
+          if not e then
+            e = { id = id, sources = {} }
+            byID[id] = e
+            items[#items + 1] = e
+          end
+          e.sources[#e.sources + 1] = boss[1] .. " · " .. inst[2]
+        end
+      end
+    end
+    if #items > 0 then
+      table.sort(items, function(a, b) return nameOf(a.id) < nameOf(b.id) end)
+      quests[#quests + 1] = { inst = inst, items = items }
+    end
+  end
+end
+
 -- The search -------------------------------------------------------------------------------------------------
 
 local function low(s) return (s or ""):lower() end
@@ -134,10 +166,24 @@ end
 
 -- Dungeons and raids: { { inst, bosses = { { boss, items = { ids } } } } }; a search keeps a whole dungeon when
 -- its name has the text, a whole boss when his does, else the items that have it in their name or kind.
--- Recipes: { { prof, items = { entries } } }
+-- Recipes: { { prof, items = { entries } } }; Quests: { { inst, items = { entries } } }
 local function buildView()
   local q = low(query):gsub("^%s+", ""):gsub("%s+$", "")
   view = {}
+  if mode == "quests" then
+    if not quests then buildQuests() end
+    for _, g in ipairs(quests) do
+      local items = {}
+      local whole = q == "" or low(g.inst[2]):find(q, 1, true)
+      for _, e in ipairs(g.items) do
+        local hit = whole or itemHit(e.id, q)
+        for _, src in ipairs(e.sources) do if hit then break end hit = low(src):find(q, 1, true) ~= nil end
+        if hit then items[#items + 1] = e end
+      end
+      if #items > 0 then view[#view + 1] = { inst = g.inst, items = items } end
+    end
+    return
+  end
   if mode == "recipes" then
     if not recipes then buildRecipes() end
     local profs = {}
@@ -158,8 +204,10 @@ local function buildView()
       local bosses = {}
       local wholeInst = q == "" or low(inst[2]):find(q, 1, true)
       for _, boss in ipairs(inst[5]) do
-        local drops = dropsOf(inst, boss)
-        if wholeInst or low(boss[1]):find(q, 1, true) then
+        local drops = {}
+        for _, id in ipairs(dropsOf(inst, boss)) do if not isQuest(id) then drops[#drops + 1] = id end end
+        if #drops == 0 then -- only quest items: they are in Quests
+        elseif wholeInst or low(boss[1]):find(q, 1, true) then
           bosses[#bosses + 1] = { boss = boss, items = drops }
         else
           local items = {}
@@ -320,7 +368,7 @@ function ns.JournalBuild(win)
 
   -- the chips: Dungeons, Raids, Recipes
   J.chips = {}
-  for i, c in ipairs({ { "d", "Dungeons" }, { "r", "Raids" }, { "recipes", "Recipes" } }) do
+  for i, c in ipairs({ { "d", "Dungeons" }, { "r", "Raids" }, { "recipes", "Recipes" }, { "quests", "Quests" } }) do
     local b = U.flat(J, 92, c[2])
     b:SetPoint("TOPLEFT", (i - 1) * 98, 0)
     b.key, b.label = c[1], c[2]
@@ -415,8 +463,9 @@ function ns.JournalLayout(w, h)
   if not J then return end
   local U = ns.UI
   local inner = w - 32
+  local listMode = mode == "recipes" or mode == "quests"
   local aw = mode == "recipes" and 170 or 200
-  local bw = mode == "recipes" and math.floor((inner - aw - 24) * 0.45) or 210
+  local bw = listMode and math.floor((inner - aw - 24) * 0.45) or 210
   J.a:SetWidth(aw)
   J.b:SetWidth(bw)
   local rows = math.max(1, math.min(U.MAX_ROWS, math.floor((h - 68 - 16 - 36 - 34) / U.ROW_H)))
@@ -483,10 +532,10 @@ function ns.JournalRefresh()
   end
 
   local a, b = chosen()
-  local recipesMode = mode == "recipes"
+  local recipesMode, questsMode = mode == "recipes", mode == "quests"
 
-  -- the first pane: dungeons, raids or professions
-  header(J.a, recipesMode and "Profession" or (mode == "r" and "Raid" or "Dungeon"),
+  -- the first pane: dungeons, raids, professions, or both kinds of instance for the quest items
+  header(J.a, recipesMode and "Profession" or questsMode and "Dungeon or raid" or (mode == "r" and "Raid" or "Dungeon"),
     recipesMode and "" or (mode == "r" and "Players" or "Level"))
   off.a = math.max(0, math.min(off.a, math.max(0, #view - J.a.visible)))
   for i = 1, U.MAX_ROWS do
@@ -494,7 +543,9 @@ function ns.JournalRefresh()
     if v then
       row.key = v.inst and v.inst[1] or v.prof
       if v.inst then
-        fillRow(row, INST_ICON[mode], WHITE .. v.inst[2] .. "|r", GREY .. v.inst[4] .. "|r", v == a)
+        local size = v.inst[3] == "r" and (v.inst[4] .. " players") or v.inst[4]
+        fillRow(row, INST_ICON[v.inst[3]], WHITE .. v.inst[2] .. "|r", GREY .. (questsMode and size or v.inst[4]) .. "|r",
+          v == a)
       else
         fillRow(row, (MuufoAHDB.profIcons and MuufoAHDB.profIcons[v.prof]) or PROF_ICON[v.prof] or 134400,
           WHITE .. v.prof .. "|r", GREY .. #v.items .. "|r", v == a)
@@ -511,7 +562,8 @@ function ns.JournalRefresh()
   -- the second pane: bosses, or the recipes of the profession
   local list = a and (a.bosses or a.items) or {}
   J.b.total = #list
-  header(J.b, recipesMode and "Recipe" or "Boss", recipesMode and "AH price" or "")
+  header(J.b, recipesMode and "Recipe" or questsMode and "Quest item" or "Boss",
+    (recipesMode or questsMode) and "AH price" or "")
   off.b = math.max(0, math.min(off.b, math.max(0, #list - J.b.visible)))
   for i = 1, U.MAX_ROWS do
     local row, v = J.b.rows[i], (i <= J.b.visible) and list[off.b + i] or nil
@@ -522,7 +574,7 @@ function ns.JournalRefresh()
         GREY .. #v.items .. "|r", v == b)
     elseif v then
       row.key, row.id = v.id, v.id
-      local known = #knownBy(v.id) > 0
+      local known = recipesMode and #knownBy(v.id) > 0
       fillRow(row, U.itemIcon(v.id), colorOf(v.id) .. nameOf(v.id) .. "|r" .. (known and (" " .. TICK) or ""),
         priceText(v.id), v == b)
     else
@@ -535,22 +587,27 @@ function ns.JournalRefresh()
   -- the third pane: the boss's loot, or the chosen recipe
   local d = J.recipe
   font(J.hint, true)
-  if recipesMode then
+  if recipesMode or questsMode then
     for _, c in ipairs(J.cells) do c:Hide() end
-    header(J.c, "Recipe", "")
+    header(J.c, recipesMode and "Recipe" or "Quest item", "")
     d:Show()
     local id = b and b.id
     d.id = id
     for _, child in ipairs({ d.icon, d.name, d.info, d.ahButton, d.chatButton }) do child:SetShown(id ~= nil) end
     for _, kv in ipairs(d.kv) do kv.k:Hide() kv.v:Hide() kv.ln:Hide() end
-    J.hint:SetText(TICK .. GREY .. " one of your characters knows it · Shift+click: search on the AH|r")
+    J.hint:SetText(recipesMode and (TICK .. GREY .. " one of your characters knows it · Shift+click: search on the AH|r")
+      or (GREY .. "Shift+click: search on the AH|r"))
     if not id then return end
     d.icon:SetTexture(U.itemIcon(id))
     font(d.name, false, true)
     d.name:SetText(colorOf(id) .. nameOf(id) .. "|r")
     font(d.info, true)
-    local made = madeBy(id)
-    d.info:SetText(GREY .. (a.prof or "") .. (made and (" · makes " .. nameOf(made)) or "") .. "|r")
+    if recipesMode then
+      local made = madeBy(id)
+      d.info:SetText(GREY .. (a.prof or "") .. (made and (" · makes " .. nameOf(made)) or "") .. "|r")
+    else
+      d.info:SetText(GREY .. "Quest item · " .. a.inst[2] .. "|r")
+    end
     local lines = {}
     for i, s in ipairs(b.sources) do
       local boss, inst = s:match("^(.-) · (.+)$")
@@ -559,8 +616,13 @@ function ns.JournalRefresh()
     local price = priceText(id)
     local bop = select(14, ns.ItemInfo(id)) == 1
     lines[#lines + 1] = { "AH price", price ~= "" and price or (GREY .. (bop and "binds when picked up" or "-") .. "|r") }
-    local who = knownBy(id)
-    lines[#lines + 1] = { "Known by", #who > 0 and (GREEN .. table.concat(who, ", ") .. "|r") or (GREY .. "no one yet|r") }
+    if recipesMode then
+      local who = knownBy(id)
+      lines[#lines + 1] = { "Known by", #who > 0 and (GREEN .. table.concat(who, ", ") .. "|r") or (GREY .. "no one yet|r") }
+    else
+      local n = U.bagCount and U.bagCount(id) or 0
+      lines[#lines + 1] = { "In your bags", n > 0 and (GREEN .. n .. "|r") or (GREY .. "none|r") }
+    end
     local top = -88
     for i, kv in ipairs(d.kv) do
       local l = lines[i]
@@ -670,7 +732,7 @@ watch:SetScript("OnEvent", function(_, event)
     end
   end
   if changed then
-    recipes = nil
+    recipes, quests = nil, nil
     if J and J:IsShown() then buildView() ns.JournalRefresh() end
   end
 end)

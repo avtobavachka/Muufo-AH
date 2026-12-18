@@ -19,7 +19,7 @@ recipes that drop there), **/muuopt** the options. Every search also takes a kin
 
 When a profession cooldown is over (a transmute, Mooncloth), on any of your characters, a READY TO CRAFT card
 shows near the top of the screen with the raid warning sound, and a line in chat (/muuopt can turn it off;
-/muuah cdtest shows how it looks).
+/muucd shows how it looks).
 
 ## Licence
 

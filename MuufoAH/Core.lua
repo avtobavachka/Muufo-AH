@@ -280,12 +280,14 @@ f:SetScript("OnEvent", function(_, event, arg)
   end
 end)
 
--- /muuopt the options, /muucraft Best crafts, /muuj the Journal (/muuah opens any: /muuah, /muuah crafts,
+-- /muuopt the options, /muucraft Best crafts, /muuj the Journal, /muucd the cooldown card (/muuah opens any: /muuah, /muuah crafts,
 -- /muuah journal)
 SLASH_MUUFOOPT1 = "/muuopt"
 SlashCmdList.MUUFOOPT = function() if ns.OpenOptions then ns.OpenOptions() end end
 SLASH_MUUFOCRAFT1 = "/muucraft"
 SlashCmdList.MUUFOCRAFT = function() if ns.ToggleCrafts then ns.ToggleCrafts("crafts") end end
+SLASH_MUUFOCD1 = "/muucd"
+SlashCmdList.MUUFOCD = function() if ns.CooldownTest then ns.CooldownTest() end end
 SLASH_MUUFOJOURNAL1 = "/muuj"
 SlashCmdList.MUUFOJOURNAL = function() if ns.ToggleCrafts then ns.ToggleCrafts("journal") end end
 SLASH_MUUFOAH1 = "/muuah"
@@ -293,8 +295,6 @@ SlashCmdList.MUUFOAH = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "crafts" or msg == "craft" then
     if ns.ToggleCrafts then ns.ToggleCrafts("crafts") end
-  elseif msg == "cdtest" then
-    if ns.CooldownTest then ns.CooldownTest() end
   elseif msg == "journal" then
     if ns.ToggleCrafts then ns.ToggleCrafts("journal") end
   elseif ns.TogglePrices then

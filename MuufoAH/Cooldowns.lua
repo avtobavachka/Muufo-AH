@@ -264,14 +264,18 @@ ns.OnReady = function()
   C_Timer.NewTicker(30, check)
 end
 
--- /muuah cdtest: the card as it looks, with this character's cooldown recipes
+-- /muucd: the card as it looks, with the recipes of the account that have a cooldown (one per character and
+-- profession), whether ready or not; with none recorded yet, an example
 function ns.CooldownTest()
-  local list = {}
-  for prof, recipes in pairs((MuufoAHDB.recipes or {})[me()] or {}) do
-    for _, r in pairs(recipes) do
-      if #list < 2 and r.out then
-        list[#list + 1] = { name = r.name or "?", char = me(), prof = prof, out = r.out,
-          icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.out) }
+  local list, seen = {}, {}
+  for char, profs in pairs(MuufoAHDB.recipes or {}) do
+    for prof, recipes in pairs(profs) do
+      for _, r in pairs(recipes) do
+        if r.cd and r.out and not seen[char .. prof] then
+          seen[char .. prof] = true
+          list[#list + 1] = { name = r.name or "?", char = char, prof = prof, out = r.out,
+            icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.out) }
+        end
       end
     end
   end

@@ -99,10 +99,11 @@ local function knownBy(id)
 end
 
 -- every recipe that drops, by profession: { prof = { { id, sources = { "Boss · Dungeon", ... } } } }
-local recipes
+local recipes, recipeByID
 local function buildRecipes()
   recipes = {}
   local byID = {}
+  recipeByID = byID
   for _, inst in ipairs(ns.JOURNAL or {}) do
     for _, boss in ipairs(inst[5]) do
       for _, id in ipairs(dropsOf(inst, boss)) do
@@ -132,6 +133,14 @@ local function buildRecipes()
   for _, list in pairs(recipes) do
     table.sort(list, function(a, b) return nameOf(a.id) < nameOf(b.id) end)
   end
+end
+
+-- where a recipe comes from ("Boss · Dungeon", or a quest or reputation), for the Prices tab; nil when the Journal
+-- has it from nowhere
+function ns.RecipeSources(id)
+  if not recipes then buildRecipes() end
+  local e = recipeByID and recipeByID[id]
+  return e and e.sources
 end
 
 -- The search -------------------------------------------------------------------------------------------------

@@ -267,6 +267,7 @@ function ns.PricesBuild(win)
   d.note:SetPoint("TOPLEFT", 12, -106)
   d.stats = U.stats(d, 6)
   d.mat = U.matCard(d)
+  d.src = U.lineCard(d, 6)
   d.ahButton = U.flat(d, 130, "Search on AH")
   d.ahButton:SetPoint("BOTTOMLEFT", 12, 34)
   d.ahButton:SetScript("OnClick", function() if selectedID and ahOpen() then ns.SearchOnAH(selectedID) end end)
@@ -375,7 +376,7 @@ function ns.PricesRefresh()
   local has = id ~= nil
   for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.ahButton, d.chatButton }) do child:SetShown(has) end
   for _, t in ipairs(d.tiles) do t:SetShown(has) end
-  d.note:Hide() d.stats:Hide() d.mat:Hide()
+  d.note:Hide() d.stats:Hide() d.mat:Hide() d.src:Hide()
   font(d.hint, true)
   d.hint:SetText(GREY .. "Type a name or a kind (helmet, arrows) · Shift+click: search on the AH|r")
   if not has then return end
@@ -466,6 +467,22 @@ function ns.PricesRefresh()
   d.stats:ClearAllPoints()
   d.stats:SetPoint("TOPLEFT", 12, top) d.stats:SetPoint("TOPRIGHT", -12, top)
   local below = top - d.stats:Put(lines) - 10
+
+  -- a recipe: where it comes from, in a card (the Journal's dungeons and raids, quests and reputations)
+  if nTiles == 3 then
+    local lines, drop = {}, false
+    for _, src in ipairs(ns.RecipeSources and ns.RecipeSources(id) or {}) do
+      local boss, inst = src:match("^(.-) · (.+)$")
+      if boss and not src:find("^Quest") then drop = true end
+      lines[#lines + 1] = { boss or src, inst }
+    end
+    local v = ns.VendorBuy(id)
+    if v and v > 0 then lines[#lines + 1] = { "A vendor", "sells it for " .. ns.Money(v) } end
+    if #lines == 0 then lines[1] = { "Not in the Journal", "a world drop or a trainer" } end
+    d.src:ClearAllPoints()
+    d.src:SetPoint("TOPLEFT", 12, below) d.src:SetPoint("TOPRIGHT", -12, below)
+    d.src:Put({ title = drop and "Drops from" or "Comes from", lines = lines, tone = "blue" })
+  end
 
   -- the materials in a card: its edge as the Craft cost tile, who of yours knows the recipe top right
   if bestMats and nTiles == 4 then

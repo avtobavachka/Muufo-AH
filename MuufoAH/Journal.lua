@@ -22,15 +22,16 @@ local off = { a = 0, b = 0, c = 0 }
 
 local function seen() MuufoAHDB.journalSeen = MuufoAHDB.journalSeen or {} return MuufoAHDB.journalSeen end
 
--- a boss's drops: the list's, then what the list lacks and was looted from this boss in two kills or more (a
--- random drop seldom comes twice from the same boss; the boss's own loot does)
+-- a boss's drops: the list's, then what the list lacks and was looted from this boss: an epic that binds when
+-- picked up at once (that is his own loot), anything else after two of his kills (a random drop seldom comes twice
+-- from the same boss; his own loot does)
 local function dropsOf(inst, boss)
   local extra = seen()[inst[1] .. "|" .. boss[1]]
   if not extra then return boss[3] end
   local out, have = {}, {}
   for _, id in ipairs(boss[3]) do out[#out + 1] = id have[id] = true end
   for id, v in pairs(extra) do
-    if not have[id] and type(v) == "table" and (v.n or 0) >= 2 then out[#out + 1] = id end
+    if not have[id] and type(v) == "table" and (v.sure or (v.n or 0) >= 2) then out[#out + 1] = id end
   end
   return out
 end
@@ -610,7 +611,7 @@ end
 -- What drops from a boss and is not in the list yet ----------------------------------------------------------
 -- Who died is kept for the session (the combat log gives the name of each one that dies); a loot window then
 -- tells which dead creature each item came from. Only green and better are counted, never what any list already
--- has under another boss or trash; an item shows under the boss once it came from two of his kills (dropsOf).
+-- has under another boss or trash; when it shows under the boss is dropsOf's.
 
 local bossByName, listed
 local function bosses()
@@ -658,6 +659,10 @@ watch:SetScript("OnEvent", function(_, event)
             if v.last ~= src[k] then
               v.n, v.last = v.n + 1, src[k]
               changed = changed or v.n == 2
+            end
+            -- an epic that binds when picked up is the boss's own
+            if not v.sure and (quality or 0) >= 4 and select(14, ns.ItemInfo(link)) == 1 then
+              v.sure, changed = true, true
             end
           end
         end

@@ -162,7 +162,7 @@ local function buildView()
   end
   for _, inst in ipairs(ns.JOURNAL or {}) do
     if inst[3] == mode then
-      local bosses, questIDs, questHits, trashAt = {}, {}, {}, nil
+      local bosses, questIDs, questHits = {}, {}, {}
       local wholeInst = q == "" or low(inst[2]):find(q, 1, true)
       local wholeQuests = wholeInst or low(QUESTS):find(q, 1, true)
       for _, boss in ipairs(inst[5]) do
@@ -184,11 +184,17 @@ local function buildView()
           for _, id in ipairs(drops) do if itemHit(id, q) then items[#items + 1] = id end end
           if #items > 0 then bosses[#bosses + 1] = { boss = boss, items = items } end
         end
-        if boss[1] == "Trash" and bosses[#bosses] and bosses[#bosses].boss == boss then trashAt = #bosses end
       end
-      if #questHits > 0 then
-        table.insert(bosses, (trashAt or #bosses) + 1, { boss = { QUESTS, 0, questHits }, items = questHits })
+      -- the bosses first, in AtlasLoot's order; then the drops of no known boss, the quest rewards, Trash, Quests
+      local function rank(name)
+        if name == "Trash" then return 4 end
+        if name:find("^Other drops") then return 2 end
+        if name:lower():find("quest") then return 3 end
+        return 1
       end
+      for i, b in ipairs(bosses) do b.order = rank(b.boss[1]) * 1000 + i end
+      table.sort(bosses, function(x, y) return x.order < y.order end)
+      if #questHits > 0 then bosses[#bosses + 1] = { boss = { QUESTS, 0, questHits }, items = questHits } end
       if #bosses > 0 then view[#view + 1] = { inst = inst, bosses = bosses } end
     end
   end

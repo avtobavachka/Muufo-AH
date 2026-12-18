@@ -146,6 +146,24 @@ local function build()
     leave(self, 2.5)
   end)
   f:Hide()
+  -- ReloadUI() from an addon's click is not allowed here: a card that reloads is covered by a secure macro button
+  -- (/reload), which the game runs on the player's own click. It hides before a fight, when it may not be touched.
+  local s = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+  s:SetFrameStrata("HIGH")
+  s:SetFrameLevel(60)
+  s:RegisterForClicks("AnyUp", "AnyDown")
+  s:SetAttribute("type1", "macro")
+  s:SetScript("PostClick", function(_, button, down)
+    if not down or button == "RightButton" then close(f) end
+  end)
+  s:SetScript("OnEnter", function() f:GetScript("OnEnter")(f) end)
+  s:SetScript("OnLeave", function() f:GetScript("OnLeave")(f) end)
+  s:Hide()
+  f.secure = s
+  local guard = CreateFrame("Frame")
+  guard:RegisterEvent("PLAYER_REGEN_DISABLED")
+  guard:SetScript("OnEvent", function() s:Hide() end)
+  f:HookScript("OnHide", function() if not InCombatLockdown() then s:Hide() end end)
   return f
 end
 
@@ -157,6 +175,16 @@ local function show(entries, kind)
   local list = (f:IsShown() and not f.tOut and f.kind == kind and f.list) or {}
   for _, e in ipairs(entries) do list[#list + 1] = e end
   f.list, f.kind = list, kind
+  if not InCombatLockdown() then
+    if kind and kind.macro then
+      f.secure:SetAttribute("macrotext1", kind.macro)
+      f.secure:ClearAllPoints()
+      f.secure:SetAllPoints(f)
+      f.secure:Show()
+    else
+      f.secure:Hide()
+    end
+  end
   font(f.eyebrow, 10) font(f.brand, 10) font(f.more, 11)
   f.eyebrow:SetText("|cff5b95ec" .. (kind and kind.eyebrow or "READY TO CRAFT") .. "|r")
   f.brand:SetText("|cff6b7280Muufo Moolah|r")
@@ -294,7 +322,7 @@ end
 -- never in a fight or a dungeon or raid: then right after it, or on leaving. A click reloads.
 
 local STALE, AGAIN = 70 * 60, 60 * 60
-local PRICES = { eyebrow = "NEW AH PRICES", click = function() ReloadUI() end }
+local PRICES = { eyebrow = "NEW AH PRICES", macro = "/reload", click = function() end }
 local lastPricesCard, loginT = 0, time()
 local pricesWaiting
 

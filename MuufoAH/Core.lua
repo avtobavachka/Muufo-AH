@@ -7,7 +7,7 @@ ns.DEFAULTS = {
   font = nil,          -- nil: the tooltip's own font
   fontSize = 13,
   lines = { ah = true, history = true, disenchant = true, vendor = true, best = true },
-  window = { listProfit = true, reagentPrices = true },
+  window = { listProfit = true, reagentPrices = true, cooldownAlert = true },
   money = "coins",     -- "coins" or "letters"
 }
 
@@ -293,6 +293,8 @@ SlashCmdList.MUUFOAH = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "crafts" or msg == "craft" then
     if ns.ToggleCrafts then ns.ToggleCrafts("crafts") end
+  elseif msg == "cdtest" then
+    if ns.CooldownTest then ns.CooldownTest() end
   elseif msg == "journal" then
     if ns.ToggleCrafts then ns.ToggleCrafts("journal") end
   elseif ns.TogglePrices then

@@ -195,18 +195,20 @@ local function build()
     function() return o().window.listProfit end, function(v) o().window.listProfit = v end)
   controls[#controls + 1] = check(panel, "Prices on the reagents", R, -110,
     function() return o().window.reagentPrices end, function(v) o().window.reagentPrices = v end)
+  controls[#controls + 1] = check(panel, "Alert when a cooldown is ready", R, -134,
+    function() return o().window.cooldownAlert end, function(v) o().window.cooldownAlert = v end)
 
-  title(panel, "Money", R, -146)
-  local coins = check(panel, "Coins", R, -162, function() return o().money == "coins" end,
+  title(panel, "Money", R, -170)
+  local coins = check(panel, "Coins", R, -186, function() return o().money == "coins" end,
     function() o().money = "coins" refreshAll() end)
-  local letters = check(panel, "Letters: 1g 24s", R, -186, function() return o().money == "letters" end,
+  local letters = check(panel, "Letters: 1g 24s", R, -210, function() return o().money == "letters" end,
     function() o().money = "letters" refreshAll() end)
   controls[#controls + 1] = coins
   controls[#controls + 1] = letters
 
-  title(panel, "Price data", R, -222)
+  title(panel, "Price data", R, -246)
   local dataText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  dataText:SetPoint("TOPLEFT", R, -240)
+  dataText:SetPoint("TOPLEFT", R, -264)
   dataText:SetJustifyH("LEFT")
   dataText.refresh = function()
     local d = MuufoAH_PriceData

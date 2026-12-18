@@ -17,6 +17,10 @@ In the game: **/muuah** opens the Prices tab (any item by any part of its name),
 recipes that drop there), **/muuopt** the options. Every search also takes a kind of item: *helmet*, *arrows*,
 *bullets*, *ring*, *plate*.
 
+When a profession cooldown is over (a transmute, Mooncloth), on any of your characters, a READY TO CRAFT card
+shows near the top of the screen with the raid warning sound, and a line in chat (/muuopt can turn it off;
+/muuah cdtest shows how it looks).
+
 ## Licence
 
 Muufo AH is free software under the GNU General Public License, version 2 (LICENSE). The Journal's loot tables

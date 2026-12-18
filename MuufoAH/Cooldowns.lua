@@ -1,0 +1,280 @@
+-- When a recipe's cooldown (a transmute, Mooncloth) is over, for this character or any other of the account: a card
+-- near the top of the screen, READY TO CRAFT, a row for each, with the raid warning sound, and one line in chat. Once
+-- per cooldown; at login also what got ready while you were away. It waits for the end of a fight. Left click opens
+-- Best crafts on that recipe, right click closes it. The cooldowns themselves are read in Recipes.lua.
+local _, ns = ...
+
+local ACCENT = { 0.239, 0.482, 0.851 }
+local PAD, EDGE, ICON, ROW, TOP, MAX = 14, 3, 34, 44, 30, 6
+local Y = -260 -- from the top of the screen
+local STAY = 6.4
+
+local function me() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
+
+local function font(fs, size)
+  local o = ns.Opt and ns.Opt() or {}
+  local path, _, flags = GameFontHighlight:GetFont()
+  fs:SetFont(o.font or path, size, flags)
+end
+
+-- a character's name in its class colour (the class is kept at each login)
+local function whoText(char)
+  local name = char:match("^[^-]+") or char
+  local class = MuufoAHDB.classes and MuufoAHDB.classes[char]
+  local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+  local hex = c and c.colorStr or "ffaeb3bb"
+  return "|c" .. hex .. name .. "|r"
+end
+
+-- The card -------------------------------------------------------------------------------------------------------
+
+local banner
+
+local function place(f, rise)
+  f:ClearAllPoints()
+  f:SetPoint("TOP", UIParent, "TOP", 0, Y + rise)
+end
+
+local function tick(f, dt)
+  dt = math.min(dt or 0, 0.05)
+  local busy = false
+  if f.tIn then
+    f.tIn = f.tIn + dt
+    local p = math.min(1, f.tIn / 0.32)
+    local e = 1 - (1 - p) ^ 3
+    if not f.tOut then f:SetAlpha(e) end
+    place(f, (1 - e) * 16)
+    -- the blue rim flashes as it arrives and fades
+    local q = math.min(1, f.tIn / 0.95)
+    f.flash:SetAlpha((1 - q) * 0.9)
+    if q >= 1 then f.tIn = nil else busy = true end
+  end
+  if f.tOut then
+    f.tOut = f.tOut + dt
+    local p = math.min(1, f.tOut / 0.5)
+    f:SetAlpha(1 - p)
+    if p >= 1 then
+      f.tOut, f.tIn, f.list = nil, nil, nil
+      f:Hide()
+    else
+      busy = true
+    end
+  end
+  if not busy then f:SetScript("OnUpdate", nil) end
+end
+
+local function leave(f, after)
+  if f.timer then f.timer:Cancel() end
+  f.timer = C_Timer.NewTimer(after, function()
+    f.timer = nil
+    if f.over or not f:IsShown() then return end
+    f.tOut = 0
+    f:SetScript("OnUpdate", tick)
+  end)
+end
+
+local function close(f)
+  if f.timer then f.timer:Cancel() f.timer = nil end
+  f.tOut, f.tIn, f.list = nil, nil, nil
+  f:SetScript("OnUpdate", nil)
+  f:Hide()
+end
+
+local function row(f, i)
+  if f.rows[i] then return f.rows[i] end
+  local r = {}
+  r.icon = f:CreateTexture(nil, "ARTWORK")
+  r.icon:SetSize(ICON, ICON)
+  r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  r.icon:SetPoint("TOPLEFT", PAD + EDGE, -(TOP + (i - 1) * ROW))
+  r.name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 11, -1)
+  r.who = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  r.who:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 11, 2)
+  f.rows[i] = r
+  return r
+end
+
+local function build()
+  local f = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
+  f:SetFrameStrata("HIGH")
+  f:SetFrameLevel(40)
+  f:SetClampedToScreen(true)
+  if f.SetBackdrop then
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    f:SetBackdropColor(0.082, 0.086, 0.102, 0.96)
+    f:SetBackdropBorderColor(0.169, 0.18, 0.212, 1)
+  end
+  f.edge = f:CreateTexture(nil, "ARTWORK", nil, 2)
+  f.edge:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+  f.edge:SetPoint("TOPLEFT")
+  f.edge:SetPoint("BOTTOMLEFT")
+  f.edge:SetWidth(EDGE)
+  f.eyebrow = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.eyebrow:SetPoint("TOPLEFT", PAD + EDGE, -11)
+  f.brand = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.brand:SetPoint("TOPRIGHT", -PAD, -11)
+  f.more = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.more:SetPoint("BOTTOMLEFT", PAD + EDGE, 10)
+  f.flash = CreateFrame("Frame", nil, f, "BackdropTemplate")
+  f.flash:SetAllPoints()
+  if f.flash.SetBackdrop then
+    f.flash:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    f.flash:SetBackdropBorderColor(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+  end
+  f.flash:SetAlpha(0)
+  f.rows = {}
+  f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  f:SetScript("OnClick", function(self, button)
+    local first = self.list and self.list[1]
+    close(self)
+    if button ~= "RightButton" and first and ns.CraftsGoTo and ns.ToggleCrafts then
+      ns.ToggleCrafts("crafts")
+      if first.prof and first.out then ns.CraftsGoTo(first.prof, first.out) end
+    end
+  end)
+  f:SetScript("OnEnter", function(self)
+    self.over = true
+    if self.timer then self.timer:Cancel() self.timer = nil end
+    if self.tOut then self.tOut = nil self:SetAlpha(1) end
+  end)
+  f:SetScript("OnLeave", function(self)
+    self.over = false
+    leave(self, 2.5)
+  end)
+  f:Hide()
+  return f
+end
+
+-- entries: { name, char, icon, prof, out }; ones that come while it is up join the rows already there
+local function show(entries)
+  banner = banner or build()
+  local f = banner
+  local list = (f:IsShown() and not f.tOut and f.list) or {}
+  for _, e in ipairs(entries) do list[#list + 1] = e end
+  f.list = list
+  font(f.eyebrow, 10) font(f.brand, 10) font(f.more, 11)
+  f.eyebrow:SetText("|cff5b95ecREADY TO CRAFT|r")
+  f.brand:SetText("|cff6b7280Muufo AH|r")
+  local n = math.min(#list, MAX)
+  local wide = f.eyebrow:GetStringWidth() + f.brand:GetStringWidth() + 24
+  for i = 1, n do
+    local e, r = list[i], row(f, i)
+    font(r.name, 15) font(r.who, 12)
+    r.icon:SetTexture(e.icon or 134400)
+    r.name:SetText("|cfff3f4f6" .. e.name .. "|r")
+    r.who:SetText(whoText(e.char))
+    r.icon:Show() r.name:Show() r.who:Show()
+    wide = math.max(wide, ICON + 11 + math.max(r.name:GetStringWidth(), r.who:GetStringWidth()))
+  end
+  for i = n + 1, #f.rows do
+    local r = f.rows[i]
+    r.icon:Hide() r.name:Hide() r.who:Hide()
+  end
+  local extra = #list - n
+  f.more:SetText(extra > 0 and ("|cff8b9099+" .. extra .. " more|r") or "")
+  f.more:SetShown(extra > 0)
+  f:SetSize(math.max(280, EDGE + PAD * 2 + wide + 6), TOP + n * ROW + (extra > 0 and 18 or 0) + 2)
+  place(f, 16)
+  f.tOut, f.tIn, f.over = nil, 0, f:IsShown() and f:IsMouseOver() or false
+  f:SetAlpha(0)
+  f:Show()
+  f:SetScript("OnUpdate", tick)
+  if not f.over then leave(f, STAY) end
+end
+
+-- The card, the sound and the chat line; in a fight they wait for its end ------------------------------------
+
+local held = {}
+
+local function sayNow(entries)
+  if #entries == 0 then return end
+  table.sort(entries, function(a, b)
+    if a.char ~= b.char then return a.char < b.char end
+    return a.name < b.name
+  end)
+  if not pcall(show, entries) and RaidNotice_AddMessage and RaidWarningFrame then
+    RaidNotice_AddMessage(RaidWarningFrame, "Ready to craft: " .. entries[1].name, { r = 1, g = 0.82, b = 0.3 })
+  end
+  if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING, "Master") end
+  local bits = {}
+  for _, e in ipairs(entries) do
+    bits[#bits + 1] = "|T" .. tostring(e.icon or 134400) .. ":14:14:0:0:64:64:5:59:5:59|t |cffffd27a" .. e.name
+      .. "|r |cff8a8f98(|r" .. whoText(e.char) .. "|cff8a8f98)|r"
+  end
+  print("|cffd9a63aMuufo AH|r Ready to craft: " .. table.concat(bits, ", "))
+end
+
+local function say(entries)
+  if InCombatLockdown and InCombatLockdown() then
+    for _, e in ipairs(entries) do held[#held + 1] = e end
+  else
+    sayNow(entries)
+  end
+end
+
+-- What is ready and not told yet. Recipes that share one cooldown (all transmutes) end at the same second: they
+-- are one row, named after the one that earns most.
+local function check()
+  local o = ns.Opt and ns.Opt()
+  if not (MuufoAHDB and MuufoAHDB.recipes and o and o.window and o.window.cooldownAlert) then return end
+  local now, groups, order = time(), {}, {}
+  for char, profs in pairs(MuufoAHDB.recipes) do
+    for prof, list in pairs(profs) do
+      for _, r in pairs(list) do
+        if r.cd and r.cd <= now and r.cdTold ~= r.cd then
+          r.cdTold = r.cd
+          local key = char .. "|" .. prof .. "|" .. math.floor(r.cd / 5)
+          if not groups[key] then groups[key] = { char = char, prof = prof, recipes = {} } order[#order + 1] = key end
+          table.insert(groups[key].recipes, r)
+        end
+      end
+    end
+  end
+  local entries = {}
+  for _, key in ipairs(order) do
+    local g = groups[key]
+    local best, bestProfit
+    for _, r in ipairs(g.recipes) do
+      local ok, c = pcall(ns.Craft, r)
+      local p = ok and c and c.profit or -math.huge
+      if not best or p > bestProfit or (p == bestProfit and (r.name or "") < (best.name or "")) then best, bestProfit = r, p end
+    end
+    local icon = best.out and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(best.out)
+    entries[#entries + 1] = { name = best.name or "?", char = g.char, icon = icon, prof = g.prof, out = best.out }
+  end
+  say(entries)
+end
+
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_REGEN_ENABLED")
+f:SetScript("OnEvent", function()
+  if #held == 0 then return end
+  local list = held
+  held = {}
+  sayNow(list)
+end)
+
+local readyAgain = ns.OnReady
+ns.OnReady = function()
+  if readyAgain then readyAgain() end
+  MuufoAHDB.classes = MuufoAHDB.classes or {}
+  MuufoAHDB.classes[me()] = select(2, UnitClass("player"))
+  C_Timer.After(10, check)
+  C_Timer.NewTicker(30, check)
+end
+
+-- /muuah cdtest: the card as it looks, with this character's cooldown recipes
+function ns.CooldownTest()
+  local list = {}
+  for prof, recipes in pairs((MuufoAHDB.recipes or {})[me()] or {}) do
+    for _, r in pairs(recipes) do
+      if #list < 2 and r.out then
+        list[#list + 1] = { name = r.name or "?", char = me(), prof = prof, out = r.out,
+          icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.out) }
+      end
+    end
+  end
+  if #list == 0 then list[1] = { name = "Transmute: Arcanite", char = me(), icon = 134400 } end
+  say(list)
+end

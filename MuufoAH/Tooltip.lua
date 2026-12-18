@@ -3,6 +3,10 @@ local _, ns = ...
 
 -- the colours of the Muufo Moolah window
 local GREEN, RED, GREY, WHITE, BLUE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea", "|cff5b95ec"
+-- each way to sell in its own colour: disenchanting purple as enchanting, the vendor gold as coins
+local PURPLE, GOLD = "|cffb48cf2", "|cffe2b53a"
+-- the addon's logo before its name
+local LOGO = "|TInterface\\AddOns\\MuufoAH\\Media\\Logo:14:14:0:0|t "
 local R = "|r"
 -- the game's fonts have no arrow glyphs: the arrow textures, tinted
 local DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:11:11:0:-2:32:32:0:32:0:32:95:208:104|t "
@@ -117,12 +121,12 @@ local function add(tip, data)
   local count = shift and stackCount(tip) or 1 -- the whole stack's worth shows with Shift
 
   local first = true
-  -- before the first line: a gap, then MUUFO MOOLAH small in capitals with a rule
+  -- before the first line: a gap, then the logo and MUUFO MOOLAH small in capitals with a rule
   local function sep()
     if not first then return end
     first = false
     tip:AddLine(" ")
-    tip:AddLine(GREY .. "MUUFO MOOLAH" .. R .. RULE)
+    tip:AddLine(LOGO .. WHITE .. "MUUFO MOOLAH" .. R .. RULE)
     styleLast(tip, true)
   end
 
@@ -159,7 +163,7 @@ local function add(tip, data)
     end
     if o.lines.disenchant and de then
       sep()
-      line(tip, label("Disenchant", "de", GREY), WHITE .. ns.Money(de) .. R)
+      line(tip, label("Disenchant", "de", PURPLE), WHITE .. ns.Money(de) .. R)
       if deParts and shift then
         for _, part in ipairs(deParts) do
           tip:AddDoubleLine(GREY .. "  " .. part[1] .. R, GREY .. math.floor(part[2] + 0.5) .. "%" .. R)
@@ -169,7 +173,7 @@ local function add(tip, data)
     end
     if o.lines.vendor and vendor then
       sep()
-      line(tip, label("Vendor", "vendor", GREY), WHITE .. ns.Money(vendor) .. R)
+      line(tip, label("Vendor", "vendor", GOLD), WHITE .. ns.Money(vendor) .. R)
       if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(vendor * count) .. R) end
     end
   end

@@ -148,8 +148,8 @@ local function add(tip, data)
       if shift then
         sep()
         line(tip, GREY .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
-        line(tip, GREY .. "  lowest" .. R, GREY .. ns.Money(low) .. R, true)
-        line(tip, GREY .. "  highest" .. R, GREY .. ns.Money(high) .. R, true)
+        line(tip, GREY .. "  lowest" .. R, GREEN .. ns.Money(low) .. R, true)
+        line(tip, GREY .. "  highest" .. R, RED .. ns.Money(high) .. R, true)
         if sellTime then line(tip, GREY .. "  best time to sell" .. R, GREY .. sellTime .. R, true) end
         if buyTime then line(tip, GREY .. "  best time to buy" .. R, GREY .. buyTime .. R, true) end
       end

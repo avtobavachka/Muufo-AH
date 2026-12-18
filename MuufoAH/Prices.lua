@@ -478,8 +478,8 @@ function ns.PricesRefresh()
 
   -- the figures in one box, three a line
   local lines = {}
-  if low then lines[#lines + 1] = { "Lowest", WHITE .. ns.Money(low) .. "|r" } end
-  if high then lines[#lines + 1] = { "Highest", WHITE .. ns.Money(high) .. "|r" } end
+  if low then lines[#lines + 1] = { "Lowest", GREEN .. ns.Money(low) .. "|r" } end
+  if high then lines[#lines + 1] = { "Highest", RED .. ns.Money(high) .. "|r" } end
   if sellTime then lines[#lines + 1] = { "Best time to sell", WHITE .. sellTime .. "|r" } end
   if buyTime then lines[#lines + 1] = { "Best time to buy", WHITE .. buyTime .. "|r" } end
   lines[#lines + 1] = { "In your bags", WHITE .. tostring(U.bagCount(id)) .. "|r" }

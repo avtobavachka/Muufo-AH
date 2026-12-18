@@ -859,6 +859,34 @@ local function count(key, id, source, sure)
   return changed
 end
 
+-- Bosses whose loot comes from a chest or another NPC (wowhead.com/forever object= and npc= pages, 18 Dec 2026)
+local LOOT_FROM = {
+  [665113] = "Del'lynar Songwood",    -- Del'lynar's Effects
+  [651023] = "Sonya Darkhallow",      -- Cache of the Warden
+  [673725] = "Nythus the Dreambound", -- Dreambound Cache
+  [250079] = "The Wild King",         -- Valdrus Blackthorne
+}
+local npcName
+-- the boss a loot source belongs to: one seen as a unit, a chest or NPC above, or a boss by his NPC id
+local function sourceBoss(guid)
+  if type(guid) ~= "string" or (issecretvalue and issecretvalue(guid)) then return nil end
+  if bossGUID[guid] then return bossGUID[guid] end
+  local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+  id = tonumber(id)
+  if not id then return nil end
+  if LOOT_FROM[id] then return LOOT_FROM[id] end
+  if kind ~= "Creature" then return nil end
+  if not npcName then
+    npcName = {}
+    for _, inst in ipairs(ns.JOURNAL or {}) do
+      for _, boss in ipairs(inst[5]) do
+        if (boss[2] or 0) > 0 then npcName[boss[2]] = boss[1] end
+      end
+    end
+  end
+  return npcName[id]
+end
+
 local watch = CreateFrame("Frame")
 for _, ev in ipairs({ "LOOT_OPENED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }) do
   pcall(watch.RegisterEvent, watch, ev)
@@ -877,7 +905,7 @@ watch:SetScript("OnEvent", function(_, event)
     if id and (quality or 0) >= 2 and not listed[id] then
       local src = { GetLootSourceInfo(slot) }
       for k = 1, #src, 2 do
-        local who = bossGUID[src[k]]
+        local who = sourceBoss(src[k])
         local hit = who and bosses()[who]
         if hit then
           -- an epic that binds when picked up is the boss's own

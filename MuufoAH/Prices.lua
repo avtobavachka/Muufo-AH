@@ -251,7 +251,31 @@ function ns.PricesBuild(win)
     t.label:SetPoint("TOPLEFT", 8, -6)
     t.value = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     t.value:SetPoint("TOPLEFT", 8, -22)
+    -- AH now green, Craft cost blue: a strip along the top
+    local c = (i == 1 and { 0.373, 0.816, 0.408 }) or (i == 4 and { 0.239, 0.482, 0.851 }) or nil
+    if c then
+      t.strip = t:CreateTexture(nil, "OVERLAY")
+      t.strip:SetColorTexture(c[1], c[2], c[3], 1)
+      t.strip:SetPoint("TOPLEFT", 1, -1)
+      t.strip:SetPoint("TOPRIGHT", -1, -1)
+      t.strip:SetHeight(3)
+    end
     d.tiles[i] = t
+  end
+  -- the materials of the cheapest recipe, under the lines
+  d.matHead = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  d.matHead:SetJustifyH("LEFT")
+  d.matHead:SetWordWrap(false)
+  d.mats = {}
+  for i = 1, 8 do
+    local m = {}
+    m.icon = d:CreateTexture(nil, "ARTWORK")
+    m.icon:SetSize(16, 16)
+    m.name = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.name:SetJustifyH("LEFT")
+    m.name:SetWordWrap(false)
+    m.price = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    d.mats[i] = m
   end
   d.note = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.note:SetPoint("TOPLEFT", 12, -108)
@@ -377,6 +401,8 @@ function ns.PricesRefresh()
   for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.note, d.ahButton, d.chatButton }) do child:SetShown(has) end
   for _, t in ipairs(d.tiles) do t:SetShown(has) end
   for _, kv in ipairs(d.kv) do kv.k:SetShown(false) kv.v:SetShown(false) kv.ln:SetShown(false) end
+  for _, m in ipairs(d.mats) do m.icon:Hide() m.name:Hide() m.price:Hide() end
+  d.matHead:Hide()
   font(d.hint, true)
   d.hint:SetText(GREY .. "Type a name or a kind (helmet, arrows) · Shift+click: search on the AH|r")
   if not has then return end
@@ -406,25 +432,35 @@ function ns.PricesRefresh()
   -- what one costs to make, every material at its cheaper price of the AH and a vendor (vials, thread), by the
   -- cheapest recipe of the game (RecipeData.lua) or one your characters know; "-" when no recipe makes it or a
   -- material has no price. Tools such as an anvil are no materials.
-  local cheapest
+  local cheapest, bestMats, bestMade
   for _, e in ipairs(ns.RecipesMaking and ns.RecipesMaking(id) or {}) do
     local each = e.c.cost and e.c.cost / (e.r.made or 1)
-    if each and (not cheapest or each < cheapest) then cheapest = each end
+    if each and (not cheapest or each < cheapest) then cheapest, bestMats, bestMade = each, e.r.r, e.r.made or 1 end
   end
   for _, r in ipairs(ns.ALL_RECIPES and ns.ALL_RECIPES[id] or {}) do
-    local cost = 0
+    local cost, mats = 0, {}
     for k = 2, #r, 2 do
       local c = ns.CostOf(r[k])
       if not c then cost = nil break end
       cost = cost + c * r[k + 1]
+      mats[#mats + 1] = { r[k], r[k + 1] }
     end
     local each = cost and cost / r[1]
-    if each and (not cheapest or each < cheapest) then cheapest = each end
+    if each and (not cheapest or each < cheapest) then cheapest, bestMats, bestMade = each, mats, r[1] end
+  end
+  -- with no price for a material, still the materials of the first recipe, so you see what it takes
+  if not bestMats then
+    local r = ns.ALL_RECIPES and ns.ALL_RECIPES[id] and ns.ALL_RECIPES[id][1]
+    if r then
+      bestMats, bestMade = {}, r[1]
+      for k = 2, #r, 2 do bestMats[#bestMats + 1] = { r[k], r[k + 1] } end
+    end
   end
   if cheapest then vals[4][2] = WHITE .. ns.Money(math.floor(cheapest + 0.5)) .. "|r" end
+  local LABEL = { [1] = "|cff5fd068", [4] = "|cff5b95ec" }
   for i, t in ipairs(d.tiles) do
     font(t.label, true) font(t.value)
-    t.label:SetText(GREY .. vals[i][1] .. "|r")
+    t.label:SetText((LABEL[i] or GREY) .. vals[i][1] .. "|r")
     t.value:SetText(vals[i][2])
   end
 
@@ -456,6 +492,47 @@ function ns.PricesRefresh()
       kv.ln:SetPoint("TOPLEFT", 12, top - (i - 1) * 22 - 18)
       kv.ln:SetPoint("TOPRIGHT", -12, top - (i - 1) * 22 - 18)
       kv.k:Show() kv.v:Show() kv.ln:Show()
+    end
+  end
+
+  -- the materials: count and name, what they cost together, "vendor" where a vendor sells them cheaper
+  local below = top - #lines * 22 - 8
+  if bestMats then
+    local who = {}
+    for char, profs in pairs(MuufoAHDB.recipes or {}) do
+      for _, list in pairs(profs) do
+        for _, r in pairs(list) do if r.out == id then who[#who + 1] = char:match("^[^-]+") break end end
+      end
+    end
+    table.sort(who)
+    font(d.matHead, true)
+    d.matHead:ClearAllPoints()
+    d.matHead:SetPoint("TOPLEFT", 12, below)
+    d.matHead:SetPoint("RIGHT", -12, 0)
+    d.matHead:SetText(GREY .. "Materials" .. (bestMade > 1 and (" for " .. bestMade) or "") .. "  ·  "
+      .. (#who > 0 and ("|cff5fd068known by " .. table.concat(who, ", ") .. "|r") or "no character of yours knows it") .. "|r")
+    d.matHead:Show()
+    local room = math.floor((below - 20 + d:GetHeight() - 64) / 20)
+    for i, m in ipairs(d.mats) do
+      local mat = bestMats[i]
+      if mat and i <= room then
+        local y = below - 18 - (i - 1) * 20
+        m.icon:ClearAllPoints() m.icon:SetPoint("TOPLEFT", 12, y)
+        m.icon:SetTexture(U.itemIcon(mat[1]))
+        font(m.name) font(m.price)
+        local v, a = ns.VendorBuy(mat[1]), ns.AH(mat[1])
+        local fromVendor = v and (not a or v <= a)
+        m.name:ClearAllPoints()
+        m.name:SetPoint("LEFT", m.icon, "RIGHT", 6, 0)
+        m.name:SetPoint("RIGHT", m.price, "LEFT", -8, 0)
+        m.name:SetText(WHITE .. mat[2] .. "x|r " .. colorOf(ns.ItemQuality(mat[1])) .. (ns.ItemName(mat[1]) or ("item " .. mat[1]))
+          .. "|r" .. (fromVendor and (GREY .. "  vendor|r") or ""))
+        m.price:ClearAllPoints()
+        m.price:SetPoint("RIGHT", d, "TOPRIGHT", -12, y - 8)
+        local c = ns.CostOf(mat[1])
+        m.price:SetText(c and (WHITE .. ns.Money(c * mat[2]) .. "|r") or (GREY .. "no price|r"))
+        m.icon:Show() m.name:Show() m.price:Show()
+      end
     end
   end
 

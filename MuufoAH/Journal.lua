@@ -465,13 +465,20 @@ function ns.JournalShown(shown)
   end
 end
 
--- an icon, or a creature's portrait ({ display = id }: its look in the game)
+-- an icon, a loading screen ({ file = id }, its middle as a square) or a creature's portrait ({ display = id }: its
+-- look in the game); a picture the game does not have falls back
 local function setIcon(tex, icon)
+  tex:SetTexCoord(0, 1, 0, 1)
   if type(icon) == "table" then
-    if SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, tex, icon.display) then
+    if icon.file and tex:SetTexture(icon.file) ~= false then
+      tex:SetTexCoord(0.18, 0.82, 0.04, 0.96)
       return
     end
-    icon = icon.fallback
+    if icon.display and SetPortraitTextureFromCreatureDisplayID
+      and pcall(SetPortraitTextureFromCreatureDisplayID, tex, icon.display) then
+      return
+    end
+    return setIcon(tex, icon.fallback)
   end
   tex:SetTexture(icon)
 end
@@ -521,12 +528,26 @@ local function bossIcon(boss)
   if d then return { display = d, fallback = BOSS_ICON } end
   return BOSS_ICON
 end
+-- each dungeon's loading screen, by the game's file id (the community listfile of WoW's files)
+local LOADSCREEN = {
+  Ragefire = 131862, WailingCaverns = 131882, TheDeadmines = 131833, TheHallOfThanes = 7963781,
+  TheRuinsOfLordaeron = 7963782, ShadowfangKeep = 131869, BlackfathomDeeps = 131823, TheStockade = 131870,
+  ExcavationSiteWetlands = 7963777, Gnomeregan = 131841, TheCityOfDalaran = 7963775, RazorfenKraul = 131865,
+  ScarletMonasteryGraveyard = 131852, ScarletMonasteryLibrary = 131852, ScarletMonasteryArmory = 131852,
+  ScarletMonasteryCathedral = 131852, TheDrownedCity = 7963741, RazorfenDowns = 131864, Uldaman = 131876,
+  TheKrolDokStronghold = 7963780, ["Zul'Farrak"] = 131885, Maraudon = 131850, TheAlcazPrison = 7963734,
+  ["TheTempleOfAtal'Hakkar"] = 131872, BlackrockDepths = 131824, TheBlackmawHold = 7963784,
+  LowerBlackrockSpire = 131825, UpperBlackrockSpire = 131825, DireMaulEast = 131835, DireMaulWest = 131835,
+  DireMaulNorth = 131835, Scholomance = 131868, Stratholme = 131871, ShapersTerrace = 7963783,
+  BarrowDeepsRaid = 7963774, MountHyjal = 7963778,
+}
 local function instIcon(inst)
   local own = INST_FALLBACK[inst[1]] or INST_ICON[inst[3]]
   for i = #inst[5], 1, -1 do
     local d = displayOf(inst[5][i])
-    if d then return { display = d, fallback = own } end
+    if d then own = { display = d, fallback = own } break end
   end
+  if LOADSCREEN[inst[1]] then return { file = LOADSCREEN[inst[1]], fallback = own } end
   return own
 end
 local PROF_ICON = {

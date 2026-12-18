@@ -11,6 +11,7 @@ local MAX_CELLS = 40
 local RECIPE_CLASS = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
 local QUEST_CLASS = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12
 local QUESTS = "Quests" -- the row under Trash that holds a dungeon's quest items
+local RECIPES = "Recipes" -- the row under Trash with every recipe that drops in the dungeon (they stay at their boss)
 local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 
 local J                        -- the tab's frame
@@ -162,13 +163,18 @@ local function buildView()
   end
   for _, inst in ipairs(ns.JOURNAL or {}) do
     if inst[3] == mode then
-      local bosses, questIDs, questHits = {}, {}, {}
+      local bosses, questIDs, questHits, recipeIDs, recipeHits = {}, {}, {}, {}, {}
       local wholeInst = q == "" or low(inst[2]):find(q, 1, true)
       local wholeQuests = wholeInst or low(QUESTS):find(q, 1, true)
+      local wholeRecipes = wholeInst or low(RECIPES):find(q, 1, true)
       for _, boss in ipairs(inst[5]) do
         local drops = {}
         local wholeBoss = wholeInst or low(boss[1]):find(q, 1, true)
         for _, id in ipairs(dropsOf(inst, boss)) do
+          if recipeProf(id) and not recipeIDs[id] then
+            recipeIDs[id] = true
+            if wholeRecipes or wholeBoss or itemHit(id, q) then recipeHits[#recipeHits + 1] = id end
+          end
           if not isQuest(id) then
             drops[#drops + 1] = id
           elseif not questIDs[id] then
@@ -185,7 +191,8 @@ local function buildView()
           if #items > 0 then bosses[#bosses + 1] = { boss = boss, items = items } end
         end
       end
-      -- the bosses first, in AtlasLoot's order; then the drops of no known boss, the quest rewards, Trash, Quests
+      -- the bosses first, in AtlasLoot's order; then the drops of no known boss, the quest rewards, Trash, Recipes,
+      -- Quests
       local function rank(name)
         if name == "Trash" then return 4 end
         if name == "Boss unknown" then return 2 end
@@ -194,6 +201,7 @@ local function buildView()
       end
       for i, b in ipairs(bosses) do b.order = rank(b.boss[1]) * 1000 + i end
       table.sort(bosses, function(x, y) return x.order < y.order end)
+      if #recipeHits > 0 then bosses[#bosses + 1] = { boss = { RECIPES, 0, recipeHits }, items = recipeHits } end
       if #questHits > 0 then bosses[#bosses + 1] = { boss = { QUESTS, 0, questHits }, items = questHits } end
       if #bosses > 0 then view[#view + 1] = { inst = inst, bosses = bosses } end
     end
@@ -510,6 +518,7 @@ local INST_ICON = { d = "Interface\\Icons\\INV_Misc_Key_10", r = "Interface\\Ico
 local BOSS_ICON = "Interface\\Icons\\Achievement_Boss_General_01"
 local TRASH_ICON = "Interface\\Icons\\INV_Misc_Bag_10"
 local QUEST_ICON = "Interface\\GossipFrame\\AvailableQuestIcon" -- the yellow ! of the game
+local RECIPE_ICON = "Interface\\Icons\\INV_Scroll_03"
 
 -- a boss's portrait, a dungeon's is its last boss's (the game has no pictures of its own for Forever's dungeons).
 -- AtlasLoot has no look for Forever's own bosses: their dungeons get an icon of their own here, and Onyxia her look.
@@ -619,8 +628,10 @@ function ns.JournalRefresh()
     local row, v = J.b.rows[i], (i <= J.b.visible) and list[off.b + i] or nil
     if v and v.boss then
       row.key, row.id = v.boss[1], nil
-      local trash = v.boss[1] == "Trash" or v.boss[1] == QUESTS or v.boss[1] == "Boss unknown"
-      local icon = v.boss[1] == QUESTS and QUEST_ICON or trash and TRASH_ICON or bossIcon(v.boss)
+      local name = v.boss[1]
+      local trash = name == "Trash" or name == QUESTS or name == RECIPES or name == "Boss unknown"
+      local icon = name == QUESTS and QUEST_ICON or name == RECIPES and RECIPE_ICON or trash and TRASH_ICON
+        or bossIcon(v.boss)
       fillRow(row, icon, (trash and GREY or WHITE) .. v.boss[1] .. "|r",
         GREY .. #v.items .. "|r", v == b)
     elseif v then

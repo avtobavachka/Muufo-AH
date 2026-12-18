@@ -131,9 +131,25 @@ end
 -- Dungeons and raids: { { inst, bosses = { { boss, items = { ids } } } } }; a search keeps a whole dungeon when
 -- its name has the text, a whole boss when his does, else the items that have it in their name or kind.
 -- Recipes: { { prof, items = { entries } } }
+-- In raids only epic and better is shown. An item whose quality the game has not told yet stays until it does
+-- (then the list is made again), so an epic is never hidden while it loads.
+local waitingQuality
+local function epicOrUnknown(id)
+  local q = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
+  if not q then
+    local e = (ns.ITEM_NAMES and ns.ITEM_NAMES[id]) or (MuufoAHDB.names and MuufoAHDB.names[id])
+    q = e and tonumber(e:sub(1, 1))
+    -- the built-in list marks an item it knows only by name as common: that is not its quality
+    if q == 1 then q = nil end
+  end
+  if not q then waitingQuality = true return true end
+  return q >= 4
+end
+
 local function buildView()
   local q = low(query):gsub("^%s+", ""):gsub("%s+$", "")
   view = {}
+  waitingQuality = false
   if mode == "recipes" then
     if not recipes then buildRecipes() end
     local profs = {}
@@ -155,7 +171,13 @@ local function buildView()
       local wholeInst = q == "" or low(inst[2]):find(q, 1, true)
       for _, boss in ipairs(inst[5]) do
         local drops = dropsOf(inst, boss)
-        if wholeInst or low(boss[1]):find(q, 1, true) then
+        if mode == "r" then
+          local epics = {}
+          for _, id in ipairs(drops) do if epicOrUnknown(id) then epics[#epics + 1] = id end end
+          drops = epics
+        end
+        if #drops == 0 then -- nothing epic from it: left out
+        elseif wholeInst or low(boss[1]):find(q, 1, true) then
           bosses[#bosses + 1] = { boss = boss, items = drops }
         else
           local items = {}
@@ -465,6 +487,7 @@ local PROF_ICON = {
 
 function ns.JournalRefresh()
   if not (J and J:IsShown()) then return end
+  if waitingQuality then buildView() end
   local U = ns.UI
   local font = U.font
   local w, h = J:GetParent():GetWidth(), J:GetParent():GetHeight()

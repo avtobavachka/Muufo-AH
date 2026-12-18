@@ -1,6 +1,6 @@
 """Write MuufoAH/RecipeData.lua from tools/recipes_all.csv: every crafted item and what it is made of.
 
-tools/recipes_all.csv holds Wowhead's WoW Forever profession spells (wowhead.com/forever/spells/professions/*):
+tools/recipes_all.csv holds Wowhead's WoW Forever profession spells (wowhead.com/forever/spells/professions/* and secondary-skills/cooking, first-aid):
 spell id, created item, how many one craft makes, and the reagents it uses up (item x count). Tools such as an
 anvil are not reagents and are not in it. The addon uses it for the craft cost of any item in the Prices tab.
 

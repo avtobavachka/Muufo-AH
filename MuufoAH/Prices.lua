@@ -306,6 +306,15 @@ function ns.PricesSetQuery(text)
   ns.PricesRefresh()
 end
 
+-- choose an item (the favorites card does): its row is brought into view when the list has it
+function ns.PricesSelect(id)
+  selectedID = id
+  for i, e in ipairs(hits) do
+    if e.id == id then offset = math.max(0, i - 3) break end
+  end
+  ns.PricesRefresh()
+end
+
 -- Enter in the search: the first hit is already chosen; it stays so
 function ns.PricesFirst() return firstID() end
 

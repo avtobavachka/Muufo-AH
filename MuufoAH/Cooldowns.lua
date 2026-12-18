@@ -329,3 +329,63 @@ ns.OnReady = function()
   loginT = time()
   C_Timer.NewTicker(60, checkPrices)
 end
+
+-- Favorites below average ------------------------------------------------------------------------------------
+-- When a favorite of the Prices tab sells at least the chosen percent (/muuopt) below its average: the card, once
+-- per price (a new, lower price tells again). Looked at 15 s after a login or /reload and after each AH scan; in a
+-- fight or a dungeon or raid it waits. A click opens Prices on the item.
+
+local FAVS = { eyebrow = "FAVORITES BELOW AVERAGE", click = function(e)
+  if ns.ToggleCrafts then ns.ToggleCrafts("prices") end
+  if ns.PricesSelect and e.out then ns.PricesSelect(e.out) end
+end }
+local favsWaiting
+
+local function checkFavs()
+  local o = ns.Opt and ns.Opt()
+  local list = MuufoAHDB and MuufoAHDB.fav and MuufoAHDB.fav.items
+  if not (o and o.window and o.window.favAlert and list) then return end
+  if busy() then favsWaiting = true return end
+  favsWaiting = false
+  local pct = o.window.favAlertPct or 15
+  MuufoAHDB.favTold = MuufoAHDB.favTold or {}
+  local told, entries = MuufoAHDB.favTold, {}
+  for id in pairs(list) do
+    local ah, usual = ns.AH(id), ns.History(id)
+    if ah and usual and usual > 0 then
+      local below = math.floor((usual - ah) / usual * 100 + 0.5)
+      if below < pct then
+        told[id] = nil
+      elseif not told[id] or ah < told[id] then
+        told[id] = ah
+        entries[#entries + 1] = { name = (ns.ItemName and ns.ItemName(id)) or ("item " .. id), out = id,
+          sub = ns.Money(ah) .. "  ·  " .. below .. "% below average",
+          icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id) }
+      end
+    end
+  end
+  if #entries == 0 then return end
+  table.sort(entries, function(a, b) return a.name < b.name end)
+  pcall(show, entries, FAVS)
+  if PlaySound and SOUNDKIT and SOUNDKIT.AUCTION_WINDOW_OPEN then pcall(PlaySound, SOUNDKIT.AUCTION_WINDOW_OPEN, "Master") end
+end
+
+local fw = CreateFrame("Frame")
+for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do fw:RegisterEvent(ev) end
+fw:SetScript("OnEvent", function() if favsWaiting then C_Timer.After(3, checkFavs) end end)
+
+local favsReady = ns.OnReady
+ns.OnReady = function()
+  if favsReady then favsReady() end
+  C_Timer.After(15, checkFavs)
+  -- after an AH scan the prices change: look again a moment later
+  local dirty = ns.PricesDirty
+  if dirty then
+    local timer
+    ns.PricesDirty = function(...)
+      dirty(...)
+      if timer then timer:Cancel() end
+      timer = C_Timer.NewTimer(5, function() timer = nil checkFavs() end)
+    end
+  end
+end

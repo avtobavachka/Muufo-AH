@@ -7,7 +7,7 @@ ns.DEFAULTS = {
   font = nil,          -- nil: the tooltip's own font
   fontSize = 13,
   lines = { ah = true, history = true, disenchant = true, vendor = true, best = true },
-  window = { listProfit = true, reagentPrices = true, cooldownAlert = true },
+  window = { listProfit = true, reagentPrices = true, cooldownAlert = true, favAlert = true, favAlertPct = 15 },
   money = "coins",     -- "coins" or "letters"
 }
 

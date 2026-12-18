@@ -197,18 +197,49 @@ local function build()
     function() return o().window.reagentPrices end, function(v) o().window.reagentPrices = v end)
   controls[#controls + 1] = check(panel, "Alert when a cooldown is ready", R, -134,
     function() return o().window.cooldownAlert end, function(v) o().window.cooldownAlert = v end)
+  controls[#controls + 1] = check(panel, "Alert when a favorite is below average", R, -158,
+    function() return o().window.favAlert end, function(v) o().window.favAlert = v end)
 
-  title(panel, "Money", R, -170)
-  local coins = check(panel, "Coins", R, -186, function() return o().money == "coins" end,
+  -- how far below its average a favorite has to be: 5% to 50%
+  local pct = CreateFrame("Slider", nil, panel, "BackdropTemplate")
+  pct:SetOrientation("HORIZONTAL")
+  pct:SetSize(140, 16)
+  pct:SetPoint("TOPLEFT", R + 70, -188)
+  pct:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+  if pct.SetBackdrop then
+    pct:SetBackdrop({ bgFile = "Interface\\Buttons\\UI-SliderBar-Background", edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
+      tile = true, tileSize = 8, edgeSize = 8, insets = { left = 3, right = 3, top = 6, bottom = 6 } })
+  end
+  pct:SetMinMaxValues(5, 50)
+  pct:SetValueStep(5)
+  if pct.SetObeyStepOnDrag then pct:SetObeyStepOnDrag(true) end
+  local pctLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  pctLabel:SetPoint("RIGHT", pct, "LEFT", -6, 0)
+  pctLabel:SetText("At least")
+  local pctValue = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  pctValue:SetPoint("LEFT", pct, "RIGHT", 8, 0)
+  pct.refresh = function()
+    local v = o().window.favAlertPct or 15
+    pct:SetValue(v)
+    pctValue:SetText(v .. "% below")
+  end
+  pct:SetScript("OnValueChanged", function(_, v)
+    v = math.floor(v / 5 + 0.5) * 5
+    if v ~= o().window.favAlertPct then o().window.favAlertPct = v pctValue:SetText(v .. "% below") end
+  end)
+  controls[#controls + 1] = pct
+
+  title(panel, "Money", R, -218)
+  local coins = check(panel, "Coins", R, -234, function() return o().money == "coins" end,
     function() o().money = "coins" refreshAll() end)
-  local letters = check(panel, "Letters: 1g 24s", R, -210, function() return o().money == "letters" end,
+  local letters = check(panel, "Letters: 1g 24s", R, -258, function() return o().money == "letters" end,
     function() o().money = "letters" refreshAll() end)
   controls[#controls + 1] = coins
   controls[#controls + 1] = letters
 
-  title(panel, "Price data", R, -246)
+  title(panel, "Price data", R, -294)
   local dataText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-  dataText:SetPoint("TOPLEFT", R, -264)
+  dataText:SetPoint("TOPLEFT", R, -312)
   dataText:SetJustifyH("LEFT")
   dataText.refresh = function()
     local d = MuufoAH_PriceData

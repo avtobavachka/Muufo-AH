@@ -2,6 +2,7 @@
 -- near the top of the screen, READY TO CRAFT, a row for each, with the raid warning sound, and one line in chat. Once
 -- per cooldown; at login also what got ready while you were away. It waits for the end of a fight. Left click opens
 -- Best crafts on that recipe, right click closes it. The cooldowns themselves are read in Recipes.lua.
+-- The same card says when newer auction prices are surely on disk (they load only with /reload): see the end.
 local _, ns = ...
 
 local ACCENT = { 0.239, 0.482, 0.851 }
@@ -126,9 +127,11 @@ local function build()
   f.rows = {}
   f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   f:SetScript("OnClick", function(self, button)
-    local first = self.list and self.list[1]
+    local first, kind = self.list and self.list[1], self.kind
     close(self)
-    if button ~= "RightButton" and first and ns.CraftsGoTo and ns.ToggleCrafts then
+    if button == "RightButton" or not first then return end
+    if kind and kind.click then kind.click(first) return end
+    if ns.CraftsGoTo and ns.ToggleCrafts then
       ns.ToggleCrafts("crafts")
       if first.prof and first.out then ns.CraftsGoTo(first.prof, first.out) end
     end
@@ -146,15 +149,16 @@ local function build()
   return f
 end
 
--- entries: { name, char, icon, prof, out }; ones that come while it is up join the rows already there
-local function show(entries)
+-- entries: { name, char or sub, icon, prof, out }; ones of the same kind that come while it is up join the rows
+-- already there. kind: { eyebrow, click(entry) } (nil: the cooldowns)
+local function show(entries, kind)
   banner = banner or build()
   local f = banner
-  local list = (f:IsShown() and not f.tOut and f.list) or {}
+  local list = (f:IsShown() and not f.tOut and f.kind == kind and f.list) or {}
   for _, e in ipairs(entries) do list[#list + 1] = e end
-  f.list = list
+  f.list, f.kind = list, kind
   font(f.eyebrow, 10) font(f.brand, 10) font(f.more, 11)
-  f.eyebrow:SetText("|cff5b95ecREADY TO CRAFT|r")
+  f.eyebrow:SetText("|cff5b95ec" .. (kind and kind.eyebrow or "READY TO CRAFT") .. "|r")
   f.brand:SetText("|cff6b7280Muufo Moolah|r")
   local n = math.min(#list, MAX)
   local wide = f.eyebrow:GetStringWidth() + f.brand:GetStringWidth() + 24
@@ -163,7 +167,7 @@ local function show(entries)
     font(r.name, 15) font(r.who, 12)
     r.icon:SetTexture(e.icon or 134400)
     r.name:SetText("|cfff3f4f6" .. e.name .. "|r")
-    r.who:SetText(whoText(e.char))
+    r.who:SetText(e.sub and ("|cff8b9099" .. e.sub .. "|r") or whoText(e.char))
     r.icon:Show() r.name:Show() r.who:Show()
     wide = math.max(wide, ICON + 11 + math.max(r.name:GetStringWidth(), r.who:GetStringWidth()))
   end
@@ -281,4 +285,47 @@ function ns.CooldownTest()
   end
   if #list == 0 then list[1] = { name = "Transmute: Arcanite", char = me(), icon = 134400 } end
   say(list)
+end
+
+-- New prices --------------------------------------------------------------------------------------------------
+-- The game loads the price file only at login and /reload, and an addon cannot look at the disk. But the
+-- auction house's prices change every hour and the Windows task fetches them within minutes: so once the loaded
+-- prices are more than 70 minutes old, newer ones are surely waiting. The card says so at most once an hour,
+-- never in a fight or a dungeon or raid: then right after it, or on leaving. A click reloads.
+
+local STALE, AGAIN = 70 * 60, 60 * 60
+local PRICES = { eyebrow = "NEW AH PRICES", click = function() ReloadUI() end }
+local lastPricesCard, loginT = 0, time()
+local pricesWaiting
+
+local function busy()
+  if InCombatLockdown and InCombatLockdown() then return true end
+  local _, kind = IsInInstance()
+  return kind == "party" or kind == "raid"
+end
+
+local function checkPrices()
+  local d = MuufoAH_PriceData
+  if not (d and d.t) then return end
+  local now = time()
+  -- in the first minutes after a login or a /reload the task may still be fetching: nothing to reload yet
+  if now - d.t < STALE or now - lastPricesCard < AGAIN or now - loginT < 10 * 60 then pricesWaiting = false return end
+  if busy() then pricesWaiting = true return end
+  pricesWaiting = false
+  lastPricesCard = now
+  local h = math.floor((now - d.t) / 3600)
+  local loaded = h >= 1 and (h .. " h old") or (math.floor((now - d.t) / 60) .. " min old")
+  pcall(show, { { name = "Newer prices are waiting", sub = "Click to /reload · the loaded ones are " .. loaded,
+    icon = "Interface\\AddOns\\MuufoAH\\Media\\Logo" } }, PRICES)
+end
+
+local p = CreateFrame("Frame")
+for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do p:RegisterEvent(ev) end
+p:SetScript("OnEvent", function() if pricesWaiting then C_Timer.After(2, checkPrices) end end)
+
+local pricesReady = ns.OnReady
+ns.OnReady = function()
+  if pricesReady then pricesReady() end
+  loginT = time()
+  C_Timer.NewTicker(60, checkPrices)
 end

@@ -21,7 +21,9 @@ recipes that drop there), **/muuopt** the options. Every search also takes a kin
 
 When a profession cooldown is over (a transmute, Mooncloth), on any of your characters, a READY TO CRAFT card
 shows near the top of the screen with the raid warning sound, and a line in chat (/muuopt can turn it off;
-/muucd shows how it looks).
+/muucd shows how it looks). When the loaded auction prices are more than 70 minutes old, newer ones are surely on disk:
+a small NEW AH PRICES card says so (at most once an hour, after a fight, outside dungeons and raids); a click
+reloads.
 
 ## Licence
 

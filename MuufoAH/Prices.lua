@@ -336,6 +336,24 @@ function ns.PricedCount()
   return n
 end
 
+-- where a recipe item comes from, as card lines: the Journal's bosses, quests and reputations first, else Wowhead's
+-- sources in RecipeData.lua (ns.RECIPE_FROM), and a vendor's price where we have one. Gives the lines and the title.
+local function recipeFrom(rid)
+  local lines, drop = {}, false
+  for _, src in ipairs(ns.RecipeSources and ns.RecipeSources(rid) or {}) do
+    local boss, inst = src:match("^(.-) · (.+)$")
+    if boss and not src:find("^Quest") then drop = true end
+    lines[#lines + 1] = { boss or src, inst }
+  end
+  if #lines == 0 then
+    for _, l in ipairs(ns.RECIPE_FROM and ns.RECIPE_FROM[rid] or {}) do lines[#lines + 1] = { l[1], l[2] } end
+  end
+  local v = ns.VendorBuy(rid)
+  if v and v > 0 then lines[#lines + 1] = { "A vendor", "sells it for " .. ns.Money(v) } end
+  if #lines == 0 then lines[1] = { "Not known", "a trainer, or no one has seen it drop" } end
+  return lines, drop and "Drops from" or "Comes from"
+end
+
 function ns.PricesRefresh()
   if not (P and P:IsShown()) then return end
   local U = ns.UI
@@ -471,18 +489,15 @@ function ns.PricesRefresh()
 
   -- a recipe: where it comes from, in a card (the Journal's dungeons and raids, quests and reputations)
   if nTiles == 3 then
-    local lines, drop = {}, false
-    for _, src in ipairs(ns.RecipeSources and ns.RecipeSources(id) or {}) do
-      local boss, inst = src:match("^(.-) · (.+)$")
-      if boss and not src:find("^Quest") then drop = true end
-      lines[#lines + 1] = { boss or src, inst }
+    local lines, title = recipeFrom(id)
+    if #lines > 6 then
+      local more = #lines - 5
+      for i = #lines, 6, -1 do lines[i] = nil end
+      lines[6] = { "and " .. more .. " more", nil }
     end
-    local v = ns.VendorBuy(id)
-    if v and v > 0 then lines[#lines + 1] = { "A vendor", "sells it for " .. ns.Money(v) } end
-    if #lines == 0 then lines[1] = { "Not in the Journal", "a world drop or a trainer" } end
     d.src:ClearAllPoints()
     d.src:SetPoint("TOPLEFT", 12, below) d.src:SetPoint("TOPRIGHT", -12, below)
-    d.src:Put({ title = drop and "Drops from" or "Comes from", lines = lines, tone = "blue" })
+    d.src:Put({ title = title, lines = lines, tone = "blue" })
   end
 
   -- the materials in a card: its edge as the Craft cost tile, who of yours knows the recipe top right
@@ -507,24 +522,15 @@ function ns.PricesRefresh()
       pill = #who > 0 and { "Known by " .. table.concat(who, ", "), "green" } or { "No character of yours knows it", "grey" },
     })
     if rid then
-      local lines, drop = {}, false
-      for _, src in ipairs(rsrc or {}) do
-        local boss, inst = src:match("^(.-) · (.+)$")
-        if boss and not src:find("^Quest") then drop = true end
-        lines[#lines + 1] = { boss or src, inst }
-      end
-      if #lines == 0 then
-        local v = ns.VendorBuy(rid)
-        lines[1] = v and v > 0 and { "A vendor", "sells it for " .. ns.Money(v) } or { "Not in the Journal", "a vendor or a world drop" }
-      end
+      local lines, title = recipeFrom(rid)
       local more = #lines > 3 and (#lines - 2) or 0
       if more > 0 then
         for i = #lines, 3, -1 do lines[i] = nil end
-        lines[3] = { "and " .. more .. " more", "in the Journal" }
+        lines[3] = { "and " .. more .. " more", nil }
       end
       d.recipe:ClearAllPoints()
       d.recipe:SetPoint("TOPLEFT", 12, below - h - 8) d.recipe:SetPoint("TOPRIGHT", -12, below - h - 8)
-      d.recipe:Put({ title = (ns.ItemName(rid) or "Recipe") .. (drop and " · drops from" or " · comes from"), lines = lines, tone = "blue" })
+      d.recipe:Put({ title = (ns.ItemName(rid) or "Recipe") .. " · " .. title:lower(), lines = lines, tone = "blue" })
     end
   end
 

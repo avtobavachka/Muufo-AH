@@ -4,15 +4,58 @@ tools/recipes_all.csv holds Wowhead's WoW Forever profession spells (wowhead.com
 spell id, created item, how many one craft makes, and the reagents it uses up (item x count). Tools such as an
 anvil are not reagents and are not in it. The addon uses it for the craft cost of any item in the Prices tab.
 
+tools/recipe_sources.csv holds where each recipe item comes from, from Wowhead's WoW Forever recipe lists
+(wowhead.com/forever/items/recipes/*): item id, Wowhead's source codes, and its source entries (name~type~id~zone);
+tools/zones.json names the zones. They give ns.RECIPE_FROM, for the recipe card of the Prices tab.
+
 Usage: python tools/recipe_db.py
 """
 import csv
+import json
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "recipes_all.csv"
 OUT = ROOT / "MuufoAH" / "RecipeData.lua"
+SOURCES = ROOT / "tools" / "recipe_sources.csv"
+ZONES = ROOT / "tools" / "zones.json"
+# Wowhead's source codes, and what the recipe card says for one with no name behind it
+CODE = {"2": ("drop", "World drop"), "4": ("quest", "A quest"), "5": ("vendor", "A vendor"),
+        "16": ("fishing", "Fishing"), "21": ("pickpocket", "Pickpocketing"), "1": ("crafted", "Crafted")}
+KIND = {"5": "quest", "2": "chest", "3": "container"}
+
+
+def lua_str(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def sources():
+    """[recipe item] = [(text, grey), ...] from recipe_sources.csv."""
+    zones = {int(k): v for k, v in json.loads(ZONES.read_text(encoding="utf-8")).items()}
+    out = {}
+    with SOURCES.open(encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            codes = [c for c in row["source"].split(",") if c]
+            more = [m.split("~") for m in row["more"].split(";") if m]
+            lines = []
+            for i, (name, kind, _, zone) in enumerate(more):
+                code = codes[i] if len(codes) == len(more) else (codes[0] if len(codes) == 1 else "")
+                what = KIND.get(kind) or CODE.get(code, ("", ""))[0]
+                place = zones.get(int(zone)) if zone else None
+                if name and kind == "5":
+                    lines.append(("Quest: " + name, None))
+                elif name:
+                    lines.append((name, " · ".join(x for x in (place, what) if x) or None))
+                else:
+                    lines.append((CODE.get(code, ("", "Somewhere"))[1], place))
+            covered = {codes[i] for i in range(len(more))} if len(codes) == len(more) else set(codes if more else [])
+            for c in codes:
+                if c not in covered and c in CODE:
+                    lines.append((CODE[c][1], None))
+            if lines:
+                out[int(row["item"])] = lines
+    return out
 
 
 def main():
@@ -35,8 +78,15 @@ def main():
     for item in sorted(by_item):
         lines.append("[" + str(item) + "]={" + ",".join(by_item[item]) + "},")
     lines.append("}")
+    lines.append("-- [recipe item] = { { where, its zone and how }, ... }: where the recipe itself comes from")
+    lines.append("ns.RECIPE_FROM = {")
+    src = sources()
+    for item in sorted(src):
+        parts = ["{" + lua_str(a) + ("," + lua_str(b) if b else "") + "}" for a, b in src[item]]
+        lines.append("[" + str(item) + "]={" + ",".join(parts) + "},")
+    lines.append("}")
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"{OUT}: {len(by_item)} items")
+    print(f"{OUT}: {len(by_item)} items, {len(src)} recipe sources")
 
 
 if __name__ == "__main__":

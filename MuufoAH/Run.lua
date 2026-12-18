@@ -1,8 +1,9 @@
--- The Run card (/muugh opens and hides it; it never opens by itself): the time since you entered the dungeon you
--- are in, until it is reset; how many new dungeons you entered in the last hour (the game allows 5) and when the
--- next one is free; and a farming session you start, pause, end and reset yourself from the right-click menu,
--- with the money you looted, what the items you looted sell for at a vendor, the two together and per hour.
--- The menu also resets the dungeon and locks the card in place. Built from the window's parts (Crafts.lua, ns.UI).
+-- The Run card (/muugh opens and hides it; it never opens by itself): how long you are inside a dungeon, from
+-- entering to leaving, started again each time you go in (the owner's call of 18 Dec 2026); how many new dungeons
+-- you entered in the last hour (the game allows 5) and when the next one is free; and a farming session you start,
+-- pause, end and reset yourself from the right-click menu, with the money you looted, what the items you looted
+-- sell for at a vendor, the two together and per hour. The menu also resets the dungeon and locks the card in
+-- place. Built from the window's parts (Crafts.lua, ns.UI).
 local _, ns = ...
 
 local LIMIT, HOUR = 5, 3600
@@ -45,9 +46,10 @@ local function onZone()
   if inside then
     local same = cur and cur.map == mapID and not cur.resetAt and (not cur.leftAt or now - cur.leftAt < KEEP)
     if same then
-      cur.leftAt = nil
+      -- the same dungeon again: no new one for the limit, but the clock starts again (each time in is timed)
+      if cur.leftAt then cur.leftAt, cur.visitAt = nil, now end
     else
-      r.cur = { name = name, map = mapID, kind = kind, enteredAt = now }
+      r.cur = { name = name, map = mapID, kind = kind, enteredAt = now, visitAt = now }
       table.insert(r.entries, now)
     end
   elseif cur and not cur.leftAt and not cur.resetAt then
@@ -231,10 +233,12 @@ local function draw()
   font(card.caption, true)
   font(card.info, true)
   if cur then
+    -- the clock runs while you are inside: it starts when you enter and stops when you leave
     local inside = not cur.leftAt and not cur.resetAt
+    local from = cur.visitAt or cur.enteredAt
     card.name:SetText("|cffe4e6ea" .. (cur.name or "?") .. "|r")
-    card.timer:SetText((inside and "|cffe4e6ea" or "|cff8b9099") .. clock((cur.resetAt or now) - cur.enteredAt) .. "|r")
-    card.caption:SetText("|cff8b9099" .. (cur.resetAt and "until the reset" or inside and "since you entered" or "you left it, not reset") .. "|r")
+    card.timer:SetText((inside and "|cffe4e6ea" or "|cff8b9099") .. clock((cur.leftAt or cur.resetAt or now) - from) .. "|r")
+    card.caption:SetText("|cff8b9099" .. (inside and "since you entered" or "your last time inside") .. "|r")
   else
     card.name:SetText("|cffe4e6eaNo dungeon yet|r")
     card.timer:SetText("|cff8b9099--:--|r")

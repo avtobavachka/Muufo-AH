@@ -513,6 +513,10 @@ function ns.PricesRefresh()
         if boss and not src:find("^Quest") then drop = true end
         lines[#lines + 1] = { boss or src, inst }
       end
+      if #lines == 0 then
+        local v = ns.VendorBuy(rid)
+        lines[1] = v and v > 0 and { "A vendor", "sells it for " .. ns.Money(v) } or { "Not in the Journal", "a vendor or a world drop" }
+      end
       local more = #lines > 3 and (#lines - 2) or 0
       if more > 0 then
         for i = #lines, 3, -1 do lines[i] = nil end

@@ -145,7 +145,7 @@ end
 
 -- the recipe that makes an item, and where that recipe comes from, for the Prices tab; nil when the Journal has
 -- no recipe for it (a trainer's, or a world drop)
-local recipeOf
+local recipeOf, recipeByName
 function ns.RecipeFor(made)
   if not recipes then buildRecipes() end
   if not recipeOf then
@@ -157,6 +157,17 @@ function ns.RecipeFor(made)
   end
   local e = recipeOf[made]
   if e then return e.id, e.sources end
+  -- not from the Journal: the game's recipe item of that name, its source unknown here
+  if not recipeByName then
+    recipeByName = {}
+    for item, n in pairs(ns.ITEM_NAMES or {}) do
+      local target = n:sub(2):match("^%a+:%s*(.+)$")
+      if target and n:sub(2):match("^(%a+):") ~= "Quest" then recipeByName[target:lower()] = recipeByName[target:lower()] or item end
+    end
+  end
+  local name = ns.ItemName and ns.ItemName(made)
+  local rid = name and recipeByName[name:lower()]
+  if rid and recipeProf(rid) then return rid, nil end
 end
 
 -- The search -------------------------------------------------------------------------------------------------

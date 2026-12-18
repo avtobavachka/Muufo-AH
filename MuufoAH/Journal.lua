@@ -188,7 +188,7 @@ local function buildView()
       -- the bosses first, in AtlasLoot's order; then the drops of no known boss, the quest rewards, Trash, Quests
       local function rank(name)
         if name == "Trash" then return 4 end
-        if name:find("^Other drops") then return 2 end
+        if name == "Boss unknown" then return 2 end
         if name:lower():find("quest") then return 3 end
         return 1
       end
@@ -619,7 +619,7 @@ function ns.JournalRefresh()
     local row, v = J.b.rows[i], (i <= J.b.visible) and list[off.b + i] or nil
     if v and v.boss then
       row.key, row.id = v.boss[1], nil
-      local trash = v.boss[1] == "Trash" or v.boss[1] == QUESTS or v.boss[1]:find("^Other drops")
+      local trash = v.boss[1] == "Trash" or v.boss[1] == QUESTS or v.boss[1] == "Boss unknown"
       local icon = v.boss[1] == QUESTS and QUEST_ICON or trash and TRASH_ICON or bossIcon(v.boss)
       fillRow(row, icon, (trash and GREY or WHITE) .. v.boss[1] .. "|r",
         GREY .. #v.items .. "|r", v == b)

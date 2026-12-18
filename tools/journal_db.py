@@ -71,7 +71,7 @@ RAIDS = [
 # AtlasLoot's own words for some lists, as Muufo AH shows them.
 RENAME = {
     "Trash Mobs": "Trash",
-    "UNCONFIRMED WICH BOSS DROPS THIS": "Other drops (boss not confirmed)",
+    "UNCONFIRMED WICH BOSS DROPS THIS": "Boss unknown",
 }
 
 STUBS = r"""

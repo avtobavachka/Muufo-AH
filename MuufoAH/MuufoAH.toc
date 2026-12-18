@@ -10,6 +10,7 @@ Data.lua
 VendorPrices.lua
 ItemNames.lua
 JournalData.lua
+RecipeData.lua
 Core.lua
 Scan.lua
 Disenchant.lua

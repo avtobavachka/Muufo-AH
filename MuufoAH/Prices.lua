@@ -403,11 +403,22 @@ function ns.PricesRefresh()
     { "Vendor", vendor and vendor > 0 and (WHITE .. ns.Money(vendor) .. "|r") or (GREY .. "-|r") },
     { "Craft cost", GREY .. "-|r" },
   }
-  -- what one costs to make with the materials bought on the AH, by the cheapest recipe one of your
-  -- characters knows; "-" when none knows one or a material has no price
+  -- what one costs to make, every material at its cheaper price of the AH and a vendor (vials, thread), by the
+  -- cheapest recipe of the game (RecipeData.lua) or one your characters know; "-" when no recipe makes it or a
+  -- material has no price. Tools such as an anvil are no materials.
   local cheapest
   for _, e in ipairs(ns.RecipesMaking and ns.RecipesMaking(id) or {}) do
     local each = e.c.cost and e.c.cost / (e.r.made or 1)
+    if each and (not cheapest or each < cheapest) then cheapest = each end
+  end
+  for _, r in ipairs(ns.ALL_RECIPES and ns.ALL_RECIPES[id] or {}) do
+    local cost = 0
+    for k = 2, #r, 2 do
+      local c = ns.CostOf(r[k])
+      if not c then cost = nil break end
+      cost = cost + c * r[k + 1]
+    end
+    local each = cost and cost / r[1]
     if each and (not cheapest or each < cheapest) then cheapest = each end
   end
   if cheapest then vals[4][2] = WHITE .. ns.Money(math.floor(cheapest + 0.5)) .. "|r" end

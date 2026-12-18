@@ -432,15 +432,9 @@ function ns.JournalBuild(win)
   d.info:SetPoint("RIGHT", -12, 0)
   d.info:SetJustifyH("LEFT")
   d.info:SetWordWrap(false)
-  d.kv = {}
-  for i = 1, 10 do
-    local k = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    local v = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    local ln = d:CreateTexture(nil, "BACKGROUND")
-    ln:SetColorTexture(0.122, 0.129, 0.145, 1)
-    ln:SetHeight(1)
-    d.kv[i] = { k = k, v = v, ln = ln }
-  end
+  -- where it comes from in a card, its AH price and who knows it in a box
+  d.src = U.lineCard(d, 8)
+  d.stats = U.stats(d, 2)
   d.ahButton = U.flat(d, 130, "Search on AH")
   d.ahButton:SetPoint("BOTTOMLEFT", 12, 34)
   d.ahButton:SetScript("OnClick", function() if d.id then ns.SearchOnAH(d.id) end end)
@@ -674,7 +668,7 @@ function ns.JournalRefresh()
     local id = b and b.id
     d.id = id
     for _, child in ipairs({ d.icon, d.name, d.info, d.ahButton, d.chatButton }) do child:SetShown(id ~= nil) end
-    for _, kv in ipairs(d.kv) do kv.k:Hide() kv.v:Hide() kv.ln:Hide() end
+    d.src:Hide() d.stats:Hide()
     J.hint:SetText(TICK .. GREY .. " one of your characters knows it · Shift+click: search on the AH|r")
     if not id then return end
     d.icon:SetTexture(U.itemIcon(id))
@@ -683,32 +677,24 @@ function ns.JournalRefresh()
     font(d.info, true)
     local made = madeBy(id)
     d.info:SetText(GREY .. (a.prof or "") .. (made and (" · makes " .. nameOf(made)) or "") .. "|r")
-    local lines = {}
-    for i, s in ipairs(b.sources) do
-      local boss, inst = s:match("^(.-) · (.+)$")
-      local label = i == 1 and (s:find("^Quest") and "Comes from" or "Drops from") or ""
-      lines[#lines + 1] = { label, (boss or s) .. GREY .. "  " .. (inst or "") .. "|r" }
+    local lines, quest = {}, false
+    for _, src in ipairs(b.sources) do
+      local boss, inst = src:match("^(.-) · (.+)$")
+      if src:find("^Quest") then quest = true end
+      lines[#lines + 1] = { boss or src, inst }
     end
+    d.src:ClearAllPoints()
+    d.src:SetPoint("TOPLEFT", 12, -88) d.src:SetPoint("TOPRIGHT", -12, -88)
+    local h = d.src:Put({ title = quest and "Comes from" or "Drops from", lines = lines, tone = "blue" })
     local price = priceText(id)
     local bop = select(14, ns.ItemInfo(id)) == 1
-    lines[#lines + 1] = { "AH price", price ~= "" and price or (GREY .. (bop and "binds when picked up" or "-") .. "|r") }
     local who = knownBy(id)
-    lines[#lines + 1] = { "Known by", #who > 0 and (GREEN .. table.concat(who, ", ") .. "|r") or (GREY .. "no one yet|r") }
-    local top = -88
-    for i, kv in ipairs(d.kv) do
-      local l = lines[i]
-      if l then
-        font(kv.k) font(kv.v)
-        kv.k:SetText(GREY .. l[1] .. "|r")
-        kv.v:SetText(WHITE .. l[2] .. "|r")
-        kv.k:ClearAllPoints() kv.k:SetPoint("TOPLEFT", 12, top - (i - 1) * 22)
-        kv.v:ClearAllPoints() kv.v:SetPoint("TOPRIGHT", -12, top - (i - 1) * 22)
-        kv.ln:ClearAllPoints()
-        kv.ln:SetPoint("TOPLEFT", 12, top - (i - 1) * 22 - 18)
-        kv.ln:SetPoint("TOPRIGHT", -12, top - (i - 1) * 22 - 18)
-        kv.k:Show() kv.v:Show() kv.ln:Show()
-      end
-    end
+    d.stats:ClearAllPoints()
+    d.stats:SetPoint("TOPLEFT", 12, -88 - h - 10) d.stats:SetPoint("TOPRIGHT", -12, -88 - h - 10)
+    d.stats:Put({
+      { "AH price", price ~= "" and price or (GREY .. (bop and "binds when picked up" or "-") .. "|r") },
+      { "Known by", #who > 0 and (GREEN .. table.concat(who, ", ") .. "|r") or (GREY .. "no one yet|r") },
+    })
     return
   end
 

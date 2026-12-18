@@ -544,8 +544,293 @@ local function undoHeader(b)
   b.icon:SetVertexColor(1, 1, 1)
 end
 
+-- The card look of the detail panes (shared by Best crafts, Prices and Journal) --------------------------------
+local BOX, EDGE_C, DEEP = { 0.153, 0.161, 0.184 }, { 0.231, 0.243, 0.271 }, { 0.110, 0.114, 0.133 }
+local TONE = {
+  green = { 0.373, 0.816, 0.408 }, red = { 0.937, 0.42, 0.373 }, grey = { 0.545, 0.565, 0.6 },
+  blue = { 0.357, 0.584, 0.925 }, yellow = { 1, 0.824, 0.29 },
+}
+local function hexOf(c) return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) end
+
+-- a small label in capitals over a value
+local function eyebrow(parent)
+  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  fs:SetJustifyH("LEFT")
+  fs:SetWordWrap(false)
+  function fs:Put(text) font(self, true) self:SetText("|cff8b9099" .. string.upper(text or "") .. "|r") end
+  return fs
+end
+
+-- a pill: tinted ground, tinted rim, its text in the same tone. :Put(text, tone) or :Put(nil) to hide it
+local function pill(parent)
+  local f = box(parent, 0, 0, 0)
+  f:SetHeight(18)
+  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.text:SetPoint("CENTER", 0, 0)
+  function f:Put(text, tone)
+    if not text then self:Hide() return end
+    local c = TONE[tone or "grey"] or TONE.grey
+    font(self.text, true)
+    self.text:SetText(hexOf(c) .. text .. "|r")
+    if self.SetBackdropColor then
+      self:SetBackdropColor(c[1], c[2], c[3], 0.13)
+      self:SetBackdropBorderColor(c[1], c[2], c[3], 0.4)
+    end
+    self:SetWidth(math.floor(self.text:GetStringWidth() + 18))
+    self:Show()
+  end
+  f:Hide()
+  return f
+end
+
+-- the game's fonts have no arrow glyphs: the arrow textures, tinted
+local ARROW_DOWN = "|TInterface\\Buttons\\Arrow-Down-Up:12:12:0:-2:32:32:0:32:0:32:95:208:104|t"
+local ARROW_UP = "|TInterface\\Buttons\\Arrow-Up-Up:12:12:0:2:32:32:0:32:0:32:239:107:95|t"
+
+-- the price against its average as a pill: green with an arrow down below it, red with an arrow up above it
+local function avgPill(p, now, avg, suffix)
+  if not (now and avg and avg > 0) then p:Put(nil) return false end
+  local diff = math.floor((now - avg) / avg * 100 + 0.5)
+  if diff <= -10 then p:Put(ARROW_DOWN .. " " .. (-diff) .. "% below average" .. (suffix or ""), "green") return true end
+  if diff >= 10 then p:Put(ARROW_UP .. " " .. diff .. "% above average" .. (suffix or ""), "red") return true end
+  p:Put(nil)
+  return false
+end
+
+-- a box of small figures, three a line: :Put({ { label, value }, ... }) gives back its height
+local function stats(parent, max)
+  local f = box(parent, BOX[1], BOX[2], BOX[3], EDGE_C[1], EDGE_C[2], EDGE_C[3])
+  f.cells = {}
+  for i = 1, max do
+    local c = { label = eyebrow(f), value = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight") }
+    c.value:SetJustifyH("LEFT")
+    c.value:SetWordWrap(false)
+    c.sep = f:CreateTexture(nil, "ARTWORK")
+    c.sep:SetColorTexture(EDGE_C[1], EDGE_C[2], EDGE_C[3], 1)
+    c.sep:SetWidth(1)
+    f.cells[i] = c
+  end
+  f.rule = {}
+  function f:Put(list)
+    local n = math.min(#list, #self.cells)
+    if n == 0 then self:Hide() return 0 end
+    local per = math.min(3, n)
+    local w = (math.max(self:GetWidth(), 300) - 2) / per
+    local lines = math.ceil(n / per)
+    for i, c in ipairs(self.cells) do
+      local l = list[i]
+      if i <= n then
+        local col, line = (i - 1) % per, math.floor((i - 1) / per)
+        local x, y = 1 + col * w, -line * 44
+        c.label:Put(l[1])
+        c.label:ClearAllPoints() c.label:SetPoint("TOPLEFT", x + 10, y - 7) c.label:SetWidth(w - 16)
+        font(c.value)
+        c.value:SetText(l[2])
+        c.value:ClearAllPoints() c.value:SetPoint("TOPLEFT", x + 10, y - 22) c.value:SetWidth(w - 16)
+        c.sep:ClearAllPoints()
+        c.sep:SetPoint("TOPLEFT", x, y - 1) c.sep:SetHeight(42)
+        c.sep:SetShown(col > 0)
+        c.label:Show() c.value:Show()
+      else
+        c.label:Hide() c.value:Hide() c.sep:Hide()
+      end
+    end
+    for i = 1, lines - 1 do
+      local r = self.rule[i]
+      if not r then
+        r = self:CreateTexture(nil, "ARTWORK")
+        r:SetColorTexture(EDGE_C[1], EDGE_C[2], EDGE_C[3], 1)
+        r:SetHeight(1)
+        self.rule[i] = r
+      end
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", 1, -i * 44) r:SetPoint("TOPRIGHT", -1, -i * 44)
+      r:Show()
+    end
+    for i = lines, #self.rule do self.rule[i]:Hide() end
+    self:SetHeight(lines * 44)
+    self:Show()
+    return lines * 44
+  end
+  return f
+end
+
+-- a card: a coloured edge on its left, a label in capitals, a pill top right
+local function card(parent)
+  local f = box(parent, BOX[1], BOX[2], BOX[3], EDGE_C[1], EDGE_C[2], EDGE_C[3])
+  f.edge = f:CreateTexture(nil, "ARTWORK")
+  f.edge:SetPoint("TOPLEFT", 1, -1)
+  f.edge:SetPoint("BOTTOMLEFT", 1, 1)
+  f.edge:SetWidth(3)
+  f.title = eyebrow(f)
+  f.title:SetPoint("TOPLEFT", 14, -9)
+  f.pill = pill(f)
+  f.pill:SetPoint("TOPRIGHT", -10, -6)
+  function f:Tone(tone)
+    local c = TONE[tone or "grey"] or TONE.grey
+    self.edge:SetColorTexture(c[1], c[2], c[3], 1)
+  end
+  return f
+end
+
+-- the materials card: each material a row (icon in its quality's rim, name, where it is cheaper and its price
+-- each, a pill of in bags of what it takes, the price), then a darker band with what is left to buy.
+-- :Put{ mats = { { id, need }, ... }, title, pill = { text, tone }, tone, rows } gives back its height
+local function matCard(parent)
+  local f = card(parent)
+  f.hHave, f.hPrice = eyebrow(f), eyebrow(f)
+  f.hHave:SetJustifyH("CENTER") f.hPrice:SetJustifyH("RIGHT")
+  f.rows = {}
+  for i = 1, 8 do
+    local m = CreateFrame("Button", nil, f)
+    m:SetHeight(34)
+    m.line = m:CreateTexture(nil, "BACKGROUND")
+    m.line:SetColorTexture(0.192, 0.204, 0.231, 1)
+    m.line:SetPoint("TOPLEFT") m.line:SetPoint("TOPRIGHT")
+    m.line:SetHeight(1)
+    m.rim = box(m, 0, 0, 0)
+    m.rim:SetSize(22, 22)
+    m.rim:SetPoint("LEFT", 0, 0)
+    m.icon = m.rim:CreateTexture(nil, "ARTWORK")
+    m.icon:SetPoint("TOPLEFT", 1, -1) m.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    m.name = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.name:SetPoint("TOPLEFT", m.rim, "TOPRIGHT", 8, 2)
+    m.name:SetJustifyH("LEFT") m.name:SetWordWrap(false)
+    m.sub = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.sub:SetPoint("TOPLEFT", m.name, "BOTTOMLEFT", 0, -2)
+    m.sub:SetJustifyH("LEFT") m.sub:SetWordWrap(false)
+    m.have = pill(m)
+    m.price = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.price:SetPoint("RIGHT", 0, 0)
+    m.price:SetJustifyH("RIGHT")
+    m:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    m:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.04)
+    m:SetScript("OnEnter", function(self)
+      if not self.itemID then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetItemByID(self.itemID)
+      GameTooltip:Show()
+    end)
+    m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Shift+click: search it on the open auction house
+    m:SetScript("OnClick", function(self) if self.itemID and IsShiftKeyDown() then ns.SearchOnAH(self.itemID) end end)
+    m:Hide()
+    f.rows[i] = m
+  end
+  f.foot = f:CreateTexture(nil, "ARTWORK")
+  f.foot:SetColorTexture(DEEP[1], DEEP[2], DEEP[3], 1)
+  f.footLine = f:CreateTexture(nil, "ARTWORK", nil, 1)
+  f.footLine:SetColorTexture(EDGE_C[1], EDGE_C[2], EDGE_C[3], 1)
+  f.footLine:SetHeight(1)
+  f.footLabel = eyebrow(f)
+  f.footValue = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.footValue:SetJustifyH("RIGHT")
+
+  function f:Put(o)
+    local mats = o.mats or {}
+    local n = math.min(#mats, #self.rows, o.rows or #self.rows)
+    self:Tone(o.tone)
+    self.title:Put(o.title or "Materials")
+    if o.pill then self.pill:Put(o.pill[1], o.pill[2]) else self.pill:Put(nil) end
+    local right = 12
+    self.hPrice:Put("Price")
+    self.hPrice:ClearAllPoints() self.hPrice:SetPoint("TOPRIGHT", -right, -30)
+    self.hHave:Put("In bags")
+    self.hHave:ClearAllPoints() self.hHave:SetPoint("TOP", self, "TOPRIGHT", -right - 110 - 26, -30)
+    local toBuy, unknown = 0, false
+    for i, m in ipairs(self.rows) do
+      local mat = i <= n and mats[i]
+      if mat then
+        local id, need = mat[1], mat[2]
+        local each, have = ns.CostOf(id), bagCount(id)
+        local v, a = ns.VendorBuy(id), ns.AH(id)
+        local fromVendor = v and v > 0 and (not a or v <= a)
+        m.itemID = id
+        m:ClearAllPoints()
+        m:SetPoint("TOPLEFT", 14, -46 - (i - 1) * 34)
+        m:SetPoint("TOPRIGHT", -right, -46 - (i - 1) * 34)
+        m.icon:SetTexture(itemIcon(id))
+        local q = ns.ItemQuality and ns.ItemQuality(id)
+        local qc = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+        paint(m.rim, 0, 0, 0, qc and qc.r or 0.4, qc and qc.g or 0.4, qc and qc.b or 0.4)
+        font(m.name) font(m.sub, true) font(m.price)
+        m.name:SetText(WHITE .. itemName(id) .. "|r" .. (fromVendor and "  |cff8b9099[VENDOR]|r" or ""))
+        m.name:SetPoint("RIGHT", m, "RIGHT", -170, 0)
+        m.sub:SetText(each and ("|cff8b9099" .. (fromVendor and "Vendor" or "AH") .. " · " .. ns.Money(each) .. " each|r")
+          or "|cff8b9099no price|r")
+        m.sub:SetPoint("RIGHT", m, "RIGHT", -170, 0)
+        m.have:Put(have .. "/" .. need, (have >= need) and "green" or (have > 0 and "yellow" or "grey"))
+        m.have:ClearAllPoints() m.have:SetPoint("CENTER", m, "RIGHT", -110 - 26, 0)
+        m.price:SetText(each and (WHITE .. ns.Money(each * need) .. "|r") or "|cff8b9099?|r")
+        local missing = math.max(0, need - have)
+        if missing > 0 then
+          if each then toBuy = toBuy + each * missing else unknown = true end
+        end
+        m:Show()
+      else
+        m.itemID = nil
+        m:Hide()
+      end
+    end
+    local y = -46 - n * 34
+    self.footLine:ClearAllPoints()
+    self.footLine:SetPoint("TOPLEFT", 4, y) self.footLine:SetPoint("TOPRIGHT", -1, y)
+    self.foot:ClearAllPoints()
+    self.foot:SetPoint("TOPLEFT", 4, y) self.foot:SetPoint("BOTTOMRIGHT", -1, 1)
+    self.footLabel:Put("To buy · not in your bags")
+    self.footLabel:ClearAllPoints() self.footLabel:SetPoint("TOPLEFT", 14, y - 11)
+    font(self.footValue, false, true)
+    self.footValue:SetText(unknown and "|cff8b9099?|r" or (WHITE .. ns.Money(toBuy) .. "|r"))
+    self.footValue:ClearAllPoints() self.footValue:SetPoint("TOPRIGHT", -right, y - 8)
+    local h = -y + 32
+    self:SetHeight(h)
+    self:Show()
+    return h
+  end
+  return f
+end
+
+-- a card of lines: a label in capitals, then each line a white text and a grey one after it.
+-- :Put{ title, lines = { { text, grey }, ... }, tone, pill = { text, tone } } gives back its height
+local function lineCard(parent, max)
+  local f = card(parent)
+  f.lines = {}
+  for i = 1, max do
+    local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    l:SetJustifyH("LEFT") l:SetWordWrap(false)
+    f.lines[i] = l
+  end
+  function f:Put(o)
+    self:Tone(o.tone)
+    self.title:Put(o.title)
+    if o.pill then self.pill:Put(o.pill[1], o.pill[2]) else self.pill:Put(nil) end
+    local n = math.min(#(o.lines or {}), #self.lines)
+    for i, l in ipairs(self.lines) do
+      local t = i <= n and o.lines[i]
+      if t then
+        font(l)
+        l:SetText(WHITE .. t[1] .. "|r" .. (t[2] and ("  |cff8b9099" .. t[2] .. "|r") or ""))
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", 14, -30 - (i - 1) * 22)
+        l:SetPoint("RIGHT", -12, 0)
+        l:Show()
+      else
+        l:Hide()
+      end
+    end
+    local h = 30 + n * 22 + 8
+    self:SetHeight(h)
+    self:Show()
+    return h
+  end
+  return f
+end
+
 -- what the Prices tab builds with: the same boxes, rows, buttons and fonts as this tab
 ns.UI = {
+  eyebrow = eyebrow, pill = pill, avgPill = avgPill, stats = stats, card = card, matCard = matCard, lineCard = lineCard,
+  TONE = TONE, hexOf = hexOf,
   box = box, paint = paint, font = font, flat = flat, row = makeRow,
   favs = favs, withFavorites = withFavorites, starButton = starButton, drawHeader = drawHeader, undoHeader = undoHeader,
   itemIcon = itemIcon, qualityColor = qualityColor, bagCount = bagCount,
@@ -893,55 +1178,10 @@ local function build()
     t.value:SetPoint("TOPLEFT", 8, -22)
     d.tiles[i] = t
   end
-  d.matHead = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  -- the crafted item's price against its average, under the tiles
-  d.avgNote = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  d.avgNote:SetPoint("TOPLEFT", 12, -104)
-  d.matHead:SetPoint("TOPLEFT", 12, -128)
-  d.bagHead = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  d.bagHead:SetPoint("TOPRIGHT", -84, -128)
-  d.mats = {}
-  for i = 1, 8 do
-    local m = CreateFrame("Button", nil, d)
-    m:SetHeight(24)
-    m:SetPoint("TOPLEFT", 12, -146 - (i - 1) * 26)
-    m:SetPoint("TOPRIGHT", -12, -146 - (i - 1) * 26)
-    m.line = m:CreateTexture(nil, "BACKGROUND")
-    m.line:SetColorTexture(0.122, 0.129, 0.145, 1)
-    m.line:SetPoint("BOTTOMLEFT")
-    m.line:SetPoint("BOTTOMRIGHT")
-    m.line:SetHeight(1)
-    m.icon = m:CreateTexture(nil, "ARTWORK")
-    m.icon:SetSize(18, 18)
-    m.icon:SetPoint("LEFT")
-    m.price = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    m.price:SetJustifyH("RIGHT")
-    m.have = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    m.have:SetJustifyH("RIGHT")
-    m.name = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    m.name:SetPoint("LEFT", m.icon, "RIGHT", 6, 0)
-    m.name:SetJustifyH("LEFT")
-    m.name:SetWordWrap(false)
-    m:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
-    m:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.05)
-    m:SetScript("OnEnter", function(self)
-      if not self.itemID then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetItemByID(self.itemID)
-      GameTooltip:Show()
-    end)
-    m:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- Shift+click: search it on the open auction house; with the auction house closed, link it in chat
-    m:SetScript("OnClick", function(self)
-      if self.itemID and IsShiftKeyDown() then ns.SearchOnAH(self.itemID) end
-    end)
-    d.mats[i] = m
-  end
-  d.totalLine = d:CreateTexture(nil, "ARTWORK")
-  d.totalLine:SetColorTexture(0.231, 0.243, 0.271, 1)
-  d.totalLine:SetHeight(1)
-  d.toBuy = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  d.toBuyValue = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  -- under the tiles: the price now against its average as a pill, then the materials in a card
+  d.avgPill = pill(d)
+  d.avgPill:SetPoint("TOPLEFT", 12, -106)
+  d.mat = matCard(d)
   d.hint = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.hint:SetPoint("BOTTOMLEFT", 12, 10)
   buildCraftBar(d)
@@ -1124,9 +1364,9 @@ refresh = function()
 
   local d, e = win.detail, selected
   d:Show()
-  for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.avgNote, d.matHead, d.bagHead, d.toBuy, d.toBuyValue, d.hint, d.totalLine }) do child:SetShown(e ~= nil) end
+  for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.hint }) do child:SetShown(e ~= nil) end
   for _, t in ipairs(d.tiles) do t:SetShown(e ~= nil) end
-  if not e then for _, m in ipairs(d.mats) do m:Hide() end updateCraftBar(nil) return end
+  if not e then d.avgPill:Hide() d.mat:Hide() updateCraftBar(nil) return end
   local r, c = e.r, e.c
   d.icon:SetTexture(itemIcon(r.out))
   font(d.name, false, true)
@@ -1148,87 +1388,18 @@ refresh = function()
     t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Average", "Profit" })[i] .. "|r")
     t.value:SetText(vals[i])
   end
-  -- the AH price now against the average, when it is 10% or more away
-  local now = ns.AH(r.out)
-  local note = ""
-  if now and avg and avg > 0 then
-    local diff = math.floor((now - avg) / avg * 100 + 0.5)
-    if diff <= -10 then note = GREEN .. (-diff) .. "% below average now|r"
-    elseif diff >= 10 then note = RED .. diff .. "% above average now|r" end
-  end
-  font(d.avgNote, true)
-  d.avgNote:SetText(note)
-  font(d.matHead) font(d.bagHead) font(d.hint, true)
-  d.matHead:SetText("|cffaeb3bbMaterials|r")
-  d.bagHead:SetText("|cffaeb3bbin bags|r")
+  -- the AH price now against the average, when it is 10% or more away: a pill under the tiles
+  local top = avgPill(d.avgPill, ns.AH(r.out), avg, " now") and -132 or -106
+  font(d.hint, true)
   d.hint:SetText(GREY .. "Shift+click a material to search it on the AH.|r")
-
-  local toBuy, unknown = 0, false
-  for i, m in ipairs(d.mats) do
-    local re = r.r and r.r[i]
-    if re then
-      local id, need = re[1], re[2]
-      local each = ns.CostOf(id)
-      local have = bagCount(id)
-      m.itemID = id
-      m.icon:SetTexture(itemIcon(id))
-      font(m.name) font(m.have) font(m.price)
-      m.name:SetText(WHITE .. itemName(id) .. "|r")
-      -- enough: green; some but not enough: yellow; none: grey
-      local col = (have >= need) and GREEN or (have > 0 and "|cffffd24a" or "|cffaeb3bb")
-      m.have:SetText(col .. have .. "/" .. need .. "|r")
-      m.price:SetText(each and (WHITE .. ns.Money(each * need) .. "|r") or (GREY .. "?|r"))
-      local missing = math.max(0, need - have)
-      if missing > 0 then
-        if each then toBuy = toBuy + each * missing else unknown = true end
-      end
-      m:Show()
-    else
-      m.itemID = nil
-      m:Hide()
-    end
-  end
-  local n = r.r and #r.r or 0
-  font(d.toBuy) font(d.toBuyValue)
-  d.toBuy:SetText(WHITE .. "To buy (not in your bags)|r")
-  d.toBuyValue:SetText(unknown and (GREY .. "?|r") or (WHITE .. ns.Money(toBuy) .. "|r"))
-
-  -- the two number columns sit right after the longest material name, not at the pane's far edge
-  local nameW, haveW, priceW = d.toBuy:GetStringWidth() - 24, 0, d.toBuyValue:GetStringWidth()
-  for i = 1, n do
-    local m = d.mats[i]
-    m.name:SetWidth(0)
-    nameW = math.max(nameW, m.name:GetStringWidth())
-    haveW = math.max(haveW, m.have:GetStringWidth())
-    priceW = math.max(priceW, m.price:GetStringWidth())
-  end
-  haveW = math.max(haveW, d.bagHead:GetStringWidth())
-  local room = d:GetWidth() - 24
-  nameW = math.min(nameW, room - 24 - 20 - haveW - 20 - priceW)
-  local haveRight = 24 + nameW + 20 + haveW
-  local priceRight = haveRight + 20 + priceW
-  for i = 1, n do
-    local m = d.mats[i]
-    m.name:SetWidth(nameW)
-    m.have:ClearAllPoints()
-    m.have:SetPoint("RIGHT", m, "LEFT", haveRight, 0)
-    m.price:ClearAllPoints()
-    m.price:SetPoint("RIGHT", m, "LEFT", priceRight, 0)
-    m:SetWidth(priceRight)
-    m:ClearAllPoints()
-    m:SetPoint("TOPLEFT", 12, -146 - (i - 1) * 26)
-  end
-  d.bagHead:ClearAllPoints()
-  d.bagHead:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + haveRight, -128)
-  -- the total sits apart from the materials: a gap, a line, then the sum
-  local y = -146 - n * 26 - 12
-  d.totalLine:ClearAllPoints()
-  d.totalLine:SetPoint("TOPLEFT", d, "TOPLEFT", 12, y)
-  d.totalLine:SetWidth(priceRight)
-  d.toBuy:ClearAllPoints()
-  d.toBuy:SetPoint("TOPLEFT", 12, y - 8)
-  d.toBuyValue:ClearAllPoints()
-  d.toBuyValue:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + priceRight, y - 8)
+  -- the materials in a card, its edge green when the recipe earns, red when it loses; room above the craft bar
+  local room = math.max(1, math.floor((d:GetHeight() + top - 70 - 78) / 34))
+  d.mat:ClearAllPoints()
+  d.mat:SetPoint("TOPLEFT", 12, top) d.mat:SetPoint("TOPRIGHT", -12, top)
+  d.mat:Put({
+    mats = r.r or {}, rows = room, title = "Materials" .. ((r.made or 1) > 1 and (" for " .. r.made) or ""),
+    tone = c.profit and (c.profit >= 0 and "green" or "red") or "grey",
+  })
   updateCraftBar(e, current)
 end
 

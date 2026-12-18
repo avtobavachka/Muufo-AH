@@ -131,10 +131,14 @@ end
 -- Dungeons and raids: { { inst, bosses = { { boss, items = { ids } } } } }; a search keeps a whole dungeon when
 -- its name has the text, a whole boss when his does, else the items that have it in their name or kind.
 -- Recipes: { { prof, items = { entries } } }
--- In raids only epic and better is shown. An item whose quality the game has not told yet stays until it does
--- (then the list is made again), so an epic is never hidden while it loads.
+-- In raids the gear (weapons and armour) shows only when epic or better: green and blue gear is random loot. What
+-- is this boss's own stays whatever its colour: quest items, set tokens, recipes, books. An item whose quality the
+-- game has not told yet stays until it does (then the list is made again), so an epic is never hidden while it loads.
+local GEAR = { [2] = true, [4] = true } -- Enum.ItemClass Weapon, Armor
 local waitingQuality
 local function epicOrUnknown(id)
+  local classID = instant and select(6, instant(id))
+  if classID and not GEAR[classID] then return true end
   local q = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
   if not q then
     local e = (ns.ITEM_NAMES and ns.ITEM_NAMES[id]) or (MuufoAHDB.names and MuufoAHDB.names[id])

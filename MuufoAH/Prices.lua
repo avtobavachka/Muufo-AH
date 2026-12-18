@@ -262,21 +262,53 @@ function ns.PricesBuild(win)
     end
     d.tiles[i] = t
   end
-  -- the materials of the cheapest recipe, under the lines
+  -- the materials of the cheapest recipe, under the lines: the same rows as the Best crafts tab
   d.matHead = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  d.matHead:SetJustifyH("LEFT")
-  d.matHead:SetWordWrap(false)
+  d.bagHead = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  d.known = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  d.known:SetJustifyH("LEFT")
+  d.known:SetWordWrap(false)
   d.mats = {}
   for i = 1, 8 do
-    local m = {}
-    m.icon = d:CreateTexture(nil, "ARTWORK")
-    m.icon:SetSize(16, 16)
-    m.name = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local m = CreateFrame("Button", nil, d)
+    m:SetHeight(24)
+    m.line = m:CreateTexture(nil, "BACKGROUND")
+    m.line:SetColorTexture(0.122, 0.129, 0.145, 1)
+    m.line:SetPoint("BOTTOMLEFT")
+    m.line:SetPoint("BOTTOMRIGHT")
+    m.line:SetHeight(1)
+    m.icon = m:CreateTexture(nil, "ARTWORK")
+    m.icon:SetSize(18, 18)
+    m.icon:SetPoint("LEFT")
+    m.price = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.price:SetJustifyH("RIGHT")
+    m.have = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.have:SetJustifyH("RIGHT")
+    m.name = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m.name:SetPoint("LEFT", m.icon, "RIGHT", 6, 0)
     m.name:SetJustifyH("LEFT")
     m.name:SetWordWrap(false)
-    m.price = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    m:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    m:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.05)
+    m:SetScript("OnEnter", function(self)
+      if not self.itemID then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetItemByID(self.itemID)
+      GameTooltip:Show()
+    end)
+    m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Shift+click: search it on the open auction house
+    m:SetScript("OnClick", function(self)
+      if self.itemID and IsShiftKeyDown() then ns.SearchOnAH(self.itemID) end
+    end)
+    m:Hide()
     d.mats[i] = m
   end
+  d.totalLine = d:CreateTexture(nil, "ARTWORK")
+  d.totalLine:SetColorTexture(0.231, 0.243, 0.271, 1)
+  d.totalLine:SetHeight(1)
+  d.toBuy = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  d.toBuyValue = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.note = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.note:SetPoint("TOPLEFT", 12, -108)
   d.kv = {}
@@ -401,8 +433,8 @@ function ns.PricesRefresh()
   for _, child in ipairs({ d.icon, d.name, d.info, d.star, d.note, d.ahButton, d.chatButton }) do child:SetShown(has) end
   for _, t in ipairs(d.tiles) do t:SetShown(has) end
   for _, kv in ipairs(d.kv) do kv.k:SetShown(false) kv.v:SetShown(false) kv.ln:SetShown(false) end
-  for _, m in ipairs(d.mats) do m.icon:Hide() m.name:Hide() m.price:Hide() end
-  d.matHead:Hide()
+  for _, m in ipairs(d.mats) do m.itemID = nil m:Hide() end
+  for _, x in ipairs({ d.matHead, d.bagHead, d.known, d.totalLine, d.toBuy, d.toBuyValue }) do x:Hide() end
   font(d.hint, true)
   d.hint:SetText(GREY .. "Type a name or a kind (helmet, arrows) · Shift+click: search on the AH|r")
   if not has then return end
@@ -503,7 +535,8 @@ function ns.PricesRefresh()
     end
   end
 
-  -- the materials: count and name, what they cost together, "vendor" where a vendor sells them cheaper
+  -- the materials, as in the Best crafts tab: name, in bags of what it takes, what they cost; under them what
+  -- is left to buy, and who of yours knows the recipe
   local below = top - #lines * 22 - 8
   if bestMats then
     local who = {}
@@ -513,35 +546,84 @@ function ns.PricesRefresh()
       end
     end
     table.sort(who)
-    font(d.matHead, true)
+    font(d.matHead) font(d.bagHead) font(d.known, true) font(d.toBuy) font(d.toBuyValue)
+    d.matHead:SetText("|cffaeb3bbMaterials" .. (bestMade > 1 and (" for " .. bestMade) or "") .. "|r")
+    d.bagHead:SetText("|cffaeb3bbin bags|r")
     d.matHead:ClearAllPoints()
     d.matHead:SetPoint("TOPLEFT", 12, below)
-    d.matHead:SetPoint("RIGHT", -12, 0)
-    d.matHead:SetText(GREY .. "Materials" .. (bestMade > 1 and (" for " .. bestMade) or "") .. "  ·  "
-      .. (#who > 0 and ("|cff5fd068known by " .. table.concat(who, ", ") .. "|r") or "no character of yours knows it") .. "|r")
-    d.matHead:Show()
-    local room = math.floor((below - 20 + d:GetHeight() - 64) / 20)
+    local rowsTop = below - 18
+    -- room for the rows above the total, the known-by line and the hint
+    local room = math.max(1, math.floor((d:GetHeight() + rowsTop - 92) / 26))
+    local n = math.min(#bestMats, room, #d.mats)
+    local toBuy, unknown = 0, false
     for i, m in ipairs(d.mats) do
-      local mat = bestMats[i]
-      if mat and i <= room then
-        local y = below - 18 - (i - 1) * 20
-        m.icon:ClearAllPoints() m.icon:SetPoint("TOPLEFT", 12, y)
-        m.icon:SetTexture(U.itemIcon(mat[1]))
-        font(m.name) font(m.price)
-        local v, a = ns.VendorBuy(mat[1]), ns.AH(mat[1])
-        local fromVendor = v and (not a or v <= a)
-        m.name:ClearAllPoints()
-        m.name:SetPoint("LEFT", m.icon, "RIGHT", 6, 0)
-        m.name:SetPoint("RIGHT", m.price, "LEFT", -8, 0)
-        m.name:SetText(WHITE .. mat[2] .. "x|r " .. colorOf(ns.ItemQuality(mat[1])) .. (ns.ItemName(mat[1]) or ("item " .. mat[1]))
-          .. "|r" .. (fromVendor and (GREY .. "  vendor|r") or ""))
-        m.price:ClearAllPoints()
-        m.price:SetPoint("RIGHT", d, "TOPRIGHT", -12, y - 8)
-        local c = ns.CostOf(mat[1])
-        m.price:SetText(c and (WHITE .. ns.Money(c * mat[2]) .. "|r") or (GREY .. "no price|r"))
-        m.icon:Show() m.name:Show() m.price:Show()
+      local mat = i <= n and bestMats[i]
+      if mat then
+        local mid, need = mat[1], mat[2]
+        local each, have = ns.CostOf(mid), U.bagCount(mid)
+        local v, a = ns.VendorBuy(mid), ns.AH(mid)
+        local fromVendor = v and v > 0 and (not a or v <= a)
+        m.itemID = mid
+        m.icon:SetTexture(U.itemIcon(mid))
+        font(m.name) font(m.have) font(m.price)
+        m.name:SetText(WHITE .. (ns.ItemName(mid) or ("item " .. mid)) .. "|r" .. (fromVendor and (GREY .. "  vendor|r") or ""))
+        -- enough: green; some but not enough: yellow; none: grey
+        local col = (have >= need) and GREEN or (have > 0 and "|cffffd24a" or "|cffaeb3bb")
+        m.have:SetText(col .. have .. "/" .. need .. "|r")
+        m.price:SetText(each and (WHITE .. ns.Money(each * need) .. "|r") or (GREY .. "?|r"))
+        local missing = math.max(0, need - have)
+        if missing > 0 then
+          if each then toBuy = toBuy + each * missing else unknown = true end
+        end
+        m:Show()
+      else
+        m.itemID = nil
+        m:Hide()
       end
     end
+    d.toBuy:SetText(WHITE .. "To buy (not in your bags)|r")
+    d.toBuyValue:SetText(unknown and (GREY .. "?|r") or (WHITE .. ns.Money(toBuy) .. "|r"))
+    -- the two number columns sit right after the longest material name
+    local nameW, haveW, priceW = d.toBuy:GetStringWidth() - 24, 0, d.toBuyValue:GetStringWidth()
+    for i = 1, n do
+      local m = d.mats[i]
+      m.name:SetWidth(0)
+      nameW = math.max(nameW, m.name:GetStringWidth())
+      haveW = math.max(haveW, m.have:GetStringWidth())
+      priceW = math.max(priceW, m.price:GetStringWidth())
+    end
+    haveW = math.max(haveW, d.bagHead:GetStringWidth())
+    nameW = math.max(40, math.min(nameW, d:GetWidth() - 24 - 24 - 20 - haveW - 20 - priceW))
+    local haveRight = 24 + nameW + 20 + haveW
+    local priceRight = haveRight + 20 + priceW
+    for i = 1, n do
+      local m = d.mats[i]
+      m.name:SetWidth(nameW)
+      m.have:ClearAllPoints()
+      m.have:SetPoint("RIGHT", m, "LEFT", haveRight, 0)
+      m.price:ClearAllPoints()
+      m.price:SetPoint("RIGHT", m, "LEFT", priceRight, 0)
+      m:SetWidth(priceRight)
+      m:ClearAllPoints()
+      m:SetPoint("TOPLEFT", 12, rowsTop - (i - 1) * 26)
+    end
+    d.bagHead:ClearAllPoints()
+    d.bagHead:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + haveRight, below)
+    -- the total sits apart from the materials: a gap, a line, then the sum
+    local y = rowsTop - n * 26 - 12
+    d.totalLine:ClearAllPoints()
+    d.totalLine:SetPoint("TOPLEFT", d, "TOPLEFT", 12, y)
+    d.totalLine:SetWidth(priceRight)
+    d.toBuy:ClearAllPoints()
+    d.toBuy:SetPoint("TOPLEFT", 12, y - 8)
+    d.toBuyValue:ClearAllPoints()
+    d.toBuyValue:SetPoint("TOPRIGHT", d, "TOPLEFT", 12 + priceRight, y - 8)
+    d.known:ClearAllPoints()
+    d.known:SetPoint("TOPLEFT", 12, y - 30)
+    d.known:SetPoint("RIGHT", -12, 0)
+    d.known:SetText(#who > 0 and ("|cff5fd068Known by " .. table.concat(who, ", ") .. "|r")
+      or (GREY .. "No character of yours knows it|r"))
+    for _, x in ipairs({ d.matHead, d.bagHead, d.known, d.totalLine, d.toBuy, d.toBuyValue }) do x:Show() end
   end
 
   -- Search on AH works only while the auction house is open

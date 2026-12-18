@@ -489,6 +489,7 @@ function ns.JournalShown(shown)
   J:SetShown(shown)
   if shown then
     askAll()
+    if ns.JournalAskLooks then ns.JournalAskLooks() end
     buildView()
   end
 end
@@ -551,10 +552,12 @@ local INST_FALLBACK = {
   TheBlackmawHold = "Interface\\Icons\\Ability_Druid_Maul",
   ShapersTerrace = "Interface\\Icons\\Ability_Hunter_Pet_Raptor",
 }
+-- the look learnt in the game (see "The bosses' looks" below), by boss name
+local function looks() MuufoAHDB.bossLook = MuufoAHDB.bossLook or {} return MuufoAHDB.bossLook end
 local function displayOf(boss)
   local d = boss[4] or 0
   if d > 0 then return d end
-  return DISPLAY[boss[1]]
+  return DISPLAY[boss[1]] or looks()[boss[1]]
 end
 local function bossIcon(boss)
   local d = displayOf(boss)
@@ -761,12 +764,72 @@ local function bosses()
 end
 
 local bossGUID = {}
+-- The bosses' looks ------------------------------------------------------------------------------------------
+-- AtlasLoot has no look for Forever's own bosses. The game draws a creature by its NPC id (Wowhead's npc=...),
+-- through a hidden model: its look is read once and kept. A boss seen as the target, the mouseover or boss1-5
+-- gives his look straight from the unit. Either way his portrait shows in the Journal from then on.
+local NPC = {
+  ["Faldrim Anvilmar"] = 261306, ["The Baron"] = 250660, ["Elder Tangleclaw"] = 259904,
+  ["Slavecrusher Grox"] = 258966, ["Chillhowl"] = 259867, ["Amethrax"] = 259907, ["Well of Sorrow"] = 259866,
+}
+local reading = {}
+local function readLook(name, set)
+  if looks()[name] or reading[name] then return end
+  -- a model of its own for each, 1 pixel off the screen's corner, gone when done
+  local ok, model = pcall(CreateFrame, "PlayerModel", nil, UIParent)
+  if not ok or not model then return end
+  model:SetSize(1, 1)
+  model:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -10, 10)
+  if not pcall(set, model) then model:Hide() return end
+  reading[name] = true
+  -- the look comes once the model has loaded: asked a few times
+  local tries = 0
+  local function ask()
+    tries = tries + 1
+    local got, d = pcall(model.GetDisplayInfo, model)
+    if got and type(d) == "number" and d > 0 and not (issecretvalue and issecretvalue(d)) then
+      looks()[name] = d
+      if J and J:IsShown() then ns.JournalRefresh() end
+    elseif tries < 10 then
+      C_Timer.After(0.5, ask)
+      return
+    end
+    reading[name] = nil
+    pcall(model.ClearModel, model)
+    model:Hide()
+  end
+  C_Timer.After(0.3, ask)
+end
+
 local function note(unit)
   local ok, guid, name = pcall(function() return UnitGUID(unit), UnitName(unit) end)
   if not ok or type(guid) ~= "string" or type(name) ~= "string" then return end
   if issecretvalue and (issecretvalue(guid) or issecretvalue(name)) then return end
-  if bosses()[name] then bossGUID[guid] = name end
+  if not bosses()[name] then return end
+  bossGUID[guid] = name
+  if not looks()[name] and (bosses()[name][2][4] or 0) == 0 then
+    readLook(name, function(m) m:SetUnit(unit) end)
+  end
 end
+
+-- the known NPC ids, a few a second after the Journal is first opened
+local asking
+local function askLooks()
+  if asking then return end
+  asking = true
+  local todo = {}
+  for name, npc in pairs(NPC) do if not looks()[name] then todo[#todo + 1] = { name, npc } end end
+  local i = 0
+  local function nextOne()
+    i = i + 1
+    local t = todo[i]
+    if not t then return end
+    readLook(t[1], function(m) m:SetCreature(t[2]) end)
+    C_Timer.After(6, nextOne)
+  end
+  nextOne()
+end
+ns.JournalAskLooks = askLooks
 
 -- the Journal's dungeon or raid the player is in now, by its name
 local function hereInst()

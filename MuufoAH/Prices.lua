@@ -251,8 +251,8 @@ function ns.PricesBuild(win)
     t.label:SetPoint("TOPLEFT", 8, -6)
     t.value = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     t.value:SetPoint("TOPLEFT", 8, -22)
-    -- a strip along the top: AH now blue, Craft cost green or red against buying it (set in the refresh)
-    local c = (i == 1 and { 0.239, 0.482, 0.851 }) or (i == 4 and { 0.545, 0.565, 0.6 }) or nil
+    -- a strip along the top: AH now blue, the average yellow, Craft cost green or red against buying it (set in the refresh)
+    local c = (i == 1 and { 0.239, 0.482, 0.851 }) or (i == 2 and { 1, 0.824, 0.29 }) or (i == 4 and { 0.545, 0.565, 0.6 }) or nil
     if c then
       t.strip = t:CreateTexture(nil, "OVERLAY")
       t.strip:SetColorTexture(c[1], c[2], c[3], 1)
@@ -456,7 +456,7 @@ function ns.PricesRefresh()
   if cheapest and buy and buy > 0 then craftTone = cheapest <= buy and "green" or "red" end
   local tc = U.TONE[craftTone]
   d.tiles[4].strip:SetColorTexture(tc[1], tc[2], tc[3], 1)
-  local LABEL = { [1] = "|cff5b95ec", [4] = U.hexOf(tc) }
+  local LABEL = { [1] = "|cff5b95ec", [2] = "|cffffd24a", [4] = U.hexOf(tc) }
   -- a recipe is not made by a recipe: no Craft cost tile, the other three share its room
   local classID = select(6, ((C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant)(id))
   local nTiles = (classID == 9) and 3 or 4

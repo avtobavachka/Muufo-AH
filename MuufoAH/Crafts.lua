@@ -1380,15 +1380,19 @@ refresh = function()
     .. (e.cd and (" |cffef6b5f· cooldown " .. timeLeft(e.cd) .. "|r") or ""))
   d.star:Set(favs("crafts")[r.out] and true or false)
   local avg = ns.History(r.out)
+  -- Cost, After AH cut and Profit are of one craft: a craft that makes several (arrows, bandages) shows the
+  -- average of as many, so the four tiles add up
+  local made = r.made or 1
   local vals = {
     c.cost and (WHITE .. ns.Money(c.cost) .. "|r") or (GREY .. "-|r"),
     c.net and (WHITE .. ns.Money(c.net) .. "|r") or (GREY .. "-|r"),
-    avg and (WHITE .. ns.Money(avg) .. "|r") or (GREY .. "-|r"),
+    avg and (WHITE .. ns.Money(avg * made) .. "|r") or (GREY .. "-|r"),
     c.profit and ((c.profit >= 0 and GREEN or RED) .. ns.Money(c.profit, true) .. "|r") or (GREY .. "-|r"),
   }
   for i, t in ipairs(d.tiles) do
     font(t.label, true) font(t.value)
-    t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Average", "Profit" })[i] .. "|r")
+    t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Average", "Profit" })[i]
+      .. (i == 3 and made ~= 1 and (" ×" .. (made % 1 == 0 and string.format("%d", made) or string.format("%.1f", made))) or "") .. "|r")
     t.value:SetText(vals[i])
   end
   -- the AH price now against the average, when it is 10% or more away: a pill under the tiles

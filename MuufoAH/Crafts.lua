@@ -1179,6 +1179,12 @@ local function build()
     t.label:SetPoint("TOPLEFT", 8, -6)
     t.value = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     t.value:SetPoint("TOPLEFT", 8, -22)
+    -- a strip along the top, coloured in the refresh (Cost has none)
+    t.strip = t:CreateTexture(nil, "OVERLAY")
+    t.strip:SetPoint("TOPLEFT", 1, -1)
+    t.strip:SetPoint("TOPRIGHT", -1, -1)
+    t.strip:SetHeight(3)
+    t.strip:Hide()
     d.tiles[i] = t
   end
   -- under the tiles: the price now against its average as a pill, then the materials in a card
@@ -1389,11 +1395,17 @@ refresh = function()
     avg and (WHITE .. ns.Money(avg * made) .. "|r") or (GREY .. "-|r"),
     c.profit and ((c.profit >= 0 and GREEN or RED) .. ns.Money(c.profit, true) .. "|r") or (GREY .. "-|r"),
   }
+  -- the colours of the Prices tab: Cost grey, After AH cut blue as the AH, the average yellow with how long it is
+  -- over, Profit green or red
+  local tone = { nil, "blue", "yellow", c.profit and (c.profit >= 0 and "green" or "red") or nil }
+  local label = { "Cost", "After AH cut", ns.HistoryLabel(), "Profit" }
+  if made ~= 1 then label[3] = label[3] .. " x" .. (made % 1 == 0 and string.format("%d", made) or string.format("%.1f", made)) end
   for i, t in ipairs(d.tiles) do
     font(t.label, true) font(t.value)
-    t.label:SetText(GREY .. ({ "Cost", "After AH cut", "Average", "Profit" })[i]
-      .. (i == 3 and made ~= 1 and (" ×" .. (made % 1 == 0 and string.format("%d", made) or string.format("%.1f", made))) or "") .. "|r")
+    local tc = tone[i] and TONE[tone[i]]
+    t.label:SetText((tc and hexOf(tc) or GREY) .. label[i] .. "|r")
     t.value:SetText(vals[i])
+    if tc then t.strip:SetColorTexture(tc[1], tc[2], tc[3], 1) t.strip:Show() else t.strip:Hide() end
   end
   -- the AH price now against the average, when it is 10% or more away: a pill under the tiles
   local top = avgPill(d.avgPill, ns.Market(r.out), avg, " now") and -132 or -106

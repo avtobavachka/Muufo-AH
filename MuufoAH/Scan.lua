@@ -228,9 +228,30 @@ function ns.RefreshButton()
   if GameTooltip:IsOwned(button) then button:GetScript("OnEnter")(button) end
 end
 
+-- FojjiCore puts its own tab and Scan button beside the auction window; ours does the same work, so the two
+-- are kept hidden while the auction window is open (the owner's call of 18 Dec 2026)
+local function ahShown()
+  local frame = _G.AuctionHouseFrame or _G.AuctionFrame
+  return frame and frame:IsShown()
+end
+local function hideFojji()
+  for _, name in ipairs({ "FojjiCoreAuctionScanButton", "FojjiCoreProfessionsTab" }) do
+    local f = _G[name]
+    if f and f.Hide then
+      if not f.muufoHidden then
+        f.muufoHidden = true
+        f:HookScript("OnShow", function(self) if ahShown() then self:Hide() end end)
+      end
+      if ahShown() then f:Hide() end
+    end
+  end
+end
+
 function ns.ShowButton()
   local frame = _G.AuctionHouseFrame or _G.AuctionFrame
   if not frame then return end
+  -- FojjiCore places its buttons a moment after the window opens
+  for _, t in ipairs({ 0, 0.6, 1.2 }) do C_Timer.After(t, hideFojji) end
   if not button then
     button = CreateFrame("Button", nil, frame)
     button:SetSize(32, 32)

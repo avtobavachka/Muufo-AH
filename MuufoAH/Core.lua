@@ -1,6 +1,6 @@
--- Muufo AH: the shared namespace, saved settings, prices and money text.
+-- Muufo Moolah: the shared namespace, saved settings, prices and money text.
 local ADDON, ns = ...
-ns.name = "Muufo AH"
+ns.name = "Muufo Moolah"
 ns.AH_CUT = 0.05
 
 ns.DEFAULTS = {

@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: Muufo AH
+## Title: Muufo Moolah
 ## Notes: Auction prices, disenchant value and craft profit in the tooltip. /muuah prices, /muucraft Best crafts, /muuj Journal, /muucd cooldown card, /muuopt options.
 ## Author: Muufo
 ## Version: 1.0.0

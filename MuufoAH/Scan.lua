@@ -1,4 +1,4 @@
--- Prices taken at the auction house itself: a full scan from the Muufo AH button on the auction
+-- Prices taken at the auction house itself: a full scan from the Muufo Moolah button on the auction
 -- window, and every search you make there, both used at once instead of waiting for the next file.
 local _, ns = ...
 
@@ -63,7 +63,7 @@ local function finish()
   local L = live()
   L.full, L.fullT, L.items = p, time(), {}
   if ns.PricesDirty then ns.PricesDirty() end
-  print(("|cffd9a63aMuufo AH|r: scanned %d items."):format(n))
+  print(("|cffd9a63aMuufo Moolah|r: scanned %d items."):format(n))
   scan = nil
   if ns.RefreshButton then ns.RefreshButton() end
 end
@@ -101,7 +101,7 @@ function ns.FullScan()
   if scan then return end
   local left = waitLeft()
   if left > 0 then
-    print(("|cffd9a63aMuufo AH|r: the auction house allows a full scan again in %d min."):format(math.ceil(left / 60)))
+    print(("|cffd9a63aMuufo Moolah|r: the auction house allows a full scan again in %d min."):format(math.ceil(left / 60)))
     return
   end
   scan = { mins = {}, counts = {}, listings = {} }
@@ -118,7 +118,7 @@ function ns.FullScan()
   if not ok then
     if scan.blizzard then pcall(scan.blizzard.RegisterEvent, scan.blizzard, "AUCTION_ITEM_LIST_UPDATE") end
     scan = nil
-    print("|cffd9a63aMuufo AH|r: the scan couldn't start. Try again in a moment.")
+    print("|cffd9a63aMuufo Moolah|r: the scan couldn't start. Try again in a moment.")
     return
   end
   live().scanAt = time()

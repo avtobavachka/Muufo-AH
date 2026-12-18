@@ -1,4 +1,4 @@
--- The lines Muufo AH adds under an item's tooltip.
+-- The lines Muufo Moolah adds under an item's tooltip.
 local _, ns = ...
 
 local GREEN, YELLOW, RED, GREY, WHITE = "|cff1eff00", "|cffffd100", "|cffff4d4d", "|cff8a8a98", "|cffffffff"

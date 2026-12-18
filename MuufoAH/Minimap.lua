@@ -1,4 +1,4 @@
--- The Muufo AH button on the minimap: left click opens the Prices tab, right click the options.
+-- The Muufo Moolah button on the minimap: left click opens the Prices tab, right click the options.
 local _, ns = ...
 
 local ICON = "Interface\\AddOns\\MuufoAH\\Media\\Logo"
@@ -7,7 +7,7 @@ local function onClick(_, button)
   if button == "RightButton" then ns.OpenOptions() else ns.TogglePrices() end
 end
 local function onTooltip(tip)
-  tip:AddLine("Muufo AH")
+  tip:AddLine("Muufo Moolah")
   tip:AddLine("|cffffffffClick:|r Prices", 0.6, 0.6, 0.65)
   tip:AddLine("|cffffffffRight-click:|r options", 0.6, 0.6, 0.65)
 end
@@ -18,7 +18,7 @@ local function viaLibrary()
   local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
   local DBI = LibStub and LibStub("LibDBIcon-1.0", true)
   if not (LDB and DBI) then return false end
-  local obj = LDB:NewDataObject("MuufoAH", { type = "launcher", text = "Muufo AH", icon = ICON, OnClick = onClick, OnTooltipShow = onTooltip })
+  local obj = LDB:NewDataObject("MuufoAH", { type = "launcher", text = "Muufo Moolah", icon = ICON, OnClick = onClick, OnTooltipShow = onTooltip })
   MuufoAHDB.minimap = MuufoAHDB.minimap or {}
   DBI:Register("MuufoAH", obj, MuufoAHDB.minimap)
   return true

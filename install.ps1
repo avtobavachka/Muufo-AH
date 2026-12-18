@@ -1,4 +1,4 @@
-# Muufo AH installer. Run in PowerShell:
+# Muufo Moolah installer. Run in PowerShell:
 #   irm https://raw.githubusercontent.com/avtobavachka/Muufo-AH/main/install.ps1 | iex
 # It finds WoW Forever, puts the addon in Interface\AddOns\MuufoAH, downloads the prices and sets up the
 # price updates every 2 minutes. Run it again to update the addon.
@@ -27,7 +27,7 @@ function Find-Forever {
 }
 
 Write-Host ''
-Write-Host 'Muufo AH: installing...' -ForegroundColor Yellow
+Write-Host 'Muufo Moolah: installing...' -ForegroundColor Yellow
 $forever = Find-Forever
 if (-not $forever) {
   Write-Host 'WoW Forever was not found in the usual places.'
@@ -74,7 +74,7 @@ Write-Host 'Downloading the prices...'
 if ($LASTEXITCODE -ne 0) { Write-Host 'The prices could not be downloaded now; they will come with the next update.' -ForegroundColor Yellow }
 
 Write-Host ''
-Write-Host 'Done. Muufo AH is installed in:' -ForegroundColor Green
+Write-Host 'Done. Muufo Moolah is installed in:' -ForegroundColor Green
 Write-Host "  $target"
-Write-Host 'Start the game (or exit it fully and start it again), and tick Muufo AH under AddOns on the character screen.'
+Write-Host 'Start the game (or exit it fully and start it again), and tick Muufo Moolah under AddOns on the character screen.'
 Write-Host 'In the game: /muuopt for the options, /muucraft for Best crafts.'

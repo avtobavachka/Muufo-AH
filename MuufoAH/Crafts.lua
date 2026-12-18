@@ -1,4 +1,4 @@
--- The Muufo AH window. Its Best crafts tab: every recipe your characters know, one box per profession, sorted by
+-- The Muufo Moolah window. Its Best crafts tab: every recipe your characters know, one box per profession, sorted by
 -- what it earns when every material is bought on the auction house (/muucraft, the button on the AH). Its Prices
 -- tab lives in Prices.lua (/muuah, the minimap button), its Journal tab in Journal.lua (/muuj).
 local _, ns = ...
@@ -809,11 +809,11 @@ local function build()
     if win.tab == "prices" or win.tab == "journal" then
       -- the Prices and Journal tabs filter their own lists as you type
       local ok, err = pcall(win.tab == "prices" and ns.PricesSetQuery or ns.JournalSetQuery, self:GetText())
-      if not ok then print("|cffd9a63aMuufo AH|r search: " .. tostring(err)) end
+      if not ok then print("|cffd9a63aMuufo Moolah|r search: " .. tostring(err)) end
       return
     end
     local ok, err = pcall(showResults)
-    if not ok then print("|cffd9a63aMuufo AH|r search: " .. tostring(err)) end
+    if not ok then print("|cffd9a63aMuufo Moolah|r search: " .. tostring(err)) end
   end)
   eb:SetScript("OnEnterPressed", function(self)
     if win.tab ~= "crafts" then self:ClearFocus() return end
@@ -1060,7 +1060,7 @@ end
 refresh = function()
   if not (win and win:IsShown()) then return end
   font(win.title, false, true)
-  win.title:SetText("|cfff3f4f6Muufo AH|r")
+  win.title:SetText("|cfff3f4f6Muufo Moolah|r")
   font(win.sub, true)
   win.sub:SetWordWrap(false)
   win.sub:SetText(GREY .. "Prices " .. (ns.AgeText() or "not loaded")
@@ -1251,7 +1251,7 @@ end
 -- open the window on a tab ("prices", "crafts" or "journal"); the same tab again closes it, another switches to it
 function ns.ToggleCrafts(tab)
   if InCombatLockdown() then
-    print("|cffd9a63aMuufo AH|r: the window opens after combat.")
+    print("|cffd9a63aMuufo Moolah|r: the window opens after combat.")
     return
   end
   if not win then build() end

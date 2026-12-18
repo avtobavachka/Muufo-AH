@@ -1,4 +1,4 @@
--- The options panel: Options -> AddOns -> Muufo AH, or /muuopt.
+-- The options panel: Options -> AddOns -> Muufo Moolah, or /muuopt.
 local _, ns = ...
 
 local panel = CreateFrame("Frame")
@@ -252,11 +252,11 @@ ns.OnReady = function()
 end
 
 -- /muuopt and the gear open the options in a window of our own: the game's settings panel refuses to be
--- opened by an addon in this client (ADDON_ACTION_BLOCKED). Options -> AddOns -> Muufo AH still works.
+-- opened by an addon in this client (ADDON_ACTION_BLOCKED). Options -> AddOns -> Muufo Moolah still works.
 local optWin
 function ns.OpenOptions()
   if InCombatLockdown() then
-    print("|cffd9a63aMuufo AH|r: the options open after combat.")
+    print("|cffd9a63aMuufo Moolah|r: the options open after combat.")
     return
   end
   if not optWin then

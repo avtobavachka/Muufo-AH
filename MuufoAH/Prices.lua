@@ -1,4 +1,4 @@
--- The Prices tab of the Muufo AH window: find any item by any part of its name and see what it sells for on the
+-- The Prices tab of the Muufo Moolah window: find any item by any part of its name and see what it sells for on the
 -- auction house, its week, the vendor and your bags. /muuah, or the left click on the minimap button.
 -- It is built inside the Best crafts window (Crafts.lua), which hands it its helpers through ns.UI.
 local _, ns = ...

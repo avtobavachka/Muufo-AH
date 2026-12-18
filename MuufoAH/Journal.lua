@@ -1,4 +1,4 @@
--- The Journal tab of the Muufo AH window: what drops where in the dungeons and raids that are in WoW Forever now,
+-- The Journal tab of the Muufo Moolah window: what drops where in the dungeons and raids that are in WoW Forever now,
 -- and the recipes that drop there. /muuj. The loot comes from JournalData.lua (made from AtlasLoot Forever's tables
 -- by tools/journal_db.py); what drops from a boss and is not in it yet is kept here the first time it is looted.
 -- It is built inside the Best crafts window (Crafts.lua), which hands it its helpers through ns.UI.

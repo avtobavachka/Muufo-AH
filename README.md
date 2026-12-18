@@ -1,4 +1,6 @@
-# Muufo AH
+# Muufo Moolah
+
+(Called Muufo AH before; its folder in AddOns, its saved settings and its commands are the same.)
 
 A small WoW: Forever addon for the PvP Horde auction house. Under every item's tooltip it shows:
 
@@ -23,7 +25,7 @@ shows near the top of the screen with the raid warning sound, and a line in chat
 
 ## Licence
 
-Muufo AH is free software under the GNU General Public License, version 2 (LICENSE). The Journal's loot tables
+Muufo Moolah is free software under the GNU General Public License, version 2 (LICENSE). The Journal's loot tables
 come from [AtlasLoot Forever](https://www.curseforge.com/projects/1422985) by sliccer (GPL-2.0), made into
 `JournalData.lua` by `tools/journal_db.py`.
 
@@ -36,7 +38,7 @@ come from [AtlasLoot Forever](https://www.curseforge.com/projects/1422985) by sl
    irm https://raw.githubusercontent.com/avtobavachka/Muufo-AH/main/install.ps1 | iex
    ```
 
-3. When it says **Done**, start the game (or exit it fully and start it again) and tick **Muufo AH** under
+3. When it says **Done**, start the game (or exit it fully and start it again) and tick **Muufo Moolah** under
    AddOns on the character screen.
 
 Run the same line again to update the addon.
@@ -55,9 +57,9 @@ Run the same line again to update the addon.
    - If it says it *could not create the update task*: right-click `StartMe.bat`, choose
      **Run as administrator**.
 5. **Start the game** (or, if it is already running, exit it fully and start it again: a new addon is only
-   found at start). On the character screen click **AddOns** and make sure **Muufo AH** is ticked.
+   found at start). On the character screen click **AddOns** and make sure **Muufo Moolah** is ticked.
 6. **In the game, open each profession window once** on every character that has a crafting profession.
-   That is how Muufo AH learns your recipes.
+   That is how Muufo Moolah learns your recipes.
 
 From now on the prices download by themselves every 2 minutes while the PC is on. The game reads them
 when you log in or type **/reload**.

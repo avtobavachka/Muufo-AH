@@ -155,7 +155,7 @@ local function show(entries)
   f.list = list
   font(f.eyebrow, 10) font(f.brand, 10) font(f.more, 11)
   f.eyebrow:SetText("|cff5b95ecREADY TO CRAFT|r")
-  f.brand:SetText("|cff6b7280Muufo AH|r")
+  f.brand:SetText("|cff6b7280Muufo Moolah|r")
   local n = math.min(#list, MAX)
   local wide = f.eyebrow:GetStringWidth() + f.brand:GetStringWidth() + 24
   for i = 1, n do
@@ -202,7 +202,7 @@ local function sayNow(entries)
     bits[#bits + 1] = "|T" .. tostring(e.icon or 134400) .. ":14:14:0:0:64:64:5:59:5:59|t |cffffd27a" .. e.name
       .. "|r |cff8a8f98(|r" .. whoText(e.char) .. "|cff8a8f98)|r"
   end
-  print("|cffd9a63aMuufo AH|r Ready to craft: " .. table.concat(bits, ", "))
+  print("|cffd9a63aMuufo Moolah|r Ready to craft: " .. table.concat(bits, ", "))
 end
 
 local function say(entries)

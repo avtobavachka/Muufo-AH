@@ -1,8 +1,8 @@
 @echo off
 setlocal
-title Muufo AH
+title Muufo Moolah
 set "TOOLS=%~dp0Tools"
-echo Muufo AH: setting up the price updates...
+echo Muufo Moolah: setting up the price updates...
 echo.
 schtasks /Create /F /SC MINUTE /MO 2 /TN "Muufo AH prices" /TR "wscript.exe \"%TOOLS%\run-hidden.vbs\"" >nul
 if errorlevel 1 (

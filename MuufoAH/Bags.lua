@@ -320,11 +320,13 @@ local function Window(o)
   local AFTER = 12                -- below a group, before the next title
 
   -- the groups: full-width ones across, half-width ones two to a line when each fits in four columns
-  -- the free space as the last group: a square for the bags and one for the reagent bag, the number green, yellow at
-  -- five or fewer, red when full; an item dropped on a square goes to the first free slot of its kind
+  -- the free space as the last group: a button for the bags and one for the reagent bag, the icon and the number on
+  -- one line (the owner's pick of 19 Dec, picture 2), the number white, yellow at five or fewer, red when full; an
+  -- item dropped on a button goes to the first free slot of its kind
+  local TILE_W = 60
   local function freeColor(n)
     if n == 0 then return "|cffef6b5f" elseif n <= 5 then return "|cffffd24a" end
-    return "|cff5fd068"
+    return WHITE
   end
 
   local function drawFree(free, freeReagent, y)
@@ -336,7 +338,7 @@ local function Window(o)
     tiles.bags.n = free
     tiles.bags:Show()
     if hasReagent then
-      place(tiles.reagent, STEP, y)
+      place(tiles.reagent, TILE_W + 6, y)
       tiles.reagent.count:SetText(freeColor(freeReagent) .. freeReagent .. "|r")
       tiles.reagent.n = freeReagent
       tiles.reagent:Show()
@@ -367,7 +369,7 @@ local function Window(o)
     end
     local pending -- a half-width group waiting for a partner on its line
     local keysHidden = o.keyring and not db().showKeys
-    local hiddenKeys = 0
+    local keyCount = lists.keys and #lists.keys or 0
     local function flush()
       if not pending then return end
       y = y + titled(pending.title, #pending.list, 0, y, FULL)
@@ -376,10 +378,7 @@ local function Window(o)
     end
     for _, g in ipairs(GROUPS) do
       local list = lists[g.id]
-      if g.id == "keys" and keysHidden then
-        hiddenKeys = list and #list or 0
-        list = nil
-      end
+      if g.id == "keys" and keysHidden then list = nil end
       if list and #list > 0 then
         table.sort(list, byQualityName)
         if g.half and #list <= HALF * 2 then
@@ -403,7 +402,7 @@ local function Window(o)
     end
     flush()
     y = drawFree(free, freeReagent, y)
-    return y, hiddenKeys
+    return y, keyCount
   end
 
   -- the bags one by one, each slot where it is (the bag button)
@@ -482,21 +481,25 @@ local function Window(o)
     makeButtons()
     hideAll()
     local items, free, freeReagent = gather()
-    local h, hiddenKeys
+    local h, keyCount
     if db().byBag then
-      h, hiddenKeys = drawBags(items), 0
+      h, keyCount = drawBags(items), 0
     else
-      h, hiddenKeys = drawGroups(items, free, freeReagent)
+      h, keyCount = drawGroups(items, free, freeReagent)
     end
     drawSide()
     -- the foot: hidden keys and money
     local f = win.foot
-    ns.UI.font(f.keys, true)
     if db().byBag or not o.keyring then
       f.keysButton:Hide()
     else
-      f.keysButton:Show()
-      f.keys:SetText(GREY .. (db().showKeys and "Keys shown · hide" or ("Keys · " .. hiddenKeys .. " hidden")) .. "|r")
+      -- the key: grey with the number of keys while they are hidden, lit while they show in the bags
+      local k, on = f.keysButton, db().showKeys and true or false
+      k:Show()
+      k.icon:SetDesaturated(not on)
+      k.icon:SetVertexColor(on and 1 or 0.6, on and 1 or 0.6, on and 1 or 0.6)
+      k.lit:SetShown(on)
+      k.count:SetText(keyCount > 0 and keyCount or "")
     end
     ns.UI.font(f.money, true)
     f.money:SetText(WHITE .. ns.Money(GetMoney()) .. "|r")
@@ -671,20 +674,22 @@ local function Window(o)
     -- the free space squares
     local function freeTile(reagent)
       local t = CreateFrame("Button", nil, content, "BackdropTemplate")
-      t:SetSize(SLOT, SLOT)
+      t:SetSize(TILE_W, SLOT)
       if t.SetBackdrop then
         t:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        t:SetBackdropColor(0.17, 0.19, 0.25, 1)
-        if reagent then t:SetBackdropBorderColor(0.23, 0.545, 1, 1) else t:SetBackdropBorderColor(0.29, 0.32, 0.4, 1) end
+        t:SetBackdropColor(0.137, 0.157, 0.22, 1)
+        t:SetBackdropBorderColor(0.227, 0.255, 0.322, 1)
       end
+      t:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+      t:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.06)
       t.icon = t:CreateTexture(nil, "ARTWORK")
       t.icon:SetSize(16, 16)
-      t.icon:SetPoint("TOPLEFT", 3, -3)
+      t.icon:SetPoint("LEFT", 9, 0)
       t.icon:SetTexture(ICONS .. (reagent and "reagentbag.png" or "bags.png"))
-      t.icon:SetVertexColor(0.67, 0.69, 0.74)
-      -- the number in the addon's font, large and outlined, clear of the icon
+      t.icon:SetVertexColor(0.55, 0.565, 0.6)
+      -- the number in the addon's font, beside the icon
       t.count = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-      t.count:SetPoint("BOTTOMRIGHT", -2, 1)
+      t.count:SetPoint("LEFT", t.icon, "RIGHT", 6, 0)
       local path, _, _ = GameFontHighlight:GetFont()
       t.count:SetFont(ns.Opt().font or path, 14, "THICKOUTLINE")
       local function drop() dropIntoFree(reagent) end
@@ -710,12 +715,31 @@ local function Window(o)
     line:SetColorTexture(0.165, 0.188, 0.251, 1)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", 0, 0) line:SetPoint("TOPRIGHT", 0, 0)
-    foot.keysButton = CreateFrame("Button", nil, foot)
-    foot.keysButton:SetPoint("BOTTOMLEFT", 0, 2)
-    foot.keysButton:SetSize(140, 12)
-    foot.keys = foot.keysButton:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    foot.keys:SetPoint("LEFT", 0, 0)
-    foot.keysButton:SetScript("OnClick", function() db().showKeys = not db().showKeys draw() end)
+    -- the keys: a key with their number (the owner, 19 Dec: an icon in place of the grey line); a click shows them
+    local k = CreateFrame("Button", nil, foot)
+    k:SetPoint("BOTTOMLEFT", 0, 0)
+    k:SetSize(20, 20)
+    k.lit = k:CreateTexture(nil, "BACKGROUND")
+    k.lit:SetPoint("TOPLEFT", -2, 2) k.lit:SetPoint("BOTTOMRIGHT", 2, -2)
+    k.lit:SetColorTexture(0.357, 0.584, 0.925, 0.35)
+    k.icon = k:CreateTexture(nil, "ARTWORK")
+    k.icon:SetAllPoints()
+    k.icon:SetTexture("Interface\\Icons\\INV_Misc_Key_03")
+    k.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    k.count = k:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    k.count:SetPoint("BOTTOMRIGHT", 3, -1)
+    local kpath = GameFontHighlight:GetFont()
+    k.count:SetFont(ns.Opt().font or kpath, 11, "THICKOUTLINE")
+    k:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    k:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+    k:SetScript("OnClick", function() db().showKeys = not db().showKeys draw() end)
+    k:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(db().showKeys and "Keys: shown · click to hide" or "Keys: hidden · click to show")
+      GameTooltip:Show()
+    end)
+    k:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    foot.keysButton = k
     foot.money = foot:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     foot.money:SetPoint("BOTTOMRIGHT", 0, 2)
     win.foot = foot

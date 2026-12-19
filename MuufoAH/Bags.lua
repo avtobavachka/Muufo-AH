@@ -459,11 +459,8 @@ local function iconButton(parent, texture, tip, onClick)
   b:SetSize(20, 20)
   b.icon = b:CreateTexture(nil, "ARTWORK")
   b.icon:SetAllPoints()
-  if type(texture) == "string" and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(texture) then
-    b.icon:SetAtlas(texture)
-  else
-    b.icon:SetTexture(texture)
-  end
+  b.icon:SetTexture(texture)
+  b.icon:SetVertexColor(0.85, 0.87, 0.9)
   b.on = b:CreateTexture(nil, "BACKGROUND")
   b.on:SetPoint("TOPLEFT", -3, 3) b.on:SetPoint("BOTTOMRIGHT", 3, -3)
   b.on:SetColorTexture(0.357, 0.584, 0.925, 0.35)
@@ -567,15 +564,14 @@ local function build()
   win.title:SetPoint("LEFT", 0, 0)
   U.font(win.title, false, true)
   win.title:SetText(WHITE .. "Bags|r")
-  win.close = iconButton(head, "Interface\\Buttons\\UI-StopButton", "Close", function() win:Hide() end)
+  -- the three icons are BetterBags' own (MIT, Media/Bags/LICENSE-BetterBags.txt), one size and one colour
+  local ICONS = "Interface\\AddOns\\MuufoAH\\Media\\Bags\\"
+  win.close = iconButton(head, ICONS .. "close.png", "Close", function() win:Hide() end)
   win.close:SetPoint("RIGHT", 0, 0)
-  -- a full square icon, as large as the broom's
-  win.bagsButton = iconButton(head, "Interface\\Icons\\INV_Misc_Bag_08", "Show the bags",
+  win.bagsButton = iconButton(head, ICONS .. "bags.png", "Show the bags",
     function() db().byBag = not db().byBag draw() end)
-  win.bagsButton.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   win.bagsButton:SetPoint("RIGHT", win.close, "LEFT", -10, 0)
-  win.broom = iconButton(head, "bags-button-autosort-up", "Sort the bags", sortBags)
-  if not win.broom.icon:GetAtlas() then win.broom.icon:SetTexture("Interface\\Icons\\INV_Pet_Broom") end
+  win.broom = iconButton(head, ICONS .. "sort.png", "Sort the bags", sortBags)
   win.broom:SetPoint("RIGHT", win.bagsButton, "LEFT", -10, 0)
 
   -- the search box

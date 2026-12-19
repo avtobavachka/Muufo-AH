@@ -567,8 +567,10 @@ local function build()
   win.title:SetText(WHITE .. "Bags|r")
   win.close = iconButton(head, "Interface\\Buttons\\UI-StopButton", "Close", function() win:Hide() end)
   win.close:SetPoint("RIGHT", 0, 0)
-  win.bagsButton = iconButton(head, "Interface\\Buttons\\Button-Backpack-Up", "Show the bags",
+  -- a full square icon, as large as the broom's
+  win.bagsButton = iconButton(head, "Interface\\Icons\\INV_Misc_Bag_08", "Show the bags",
     function() db().byBag = not db().byBag draw() end)
+  win.bagsButton.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   win.bagsButton:SetPoint("RIGHT", win.close, "LEFT", -10, 0)
   win.broom = iconButton(head, "bags-button-autosort-up", "Sort the bags", sortBags)
   if not win.broom.icon:GetAtlas() then win.broom.icon:SetTexture("Interface\\Icons\\INV_Pet_Broom") end

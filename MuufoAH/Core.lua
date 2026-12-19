@@ -320,3 +320,33 @@ SlashCmdList.MUUFOAH = function(msg)
     ns.TogglePrices()
   end
 end
+
+-- /muuperf: which addons stall the game, by the game's own addon profiler (C_AddOnProfiler): for each loaded
+-- addon the longest it held a frame (peak) and how many frames it held longer than 50 ms, worst first
+SLASH_MUUFOPERF1 = "/muuperf"
+SlashCmdList.MUUFOPERF = function()
+  local P, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
+  local A = C_AddOns
+  if not (P and P.GetAddOnMetric and M and A and A.GetNumAddOns) then
+    print("|cff5b95ecMuufo Moolah|r this game has no addon profiler")
+    return
+  end
+  local rows = {}
+  for i = 1, A.GetNumAddOns() do
+    local name = A.GetAddOnInfo(i)
+    if name and A.IsAddOnLoaded(i) then
+      local ok, peak = pcall(P.GetAddOnMetric, name, M.PeakTime)
+      local ok2, slow = pcall(P.GetAddOnMetric, name, M.CountTimeOver50Ms)
+      local ok3, avg = pcall(P.GetAddOnMetric, name, M.RecentAverageTime)
+      if ok and type(peak) == "number" then
+        rows[#rows + 1] = { name, peak, ok2 and slow or 0, ok3 and avg or 0 }
+      end
+    end
+  end
+  table.sort(rows, function(a, b) return a[2] > b[2] end)
+  print("|cff5b95ecMuufo Moolah|r addons by longest stall (peak ms · frames over 50 ms · recent average ms):")
+  for i = 1, math.min(10, #rows) do
+    local r = rows[i]
+    print(string.format("  %d. %s  %.0f · %d · %.2f", i, r[1], r[2], r[3] or 0, r[4] or 0))
+  end
+end

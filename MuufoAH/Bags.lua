@@ -738,6 +738,8 @@ SlashCmdList.MUUFOBAGS = function(msg)
     setSize(pct / 100)
     print("|cff5b95ecMuufo Moolah|r bags " .. math.floor(size() * 100 + 0.5) .. "%")
   else
-    toggle()
+    -- as /muuguild: the size now and how to change it (B opens the bags)
+    print("|cff5b95ecMuufo Moolah|r bags " .. math.floor(size() * 100 + 0.5) .. "% · /muubags 110 to change it ("
+      .. math.floor(SIZE_MIN * 100) .. "-" .. math.floor(SIZE_MAX * 100) .. ")")
   end
 end

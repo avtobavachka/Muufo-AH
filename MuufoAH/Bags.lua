@@ -2,7 +2,7 @@
 -- top for two minutes, then Consumables, Quest, Weapons, Armor, Materials, Recipes, Other and Junk; Keys hidden until
 -- their line is clicked; free space of the bags and of the reagent bag, and your money. The broom sorts the bags
 -- (stacks merge) and empties Recent Items; the bag button shows the real bags at the side and the window bag by
--- bag, each slot where it is. A search box keeps only the items whose name holds the text.
+-- bag, each slot where it is. A search box dims every item whose name does not hold the text.
 --
 -- The bank is the same window over the bank's tabs (the owner, 19 Dec 2026: "the bank the same"), with a button to buy
 -- the next tab. The game's own bank window stays open behind it, unseen, so a right-click still puts an item in the
@@ -277,7 +277,7 @@ local function Window(o)
         local col, row = (i - 1) % across, math.floor((i - 1) / across)
         place(b.holder, x + col * STEP, y + row * STEP)
         paint(b, it.bag, it.slot, it.info)
-        -- an item the search does not match stays in its place, dimmed (the bags one by one; the owner, 19 Dec)
+        -- an item the search does not match stays in its place, dimmed (the owner, 19 Dec)
         b.holder:SetAlpha(it.show == false and 0.2 or 1)
         b.holder:Show()
         b:Show() -- the game's item button starts hidden; its holder alone decides now
@@ -368,15 +368,14 @@ local function Window(o)
   local function drawGroups(items, free, freeReagent)
     local lists = {}
     local recentList = {}
+    -- every item keeps its place while searching; block() dims those the search does not match (the owner, 19 Dec)
     for _, it in ipairs(items) do
-      if it.show then
-        if isRecent(it.k, it.info.itemID) then
-          recentList[#recentList + 1] = it
-        else
-          local g = groupOf(it.info, it.bag, it.slot)
-          lists[g] = lists[g] or {}
-          table.insert(lists[g], it)
-        end
+      if isRecent(it.k, it.info.itemID) then
+        recentList[#recentList + 1] = it
+      else
+        local g = groupOf(it.info, it.bag, it.slot)
+        lists[g] = lists[g] or {}
+        table.insert(lists[g], it)
       end
     end
     local y = 0

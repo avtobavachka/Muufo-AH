@@ -41,6 +41,16 @@ local function secret(v) return issecretvalue and issecretvalue(v) end
 -- then does not count again. The game's limit of 5 counts each dungeon from when you left it (as the instance
 -- trackers that check it against the game do), so one you are in still counts and frees an hour after you leave.
 
+-- the creatures are looked at only while inside and until the dungeon's number is known: never in a city full
+-- of nameplates
+local seek = CreateFrame("Frame")
+local function seekOn()
+  for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED" }) do
+    pcall(seek.RegisterEvent, seek, e)
+  end
+end
+local function seekOff() seek:UnregisterAllEvents() end
+
 local function runOf(r, enteredAt)
   for i, run in ipairs(r.runs) do if run.e == enteredAt then return run, i end end
 end
@@ -66,13 +76,18 @@ local function onZone()
   local inside = (kind == "party" or kind == "raid") and not secret(name)
   local cur, now = r.cur, time()
   if inside then
-    if cur and not cur.leftAt and not cur.resetAt and cur.map == mapID then return end -- a reload inside
+    if cur and not cur.leftAt and not cur.resetAt and cur.map == mapID then -- a reload inside
+      if not cur.zone then seekOn() end
+      return
+    end
     -- the one you were last in, to find out whether this is the same
     r.prev = cur and { name = cur.name, map = cur.map, kind = cur.kind, enteredAt = cur.enteredAt, zone = cur.zone,
       resetAt = cur.resetAt } or nil
     r.cur = { name = name, map = mapID, kind = kind, enteredAt = now, visitAt = now }
     r.runs[#r.runs + 1] = { e = now }
+    seekOn()
   elseif cur and not cur.leftAt then
+    seekOff()
     cur.leftAt = now
     local run = runOf(r, cur.enteredAt)
     if run then run.l = now end
@@ -83,7 +98,7 @@ end
 local function onUnit(unit)
   local r = db()
   local cur = r.cur
-  if not cur or cur.leftAt or cur.zone or not UnitGUID then return end
+  if not cur or cur.leftAt or cur.zone or not UnitGUID then seekOff() return end
   local guid = UnitGUID(unit)
   if type(guid) ~= "string" or secret(guid) then return end
   local kind, _, _, _, zone = strsplit("-", guid)
@@ -102,7 +117,14 @@ local function onUnit(unit)
   else
     cur.zone = zone
   end
+  seekOff()
 end
+seek:SetScript("OnEvent", function(_, event, unit)
+  if not MuufoAHDB then return end
+  if event == "PLAYER_TARGET_CHANGED" then onUnit("target")
+  elseif event == "UPDATE_MOUSEOVER_UNIT" then onUnit("mouseover")
+  elseif type(unit) == "string" then onUnit(unit) end
+end)
 
 -- "%s has been reset." from the game's own text, as a pattern
 local resetPattern
@@ -483,8 +505,7 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "CHAT_MSG_SYSTEM", "LOOT_READY", "LOOT_OPENED",
-  "LOOT_CLOSED", "CHAT_MSG_LOOT", "PLAYER_MONEY", "CHAT_MSG_MONEY", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
-  "NAME_PLATE_UNIT_ADDED" }) do
+  "LOOT_CLOSED", "CHAT_MSG_LOOT", "PLAYER_MONEY", "CHAT_MSG_MONEY" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, arg)
@@ -504,14 +525,10 @@ ev:SetScript("OnEvent", function(_, event, arg)
     onMoney()
   elseif event == "CHAT_MSG_MONEY" then
     onMoneyMessage()
-  elseif event == "PLAYER_TARGET_CHANGED" then
-    onUnit("target")
-  elseif event == "UPDATE_MOUSEOVER_UNIT" then
-    onUnit("mouseover")
-  elseif event == "NAME_PLATE_UNIT_ADDED" then
-    if type(arg) == "string" then onUnit(arg) end
   end
-  if card and card:IsShown() then draw() end
+  -- a new dungeon or a reset shows at once; money and loot wait for the card's own second
+  if (event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "CHAT_MSG_SYSTEM")
+    and card and card:IsShown() then draw() end
 end)
 
 local ready = ns.OnReady

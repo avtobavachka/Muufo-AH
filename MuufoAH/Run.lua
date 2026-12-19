@@ -175,8 +175,9 @@ local function resetSession()
   s.state, s.elapsed, s.money, s.items, s.resumedAt = "stopped", 0, 0, 0, nil
 end
 
--- Loot: the money that comes while a loot window is open (or with the game's money line, a share of a group's
--- loot), and every item the game's loot line says you received ("You receive loot: ...", rolls won included;
+-- Loot: the money the game's money line says you looted ("You loot 18 Silver, 37 Copper", a share of a group's
+-- loot too), read from its own text; only when that line is hidden from addons (a fight in a dungeon) the money
+-- that came with it. And every item the game's loot line says you received ("You receive loot: ...", rolls won included;
 -- not items bought, made or given by a quest) at what a vendor pays for it, cloth at its AH price after the
 -- cut. The loot line and not the loot window's slots: fast auto-loot takes slots before the window has told
 -- what was in them.
@@ -228,16 +229,39 @@ local function onLootLine(msg)
   end
 end
 
+-- "18 Silver" and the like, from the game's own words
+local COIN = {}
+for _, g in ipairs({ { "GOLD_AMOUNT", 10000 }, { "SILVER_AMOUNT", 100 }, { "COPPER_AMOUNT", 1 } }) do
+  local text = _G[g[1]]
+  if type(text) == "string" then COIN[#COIN + 1] = { (text:gsub("%%d", "(%%d+)")), g[2] } end
+end
+
+local function moneyIn(msg)
+  local total = 0
+  for _, c in ipairs(COIN) do
+    local n = tonumber(msg:match(c[1]))
+    if n then total = total + n * c[2] end
+  end
+  return total
+end
+
+-- the money changing: counted only for a money line the game kept from addons
 local function onMoney()
   local now = GetMoney()
   if secret(now) then return end
   local delta = lastMoney and (now - lastMoney) or 0
   lastMoney = now
   if delta <= 0 then return end
-  if lootOpen or GetTime() - msgAt < 2 then addMoney(delta) else pending = { delta, GetTime() } end
+  if GetTime() - msgAt < 2 then addMoney(delta) msgAt = 0 else pending = { delta, GetTime() } end
 end
 
-local function onMoneyMessage()
+local function onMoneyMessage(msg)
+  if type(msg) == "string" and not secret(msg) then
+    addMoney(moneyIn(msg))
+    pending = nil
+    return
+  end
+  -- a line addons may not read: the money that came with it, before or just after
   if pending and GetTime() - pending[2] < 2 then addMoney(pending[1]) pending = nil return end
   msgAt = GetTime()
 end
@@ -524,7 +548,7 @@ ev:SetScript("OnEvent", function(_, event, arg)
   elseif event == "PLAYER_MONEY" then
     onMoney()
   elseif event == "CHAT_MSG_MONEY" then
-    onMoneyMessage()
+    onMoneyMessage(arg)
   end
   -- a new dungeon or a reset shows at once; money and loot wait for the card's own second
   if (event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "CHAT_MSG_SYSTEM")

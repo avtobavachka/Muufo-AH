@@ -14,7 +14,7 @@ A small WoW: Forever addon for the PvP Horde auction house. Under every item's t
 
 In the game: **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab,
 **/muuj** the Journal (what drops from which boss in the dungeons and raids that are in WoW Forever now, and the
-recipes that drop there), **/muugh** the Run card (the time since you entered the dungeon, the dungeons
+recipes that drop there), **/muubags** the bags (one window for every bag; B opens it), **/muugh** the Run card (the time since you entered the dungeon, the dungeons
 entered in the last hour of the 5 the game allows and when the next is free, and a farming session you start, pause,
 end and reset from its right-click menu: money looted, items at their vendor price, the total and per hour; the menu
 also resets the dungeon and locks the card), **/muuopt** the options. Every search also takes a kind of item: *helmet*, *arrows*,

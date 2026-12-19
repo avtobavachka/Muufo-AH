@@ -1,0 +1,719 @@
+-- Muufo bags: every bag in one window (the owner's design of 19 Dec 2026, after BetterBags' look). Recent Items on
+-- top for two minutes, then Consumables, Quest, Weapons, Armor, Materials, Recipes, Other and Junk; Keys hidden until
+-- their line is clicked; free space of the bags and of the reagent bag, and your money. The broom sorts the bags
+-- (stacks merge) and empties Recent Items; the bag button shows the real bags at the side and the window bag by
+-- bag, each slot where it is. A search box keeps only the items whose name holds the text.
+--
+-- Built not to stutter (BetterBags held the game 0.6 s when a merchant opened it): a button per slot is made
+-- once, out of combat; a closed window draws nothing; a change in the bags redraws once, a moment later; the
+-- items are sorted into groups from the game's item class alone (no item data asked of the server).
+local _, ns = ...
+
+local SLOT, GAP = 32, 4          -- a slot and the space between slots
+local STEP = SLOT + GAP
+local PAD = 12                   -- the window's inner margin
+local COLS = 8                   -- slots across the window
+local HALF = 4                   -- slots across a half-width group
+local RECENT = 120               -- seconds an item stays in Recent Items
+local GOLD, GREY, WHITE = "|cffe2b53a", "|cff8b9099", "|cfff3f4f6"
+
+local C = C_Container
+local REAGENT_BAG = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+
+local function db()
+  MuufoAHDB.bags = MuufoAHDB.bags or {}
+  return MuufoAHDB.bags
+end
+
+-- the bags you carry: the backpack, the four bag slots and the reagent bag when you have one
+local function carried()
+  local ids = {}
+  for bag = 0, (NUM_BAG_SLOTS or 4) do ids[#ids + 1] = bag end
+  if REAGENT_BAG and C.GetContainerNumSlots(REAGENT_BAG) > 0 then ids[#ids + 1] = REAGENT_BAG end
+  return ids
+end
+
+local function key(bag, slot) return bag * 1000 + slot end
+
+-- Groups -----------------------------------------------------------------------------------------------------
+
+-- in order; half = shares a line with the next half-width group when both are small
+local GROUPS = {
+  { id = "consumables", title = "Consumables" },
+  { id = "quest", title = "Quest" },
+  { id = "weapons", title = "Weapons", half = true },
+  { id = "armor", title = "Armor", half = true },
+  { id = "materials", title = "Materials", half = true },
+  { id = "recipes", title = "Recipes", half = true },
+  { id = "other", title = "Other", half = true },
+  { id = "junk", title = "Junk", half = true },
+  { id = "keys", title = "Keys", half = true },
+}
+
+local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+
+local function groupOf(info, bag, slot)
+  if info.quality == 0 then return "junk" end
+  local classID = select(6, instant(info.itemID))
+  local q = C.GetContainerItemQuestInfo and C.GetContainerItemQuestInfo(bag, slot)
+  if classID == 12 or (q and (q.isQuestItem or q.questID)) then return "quest" end
+  if classID == 0 then return "consumables" end
+  if classID == 2 then return "weapons" end
+  if classID == 4 then return "armor" end
+  if classID == 7 or classID == 5 then return "materials" end
+  if classID == 9 then return "recipes" end
+  if classID == 13 then return "keys" end
+  return "other"
+end
+
+local function nameOf(info)
+  local link = info.hyperlink
+  return (type(link) == "string" and link:match("%[(.-)%]")) or (C_Item and C_Item.GetItemNameByID and
+    C_Item.GetItemNameByID(info.itemID)) or ""
+end
+
+-- Recent Items: a slot whose item grew in number while the bags as a whole gained that item --------------------
+
+local snap, recent = {}, {} -- [key] = { id, count }; [key] = { at, id }
+local sortedAt = 0
+
+local function scan()
+  local now, before, after, fresh = time(), {}, {}, {}
+  for _, s in pairs(snap) do before[s[1]] = (before[s[1]] or 0) + s[2] end
+  for _, bag in ipairs(carried()) do
+    for slot = 1, C.GetContainerNumSlots(bag) do
+      local info = C.GetContainerItemInfo(bag, slot)
+      if info and info.itemID then
+        fresh[key(bag, slot)] = { info.itemID, info.stackCount or 1 }
+        after[info.itemID] = (after[info.itemID] or 0) + (info.stackCount or 1)
+      end
+    end
+  end
+  -- not on the first look, and not while the broom's sort moves things
+  if next(snap) and GetTime() - sortedAt > 3 then
+    for k, s in pairs(fresh) do
+      local old = snap[k]
+      local grew = not old or old[1] ~= s[1] or old[2] < s[2]
+      if grew and (after[s[1]] or 0) > (before[s[1]] or 0) then recent[k] = { now, s[1] } end
+    end
+  end
+  for k, r in pairs(recent) do
+    if not fresh[k] or fresh[k][1] ~= r[2] or now - r[1] >= RECENT then recent[k] = nil end
+  end
+  snap = fresh
+end
+
+local function isRecent(k, id)
+  local r = recent[k]
+  return r and r[2] == id and time() - r[1] < RECENT
+end
+
+-- Buttons: one per slot, the game's own item button, so a click uses, sells, picks up or drops as usual ----------
+
+local win, content, side, redraw
+local buttons = {} -- [key] = button
+local spare = CreateFrame("Frame")
+spare:Hide()
+
+local function buttonFor(bag, slot)
+  local k = key(bag, slot)
+  local b = buttons[k]
+  if b or InCombatLockdown() or not content then return b end
+  -- the game's button reads its bag from its parent's id and its slot from its own
+  local holder = CreateFrame("Frame", nil, content)
+  holder:SetSize(SLOT, SLOT)
+  holder:SetID(bag)
+  holder.bg = holder:CreateTexture(nil, "BACKGROUND")
+  holder.bg:SetAllPoints()
+  holder.bg:SetColorTexture(0.17, 0.19, 0.25, 0.55)
+  b = CreateFrame("ItemButton", "MuufoBagsSlot" .. bag .. "_" .. slot, holder, "ContainerFrameItemButtonTemplate")
+  b:SetID(slot)
+  b:SetScale(SLOT / 37)
+  b:SetPoint("CENTER", holder, "CENTER", 0, 0)
+  b.holder = holder
+  for _, t in ipairs({ b.NewItemTexture, b.BattlepayItemTexture }) do if t then t:SetAlpha(0) end end
+  buttons[k] = b
+  holder:Hide()
+  return b
+end
+
+local function makeButtons()
+  if InCombatLockdown() or not content then return end
+  for _, bag in ipairs(carried()) do
+    for slot = 1, C.GetContainerNumSlots(bag) do buttonFor(bag, slot) end
+  end
+end
+
+local function paint(b, bag, slot, info)
+  SetItemButtonTexture(b, info and info.iconFileID)
+  SetItemButtonCount(b, info and info.stackCount or 0)
+  SetItemButtonDesaturated(b, info and info.isLocked)
+  if SetItemButtonQuality then SetItemButtonQuality(b, info and info.quality, info and info.hyperlink) end
+  local qt = b.IconQuestTexture or _G[b:GetName() .. "IconQuestTexture"]
+  if qt then
+    local q = info and C.GetContainerItemQuestInfo and C.GetContainerItemQuestInfo(bag, slot)
+    if q and q.questID and not q.isActive then
+      qt:SetTexture(TEXTURE_ITEM_QUEST_BANG) qt:Show()
+    elseif q and (q.questID or q.isQuestItem) then
+      qt:SetTexture(TEXTURE_ITEM_QUEST_BORDER) qt:Show()
+    else
+      qt:Hide()
+    end
+  end
+  if b.JunkIcon then b.JunkIcon:Hide() end
+  local cd = b.Cooldown or _G[b:GetName() .. "Cooldown"]
+  if cd and C.GetContainerItemCooldown and info then
+    local start, duration, enable = C.GetContainerItemCooldown(bag, slot)
+    CooldownFrame_Set(cd, start, duration, enable)
+  elseif cd then
+    cd:Hide()
+  end
+  b.holder.bg:SetShown(not info)
+end
+
+-- The window ---------------------------------------------------------------------------------------------------
+
+local labels, used = {}, 0 -- group titles, made as needed
+local function label()
+  used = used + 1
+  local l = labels[used]
+  if not l then
+    l = CreateFrame("Frame", nil, content)
+    l:SetHeight(16)
+    l.text = l:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    l.text:SetPoint("LEFT", 0, 0)
+    l.rule = l:CreateTexture(nil, "ARTWORK")
+    l.rule:SetColorTexture(0.18, 0.21, 0.27, 1)
+    l.rule:SetHeight(1)
+    l.rule:SetPoint("LEFT", l.text, "RIGHT", 6, 0)
+    l.rule:SetPoint("RIGHT", 0, 0)
+    l:EnableMouse(false)
+    labels[used] = l
+  end
+  ns.UI.font(l.text, true)
+  l:Show()
+  return l
+end
+
+local function place(f, x, y)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
+end
+
+-- slots in a block of `across` columns from (x, y); returns the block's height
+local function block(list, x, y, across)
+  for i, it in ipairs(list) do
+    local b = buttons[it.k]
+    if b then
+      local col, row = (i - 1) % across, math.floor((i - 1) / across)
+      place(b.holder, x + col * STEP, y + row * STEP)
+      paint(b, it.bag, it.slot, it.info)
+      b.holder:Show()
+    end
+  end
+  return math.ceil(#list / across) * STEP
+end
+
+local function titled(text, count, x, y, width)
+  local l = label()
+  l:SetWidth(width)
+  place(l, x, y)
+  l.text:SetText(GOLD .. text .. "|r" .. (count and (" " .. GREY .. count .. "|r") or ""))
+  return 20
+end
+
+local function byQualityName(a, b)
+  if a.info.quality ~= b.info.quality then return (a.info.quality or 0) > (b.info.quality or 0) end
+  local na, nb = a.name, b.name
+  if na ~= nb then return na < nb end
+  return (a.info.stackCount or 0) > (b.info.stackCount or 0)
+end
+
+-- the window's bags with their slots, and the items matching the search
+local function gather()
+  local items, free, freeReagent = {}, 0, 0
+  local search = win.search:GetText():lower()
+  for _, bag in ipairs(carried()) do
+    for slot = 1, C.GetContainerNumSlots(bag) do
+      local info = C.GetContainerItemInfo(bag, slot)
+      local k = key(bag, slot)
+      if info and info.itemID then
+        local it = { k = k, bag = bag, slot = slot, info = info, name = nameOf(info) }
+        it.show = search == "" or it.name:lower():find(search, 1, true) ~= nil
+        items[#items + 1] = it
+      elseif bag == REAGENT_BAG then
+        freeReagent = freeReagent + 1
+      else
+        free = free + 1
+      end
+    end
+  end
+  return items, free, freeReagent
+end
+
+local function hideAll()
+  for _, b in pairs(buttons) do b.holder:Hide() end
+  for i = 1, used do labels[i]:Hide() end
+  used = 0
+end
+
+local FULL = COLS * STEP - GAP
+local HALF_W = HALF * STEP - GAP
+local HALF_X = FULL - HALF_W
+
+-- the groups: full-width ones across, half-width ones two to a line when each fits in four columns
+local function drawGroups(items)
+  local lists = {}
+  local recentList = {}
+  for _, it in ipairs(items) do
+    if it.show then
+      if isRecent(it.k, it.info.itemID) then
+        recentList[#recentList + 1] = it
+      else
+        local g = groupOf(it.info, it.bag, it.slot)
+        lists[g] = lists[g] or {}
+        table.insert(lists[g], it)
+      end
+    end
+  end
+  local y = 0
+  if #recentList > 0 then
+    y = y + titled("Recent Items", #recentList, 0, y, FULL)
+    y = y + block(recentList, 0, y, COLS) + 6
+  end
+  local pending -- a half-width group waiting for a partner on its line
+  local keysHidden = not db().showKeys
+  local hiddenKeys = 0
+  local function flush()
+    if not pending then return end
+    y = y + titled(pending.title, #pending.list, 0, y, FULL)
+    y = y + block(pending.list, 0, y, COLS) + 6
+    pending = nil
+  end
+  for _, g in ipairs(GROUPS) do
+    local list = lists[g.id]
+    if g.id == "keys" and keysHidden then
+      hiddenKeys = list and #list or 0
+      list = nil
+    end
+    if list and #list > 0 then
+      table.sort(list, byQualityName)
+      if g.half and #list <= HALF * 2 then
+        if pending then
+          -- two half-width groups side by side
+          titled(pending.title, #pending.list, 0, y, HALF_W)
+          titled(g.title, #list, HALF_X, y, HALF_W)
+          local h1 = block(pending.list, 0, y + 20, HALF)
+          local h2 = block(list, HALF_X, y + 20, HALF)
+          y = y + 20 + math.max(h1, h2) + 6
+          pending = nil
+        else
+          pending = { title = g.title, list = list }
+        end
+      else
+        flush()
+        y = y + titled(g.title, #list, 0, y, FULL)
+        y = y + block(list, 0, y, COLS) + 6
+      end
+    end
+  end
+  flush()
+  return y, hiddenKeys
+end
+
+-- the bags one by one, each slot where it is (the bag button)
+local function drawBags(items)
+  local byKey = {}
+  for _, it in ipairs(items) do byKey[it.k] = it end
+  local names, seen = {}, {}
+  for _, bag in ipairs(carried()) do
+    local name = bag == 0 and (BACKPACK_TOOLTIP or "Backpack") or (C.GetBagName and C.GetBagName(bag)) or ("Bag " .. bag)
+    names[bag] = name
+    seen[name] = (seen[name] or 0) + 1
+  end
+  local count = {}
+  local y = 0
+  for _, bag in ipairs(carried()) do
+    local name = names[bag]
+    if seen[name] > 1 then
+      count[name] = (count[name] or 0) + 1
+      name = name .. " #" .. count[name]
+    end
+    local slots, list, freeHere = C.GetContainerNumSlots(bag), {}, 0
+    for slot = 1, slots do
+      local it = byKey[key(bag, slot)]
+      if not it then
+        freeHere = freeHere + 1
+        it = { k = key(bag, slot), bag = bag, slot = slot }
+      end
+      list[#list + 1] = it
+    end
+    local l = label()
+    l:SetWidth(FULL)
+    place(l, 0, y)
+    l.text:SetText(GOLD .. name .. "|r " .. GREY .. slots .. " slots · " .. freeHere .. " free|r")
+    y = y + 20
+    y = y + block(list, 0, y, COLS) + 6
+  end
+  return y
+end
+
+local function drawSide()
+  if not side then return end
+  side:SetShown(db().byBag)
+  if not db().byBag then return end
+  local y = 8
+  for i, bag in ipairs(carried()) do
+    local b = side.bags[i]
+    if not b then
+      b = CreateFrame("Button", nil, side)
+      b:SetSize(SLOT + 2, SLOT + 2)
+      b.icon = b:CreateTexture(nil, "ARTWORK")
+      b.icon:SetAllPoints()
+      b.num = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+      b.num:SetPoint("BOTTOMRIGHT", -2, 2)
+      b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        if self.bag == 0 then
+          GameTooltip:SetText(BACKPACK_TOOLTIP or "Backpack")
+        elseif C.ContainerIDToInventoryID then
+          GameTooltip:SetInventoryItem("player", C.ContainerIDToInventoryID(self.bag))
+        end
+        GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      side.bags[i] = b
+    end
+    b.bag = bag
+    local tex = bag == 0 and "Interface\\Buttons\\Button-Backpack-Up"
+      or (C.ContainerIDToInventoryID and GetInventoryItemTexture("player", C.ContainerIDToInventoryID(bag)))
+    b.icon:SetTexture(tex or 134400)
+    b.num:SetText(C.GetContainerNumSlots(bag))
+    b:ClearAllPoints()
+    b:SetPoint("TOP", side, "TOP", 0, -y)
+    b:Show()
+    y = y + SLOT + 8
+  end
+  for i = #carried() + 1, #side.bags do side.bags[i]:Hide() end
+  side:SetHeight(y)
+end
+
+local function draw()
+  if not (win and win:IsShown()) then return end
+  makeButtons()
+  hideAll()
+  local items, free, freeReagent = gather()
+  local h, hiddenKeys
+  if db().byBag then
+    h, hiddenKeys = drawBags(items), 0
+  else
+    h, hiddenKeys = drawGroups(items)
+  end
+  drawSide()
+  -- the foot: free space, hidden keys and money
+  local f = win.foot
+  ns.UI.font(f.free, true)
+  f.free:SetText(GREY .. "Free|r " .. WHITE .. free .. "|r" .. (REAGENT_BAG and C.GetContainerNumSlots(REAGENT_BAG) > 0
+    and ("   " .. GREY .. "Reagent|r " .. WHITE .. freeReagent .. "|r") or ""))
+  ns.UI.font(f.keys, true)
+  if db().byBag then
+    f.keysButton:Hide()
+  else
+    f.keysButton:Show()
+    f.keys:SetText(GREY .. (db().showKeys and "Keys shown · hide" or ("Keys · " .. hiddenKeys .. " hidden")) .. "|r")
+  end
+  ns.UI.font(f.money, true)
+  f.money:SetText(WHITE .. ns.Money(GetMoney()) .. "|r")
+  content:SetHeight(math.max(h, 10))
+  -- margin, title, search, the groups, the foot
+  win:SetHeight(PAD + 26 + 8 + 24 + 10 + h + 10 + 40)
+  win.bagsButton.on:SetShown(db().byBag)
+end
+
+-- a change while the window is open redraws once, a moment later
+local queued
+redraw = function()
+  if queued or not (win and win:IsShown()) then return end
+  queued = true
+  C_Timer.After(0.05, function() queued = nil draw() end)
+end
+
+-- the first free slot of a kind, for an item dropped on the free space line
+local function dropIntoFree(reagent)
+  if not CursorHasItem() then return end
+  for _, bag in ipairs(carried()) do
+    if (bag == REAGENT_BAG) == (reagent and true or false) then
+      for slot = 1, C.GetContainerNumSlots(bag) do
+        if not C.GetContainerItemInfo(bag, slot) then C.PickupContainerItem(bag, slot) return end
+      end
+    end
+  end
+end
+
+local function iconButton(parent, texture, tip, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(20, 20)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  if type(texture) == "string" and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(texture) then
+    b.icon:SetAtlas(texture)
+  else
+    b.icon:SetTexture(texture)
+  end
+  b.on = b:CreateTexture(nil, "BACKGROUND")
+  b.on:SetPoint("TOPLEFT", -3, 3) b.on:SetPoint("BOTTOMRIGHT", 3, -3)
+  b.on:SetColorTexture(0.357, 0.584, 0.925, 0.35)
+  b.on:Hide()
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+  b:SetScript("OnClick", onClick)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(tip)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
+local function sortBags()
+  for k in pairs(recent) do recent[k] = nil end
+  sortedAt = GetTime()
+  local sort = (C and C.SortBags) or SortBags
+  if sort then sort() end
+  redraw()
+end
+
+local menu
+local function showMenu()
+  if not menu then
+    menu = CreateFrame("Frame", "MuufoBagsMenu", UIParent, "BackdropTemplate")
+    menu:SetFrameStrata("DIALOG")
+    if menu.SetBackdrop then
+      menu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+      menu:SetBackdropColor(0.106, 0.11, 0.129, 1)
+      menu:SetBackdropBorderColor(0.29, 0.306, 0.345, 1)
+    end
+    menu:SetSize(160, 30)
+    menu.row = CreateFrame("Button", nil, menu)
+    menu.row:SetPoint("TOPLEFT", 1, -4) menu.row:SetPoint("TOPRIGHT", -1, -4)
+    menu.row:SetHeight(22)
+    menu.row.text = menu.row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    menu.row.text:SetPoint("LEFT", 10, 0)
+    menu.row:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    menu.row:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.06)
+    menu.row:SetScript("OnClick", function() db().locked = not db().locked menu:Hide() end)
+    menu:SetScript("OnUpdate", function(self)
+      if (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) and not self:IsMouseOver() then self:Hide() end
+    end)
+    tinsert(UISpecialFrames, "MuufoBagsMenu")
+  end
+  ns.UI.font(menu.row.text)
+  menu.row.text:SetText((db().locked and "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t " or "") .. "Lock position")
+  local x, y = GetCursorPosition()
+  local s = UIParent:GetEffectiveScale()
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s + 4, y / s - 4)
+  menu:Show()
+end
+
+local function build()
+  local U = ns.UI
+  win = U.box(UIParent, 0.086, 0.102, 0.133, 0.165, 0.188, 0.251)
+  _G.MuufoBags = win
+  tinsert(UISpecialFrames, "MuufoBags")
+  win:SetWidth(PAD * 2 + FULL)
+  win:SetFrameStrata("HIGH")
+  win:SetClampedToScreen(true)
+  win:SetMovable(true)
+  win:EnableMouse(true)
+  win:Hide()
+  local p = db().pos
+  if p then win:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+  else win:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -90, 110) end
+
+  -- the title line: drag it to move the window, right-click it to lock it
+  local head = CreateFrame("Frame", nil, win)
+  head:SetPoint("TOPLEFT", PAD, -PAD) head:SetPoint("TOPRIGHT", -PAD, -PAD)
+  head:SetHeight(26)
+  head:EnableMouse(true)
+  head:RegisterForDrag("LeftButton")
+  head:SetScript("OnDragStart", function() if not db().locked then win:StartMoving() end end)
+  head:SetScript("OnDragStop", function()
+    win:StopMovingOrSizing()
+    local point, _, rel, x, y = win:GetPoint()
+    db().pos = { point, rel, x, y }
+  end)
+  head:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then showMenu() end end)
+  win.title = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  win.title:SetPoint("LEFT", 0, 0)
+  U.font(win.title, false, true)
+  win.title:SetText(WHITE .. "Bags|r")
+  win.close = iconButton(head, "Interface\\Buttons\\UI-StopButton", "Close", function() win:Hide() end)
+  win.close:SetPoint("RIGHT", 0, 0)
+  win.bagsButton = iconButton(head, "Interface\\Buttons\\Button-Backpack-Up", "Show the bags",
+    function() db().byBag = not db().byBag draw() end)
+  win.bagsButton:SetPoint("RIGHT", win.close, "LEFT", -10, 0)
+  win.broom = iconButton(head, "bags-button-autosort-up", "Sort the bags", sortBags)
+  if not win.broom.icon:GetAtlas() then win.broom.icon:SetTexture("Interface\\Icons\\INV_Pet_Broom") end
+  win.broom:SetPoint("RIGHT", win.bagsButton, "LEFT", -10, 0)
+
+  -- the search box
+  local search = CreateFrame("EditBox", nil, win, "BackdropTemplate")
+  if search.SetBackdrop then
+    search:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    search:SetBackdropColor(0.055, 0.063, 0.082, 1)
+    search:SetBackdropBorderColor(0.18, 0.21, 0.27, 1)
+  end
+  search:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -8)
+  search:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, -8)
+  search:SetHeight(24)
+  search:SetAutoFocus(false)
+  search:SetFontObject(GameFontHighlightSmall)
+  search:SetTextInsets(24, 8, 0, 0)
+  local glass = search:CreateTexture(nil, "OVERLAY")
+  glass:SetSize(14, 14)
+  glass:SetPoint("LEFT", 6, 0)
+  glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+  search.hint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  search.hint:SetPoint("LEFT", 24, 0)
+  search.hint:SetText("Search")
+  search:SetScript("OnTextChanged", function(self)
+    self.hint:SetShown(self:GetText() == "")
+    redraw()
+  end)
+  search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
+  search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  win.search = search
+
+  content = CreateFrame("Frame", nil, win)
+  content:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -10)
+  content:SetWidth(FULL)
+  content:SetHeight(10)
+
+  -- the foot: hidden keys (click to show), free space (drop an item there), money
+  local foot = CreateFrame("Frame", nil, win)
+  foot:SetPoint("BOTTOMLEFT", PAD, 8) foot:SetPoint("BOTTOMRIGHT", -PAD, 8)
+  foot:SetHeight(32)
+  local line = foot:CreateTexture(nil, "ARTWORK")
+  line:SetColorTexture(0.165, 0.188, 0.251, 1)
+  line:SetHeight(1)
+  line:SetPoint("TOPLEFT", 0, 0) line:SetPoint("TOPRIGHT", 0, 0)
+  foot.keysButton = CreateFrame("Button", nil, foot)
+  foot.keysButton:SetPoint("TOPLEFT", 0, -6)
+  foot.keysButton:SetSize(140, 12)
+  foot.keys = foot.keysButton:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  foot.keys:SetPoint("LEFT", 0, 0)
+  foot.keysButton:SetScript("OnClick", function() db().showKeys = not db().showKeys draw() end)
+  foot.freeButton = CreateFrame("Button", nil, foot)
+  foot.freeButton:SetPoint("BOTTOMLEFT", 0, 2)
+  foot.freeButton:SetSize(150, 12)
+  foot.free = foot.freeButton:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  foot.free:SetPoint("LEFT", 0, 0)
+  local function drop() dropIntoFree(false) end
+  foot.freeButton:SetScript("OnClick", drop)
+  foot.freeButton:SetScript("OnReceiveDrag", drop)
+  foot.money = foot:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  foot.money:SetPoint("BOTTOMRIGHT", 0, 2)
+  win.foot = foot
+
+  -- the real bags at the side, while the bag button is on
+  side = U.box(win, 0.086, 0.102, 0.133, 0.165, 0.188, 0.251)
+  side:SetWidth(SLOT + 14)
+  side:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, 0)
+  side.bags = {}
+  side:Hide()
+
+  win:SetScript("OnShow", function() scan() draw() end)
+  win:SetScript("OnHide", function()
+    win.search:ClearFocus()
+    if menu then menu:Hide() end
+  end)
+  makeButtons()
+end
+
+-- Opening and closing ------------------------------------------------------------------------------------------
+
+local function open() if not win then build() end win:Show() end
+local function close() if win then win:Hide() end end
+local lastToggle
+local function toggle()
+  -- the game can ask twice in one keypress (all bags, then the backpack): once is enough
+  local now = GetTime()
+  if lastToggle == now then return end
+  lastToggle = now
+  if win and win:IsShown() then close() else open() end
+end
+ns.BagsToggle = toggle
+
+-- the game's own bag windows stay hidden; its bank bags are left alone
+local hiddenParent = CreateFrame("Frame")
+hiddenParent:Hide()
+local function hideGameBags()
+  if ContainerFrameCombinedBags then ContainerFrameCombinedBags:SetParent(hiddenParent) end
+  local mine = {}
+  for _, bag in ipairs(carried()) do mine[bag] = true end
+  if REAGENT_BAG then mine[REAGENT_BAG] = true end
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+    local f = _G["ContainerFrame" .. i]
+    if f and not f.muufoHooked then
+      f.muufoHooked = true
+      f:HookScript("OnShow", function(self) if mine[self:GetID()] then self:Hide() end end)
+    end
+  end
+end
+
+-- opening a merchant, the bank, the mail, the auction house or a trade opens the bags; closing it closes them
+local OPENS = {}
+if Enum and Enum.PlayerInteractionType then
+  for _, name in ipairs({ "Merchant", "Banker", "MailInfo", "Auctioneer", "TradePartner", "GuildBanker" }) do
+    local t = Enum.PlayerInteractionType[name]
+    if t then OPENS[t] = true end
+  end
+end
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
+ev:RegisterEvent("ITEM_LOCK_CHANGED")
+ev:RegisterEvent("BAG_UPDATE_COOLDOWN")
+ev:RegisterEvent("PLAYER_MONEY")
+ev:RegisterEvent("QUEST_ACCEPTED")
+ev:RegisterEvent("QUEST_REMOVED")
+ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+pcall(ev.RegisterEvent, ev, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+pcall(ev.RegisterEvent, ev, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+ev:SetScript("OnEvent", function(_, event, arg)
+  if not MuufoAHDB then return end
+  if event == "PLAYER_LOGIN" then
+    hideGameBags()
+    hooksecurefunc("ToggleAllBags", toggle)
+    if ToggleBackpack then hooksecurefunc("ToggleBackpack", toggle) end
+    if MainMenuBarBackpackButton then MainMenuBarBackpackButton:SetScript("OnClick", toggle) end
+    build()
+    scan()
+  elseif event == "BAG_UPDATE_DELAYED" then
+    scan()
+    redraw()
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+    if OPENS[arg] then open() end
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+    if OPENS[arg] then close() end
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    makeButtons() -- slots of a bag put on during a fight
+    redraw()
+  else
+    redraw()
+  end
+end)
+
+-- a recent item leaves Recent Items after two minutes even with nothing else happening
+C_Timer.NewTicker(10, function()
+  if not (win and win:IsShown()) or db().byBag then return end
+  for _, r in pairs(recent) do
+    if time() - r[1] >= RECENT then redraw() return end
+  end
+end)
+
+SLASH_MUUFOBAGS1 = "/muubags"
+SlashCmdList.MUUFOBAGS = function() toggle() end

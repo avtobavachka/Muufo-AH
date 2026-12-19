@@ -374,38 +374,3 @@ gfx:SetScript("OnEvent", function(self)
     .. (GetCVar("raidGraphicsShadowQuality") or "?") .. ", raid SSAO " .. (GetCVar("raidGraphicsSSAO") or "?")
     .. ", raid spell density " .. (GetCVar("raidGraphicsSpellDensity") or "?"))
 end)
-
--- In a capital city the names over friendly players are hidden, and shown again on leaving it (the owner, 19 Dec
--- 2026: the city stutters while the name plates of everyone around come and go). Only what this hid is shown again,
--- also after a logout in the city; never changed in a fight, where the game refuses it, but right after it.
-local CITIES = {
-  ["Orgrimmar"] = true, ["Thunder Bluff"] = true, ["Undercity"] = true, ["Stormwind City"] = true,
-  ["Ironforge"] = true, ["Darnassus"] = true, ["Dalaran"] = true, ["The City of Dalaran"] = true,
-}
-
--- the game's switch for those names: its newer name, else its older one
-local function friendlyNamesCVar()
-  for _, name in ipairs({ "nameplateShowFriendlyPlayers", "nameplateShowFriends" }) do
-    local ok, v = pcall(GetCVar, name)
-    if ok and v ~= nil then return name end
-  end
-end
-
-local city = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_REGEN_ENABLED" }) do
-  city:RegisterEvent(e)
-end
-city:SetScript("OnEvent", function()
-  if not MuufoAHDB or InCombatLockdown() or not SetCVar then return end
-  local cvar = friendlyNamesCVar()
-  if not cvar then return end
-  if CITIES[GetRealZoneText() or ""] then
-    if GetCVar(cvar) == "1" then
-      pcall(SetCVar, cvar, 0)
-      MuufoAHDB.cityHidNames = true
-    end
-  elseif MuufoAHDB.cityHidNames then
-    pcall(SetCVar, cvar, 1)
-    MuufoAHDB.cityHidNames = nil
-  end
-end)

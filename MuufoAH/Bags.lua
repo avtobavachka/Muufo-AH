@@ -191,10 +191,25 @@ local function Window(o)
     return b
   end
 
+  -- a few buttons a frame, never all at once: the bank's hundreds of slots made at its first opening held the game
+  -- 0.2 s (/muuperf, 19 Dec); the window fills in over a few frames instead
+  local BATCH = 24
+  local making
   local function makeButtons()
-    if InCombatLockdown() or not content then return end
+    if making or InCombatLockdown() or not content then return end
+    local made = 0
     for _, bag in ipairs(o.bags()) do
-      for slot = 1, C.GetContainerNumSlots(bag) do buttonFor(bag, slot) end
+      for slot = 1, C.GetContainerNumSlots(bag) do
+        if not buttons[key(bag, slot)] then
+          if made >= BATCH then
+            making = true
+            C_Timer.After(0, function() making = nil makeButtons() redraw() end)
+            return
+          end
+          buttonFor(bag, slot)
+          made = made + 1
+        end
+      end
     end
   end
 

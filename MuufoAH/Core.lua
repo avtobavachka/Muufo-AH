@@ -322,9 +322,12 @@ SlashCmdList.MUUFOAH = function(msg)
 end
 
 -- /muuperf: which addons stall the game, by the game's own addon profiler (C_AddOnProfiler): for each loaded
--- addon the longest it held a frame (peak) and how many frames it held longer than 50 ms, worst first
+-- addon how many frames it held longer than 50 ms and the longest it held one (peak), worst first. The game counts
+-- from its start, a /reload does not clear it (seen 19 Dec: the same numbers after one), so /muuperf reset marks
+-- now and /muuperf then counts only the stalls since; the peak cannot be split and stays the game's own.
+local perfMark -- [addon] = its count of frames over 50 ms at /muuperf reset
 SLASH_MUUFOPERF1 = "/muuperf"
-SlashCmdList.MUUFOPERF = function()
+SlashCmdList.MUUFOPERF = function(msg)
   local P, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
   local A = C_AddOns
   if not (P and P.GetAddOnMetric and M and A and A.GetNumAddOns) then
@@ -339,15 +342,28 @@ SlashCmdList.MUUFOPERF = function()
       local ok2, slow = pcall(P.GetAddOnMetric, name, M.CountTimeOver50Ms)
       local ok3, avg = pcall(P.GetAddOnMetric, name, M.RecentAverageTime)
       if ok and type(peak) == "number" then
-        rows[#rows + 1] = { name, peak, ok2 and slow or 0, ok3 and avg or 0 }
+        rows[#rows + 1] = { name, peak, ok2 and type(slow) == "number" and slow or 0, ok3 and avg or 0 }
       end
     end
   end
-  table.sort(rows, function(a, b) return a[2] > b[2] end)
-  print("|cff5b95ecMuufo Moolah|r addons by longest stall (peak ms · frames over 50 ms · recent average ms):")
+  if (msg or ""):lower():match("reset") then
+    perfMark = {}
+    for _, r in ipairs(rows) do perfMark[r[1]] = r[3] end
+    print("|cff5b95ecMuufo Moolah|r stalls counted from now: /muuperf later shows only those")
+    return
+  end
+  if perfMark then
+    for _, r in ipairs(rows) do r[3] = math.max(0, r[3] - (perfMark[r[1]] or 0)) end
+  end
+  table.sort(rows, function(a, b)
+    if a[3] ~= b[3] then return a[3] > b[3] end
+    return a[2] > b[2]
+  end)
+  print("|cff5b95ecMuufo Moolah|r addons by stalls " .. (perfMark and "since /muuperf reset" or "since the game started")
+    .. " (frames over 50 ms · peak ms · recent average ms):")
   for i = 1, math.min(10, #rows) do
     local r = rows[i]
-    print(string.format("  %d. %s  %.0f · %d · %.2f", i, r[1], r[2], r[3] or 0, r[4] or 0))
+    print(string.format("  %d. %s  %d · %.0f · %.2f", i, r[1], r[3] or 0, r[2], r[4] or 0))
   end
 end
 

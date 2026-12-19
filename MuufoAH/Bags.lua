@@ -259,9 +259,11 @@ local function hideAll()
   used = 0
 end
 
-local FULL = COLS * STEP - GAP
 local HALF_W = HALF * STEP - GAP
-local HALF_X = FULL - HALF_W
+local COL_GAP = 16              -- between two groups on one line
+local FULL = 2 * HALF_W + COL_GAP
+local HALF_X = HALF_W + COL_GAP
+local AFTER = 12                -- below a group, before the next title
 
 -- the groups: full-width ones across, half-width ones two to a line when each fits in four columns
 local function drawGroups(items)
@@ -281,7 +283,7 @@ local function drawGroups(items)
   local y = 0
   if #recentList > 0 then
     y = y + titled("Recent Items", #recentList, 0, y, FULL)
-    y = y + block(recentList, 0, y, COLS) + 6
+    y = y + block(recentList, 0, y, COLS) + AFTER
   end
   local pending -- a half-width group waiting for a partner on its line
   local keysHidden = not db().showKeys
@@ -289,7 +291,7 @@ local function drawGroups(items)
   local function flush()
     if not pending then return end
     y = y + titled(pending.title, #pending.list, 0, y, FULL)
-    y = y + block(pending.list, 0, y, COLS) + 6
+    y = y + block(pending.list, 0, y, COLS) + AFTER
     pending = nil
   end
   for _, g in ipairs(GROUPS) do
@@ -307,7 +309,7 @@ local function drawGroups(items)
           titled(g.title, #list, HALF_X, y, HALF_W)
           local h1 = block(pending.list, 0, y + 20, HALF)
           local h2 = block(list, HALF_X, y + 20, HALF)
-          y = y + 20 + math.max(h1, h2) + 6
+          y = y + 20 + math.max(h1, h2) + AFTER
           pending = nil
         else
           pending = { title = g.title, list = list }
@@ -315,7 +317,7 @@ local function drawGroups(items)
       else
         flush()
         y = y + titled(g.title, #list, 0, y, FULL)
-        y = y + block(list, 0, y, COLS) + 6
+        y = y + block(list, 0, y, COLS) + AFTER
       end
     end
   end
@@ -355,7 +357,7 @@ local function drawBags(items)
     place(l, 0, y)
     l.text:SetText(GOLD .. name .. "|r " .. GREY .. slots .. " slots · " .. freeHere .. " free|r")
     y = y + 20
-    y = y + block(list, 0, y, COLS) + 6
+    y = y + block(list, 0, y, COLS) + AFTER
   end
   return y
 end

@@ -100,9 +100,12 @@ local function endSession()
   s.elapsed, s.state, s.resumedAt = elapsed(), "ended", nil
 end
 
+-- back to zero: a running session goes on counting from now, a paused one stays paused, an ended one stops
 local function resetSession()
   local s = db().session
-  s.state, s.elapsed, s.money, s.items, s.resumedAt = "stopped", 0, 0, 0, nil
+  s.elapsed, s.money, s.items = 0, 0, 0
+  if s.state == "running" then s.resumedAt = time()
+  elseif s.state ~= "paused" then s.state, s.resumedAt = "stopped", nil end
 end
 
 -- Loot: the money that comes while a loot window is open (or with the game's money line, a share of a group's
@@ -347,7 +350,7 @@ function ns.RunMenu(anchor)
   local U = ns.UI
   local s = db().session
   local items = {}
-  local function add(text, tone, fn) items[#items + 1] = { text = text, tone = tone, fn = fn } end
+  local function add(text, tone, fn, confirm) items[#items + 1] = { text = text, tone = tone, fn = fn, confirm = confirm } end
   local function line() items[#items + 1] = { line = true } end
   if s.state == "running" then
     add("Pause session", nil, pauseSession)
@@ -355,7 +358,8 @@ function ns.RunMenu(anchor)
     add(s.state == "paused" and "Resume session" or "Start session", "green", startSession)
   end
   if s.state == "running" or s.state == "paused" then add("End session", nil, endSession) end
-  add("Reset session", nil, resetSession)
+  -- the session's numbers are lost by a slip of the mouse: it asks for a second click
+  add("Reset session", nil, resetSession, "Click again to reset session")
   line()
   add("Reset dungeon", "red", function() if ResetInstances then ResetInstances() end end)
   line()
@@ -400,7 +404,15 @@ function ns.RunMenu(anchor)
       U.font(row.text)
       local c = it.tone and U.TONE[it.tone]
       row.text:SetText((c and U.hexOf(c) or "|cffe4e6ea") .. it.text .. "|r")
-      row:SetScript("OnClick", function() menu:Hide() it.fn() draw() end)
+      row.armed = nil
+      row:SetScript("OnClick", function(self)
+        if it.confirm and not (self.armed and GetTime() - self.armed < 4) then
+          self.armed = GetTime()
+          self.text:SetText(U.hexOf(U.TONE.red) .. it.confirm .. "|r")
+          return
+        end
+        menu:Hide() it.fn() draw()
+      end)
       y = y - 22
     end
     row:Show()

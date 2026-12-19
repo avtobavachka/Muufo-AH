@@ -295,3 +295,36 @@ end
 
 -- the "next scan in" line counts down while the window is open
 C_Timer.NewTicker(30, function() if button and button:IsVisible() then ns.RefreshButton() end end)
+
+-- The Guild & Communities window, larger than the rest of the interface: its own size, kept in
+-- MuufoAHDB.guildScale; Ctrl + mouse wheel over the window changes it.
+local GUILD_DEFAULT, GUILD_MIN, GUILD_MAX, GUILD_STEP = 1.25, 0.8, 2.0, 0.05
+
+local function guildScale()
+  local s = MuufoAHDB and MuufoAHDB.guildScale or GUILD_DEFAULT
+  return math.max(GUILD_MIN, math.min(GUILD_MAX, s))
+end
+
+local function sizeGuild()
+  local f = CommunitiesFrame
+  if not f or InCombatLockdown() then return end
+  f:SetScale(guildScale())
+  if f.muufoSized then return end
+  f.muufoSized = true
+  f:HookScript("OnShow", function(self) if not InCombatLockdown() then self:SetScale(guildScale()) end end)
+  f:EnableMouseWheel(true)
+  f:HookScript("OnMouseWheel", function(self, delta)
+    if not IsControlKeyDown() or InCombatLockdown() then return end
+    local s = guildScale() + delta * GUILD_STEP
+    s = math.floor(math.max(GUILD_MIN, math.min(GUILD_MAX, s)) * 100 + 0.5) / 100
+    MuufoAHDB.guildScale = s
+    self:SetScale(s)
+  end)
+end
+
+local guildWatch = CreateFrame("Frame")
+guildWatch:RegisterEvent("ADDON_LOADED")
+guildWatch:RegisterEvent("PLAYER_LOGIN")
+guildWatch:SetScript("OnEvent", function(_, event, name)
+  if event == "PLAYER_LOGIN" or name == "Blizzard_Communities" then sizeGuild() end
+end)

@@ -1,0 +1,19 @@
+2026-12-19T18:05:48Z
+outcome: success
+house 110: Alliance Auction House
+house 111: Alliance Auction House
+house 112: Alliance Auction House
+house 113: Horde Auction House
+house 114: Horde Auction House
+house 115: Horde Auction House
+house 116: Blackwater Auction House
+house 117: Blackwater Auction House
+house 118: Blackwater Auction House
+house 119: Alliance Auction House
+house 120: Horde Auction House
+house 121: Blackwater Auction House
+house 123: Alliance Auction House
+house 124: Horde Auction House
+house 125: Blackwater Auction House
+written 7476 items from 'Horde Auction House', snapshot Sat, 19 Dec 2026 18:02:54 GMT
+history: 48 snapshots, 48 in the last 14 days, 7693 items with an average

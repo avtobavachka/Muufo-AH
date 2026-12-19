@@ -649,12 +649,15 @@ local function build()
       if reagent then t:SetBackdropBorderColor(0.23, 0.545, 1, 1) else t:SetBackdropBorderColor(0.29, 0.32, 0.4, 1) end
     end
     t.icon = t:CreateTexture(nil, "ARTWORK")
-    t.icon:SetSize(18, 18)
-    t.icon:SetPoint("CENTER", 0, 2)
+    t.icon:SetSize(16, 16)
+    t.icon:SetPoint("TOPLEFT", 3, -3)
     t.icon:SetTexture(ICONS .. (reagent and "reagentbag.png" or "bags.png"))
     t.icon:SetVertexColor(0.67, 0.69, 0.74)
-    t.count = t:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    t.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    -- the number in the addon's font, large and outlined, clear of the icon
+    t.count = t:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    t.count:SetPoint("BOTTOMRIGHT", -2, 1)
+    local path, _, _ = GameFontHighlight:GetFont()
+    t.count:SetFont(ns.Opt().font or path, 14, "THICKOUTLINE")
     local function drop() dropIntoFree(reagent) end
     t:SetScript("OnClick", drop)
     t:SetScript("OnReceiveDrag", drop)

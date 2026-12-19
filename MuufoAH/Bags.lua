@@ -336,12 +336,12 @@ local function Window(o)
 
   -- the groups: full-width ones across, half-width ones two to a line when each fits in four columns
   -- the free space as the last group: a button for the bags and one for the reagent bag, the icon and the number on
-  -- one line (the owner's pick of 19 Dec, picture 2), the number white, yellow at five or fewer, red when full; an
+  -- one line (the owner's pick of 19 Dec, picture 2), the number green, yellow at five or fewer, red when full; an
   -- item dropped on a button goes to the first free slot of its kind
   local TILE_W = 60
   local function freeColor(n)
     if n == 0 then return "|cffef6b5f" elseif n <= 5 then return "|cffffd24a" end
-    return WHITE
+    return "|cff5fd068" -- green while there is room (the owner kept the colour, 19 Dec)
   end
 
   local function drawFree(free, freeReagent, y)
@@ -507,8 +507,7 @@ local function Window(o)
     local f = win.foot
     if o.keyring then
       local k, on = win.keysButton, db().showKeys and true or false
-      k.icon:SetDesaturated(not on)
-      k.icon:SetVertexColor(on and 1 or 0.6, on and 1 or 0.6, on and 1 or 0.6)
+      if on then k.icon:SetVertexColor(0.85, 0.87, 0.9) else k.icon:SetVertexColor(0.5, 0.52, 0.56) end
       k.lit:SetShown(on)
       k.count:SetText(keyCount > 0 and keyCount or "")
     end
@@ -642,7 +641,8 @@ local function Window(o)
     win.title:SetPoint("LEFT", 0, 0)
     U.font(win.title, false, true)
     win.title:SetText(WHITE .. o.title .. "|r")
-    -- the three icons are BetterBags' own (MIT, Media/Bags/LICENSE-BetterBags.txt), one size and one colour
+    -- the bag and close icons are BetterBags' own (MIT, Media/Bags/LICENSE-BetterBags.txt), the broom drawn here in
+    -- their line (sort.png) and the key Tabler's: one size, one stroke and one colour
     local ICONS = "Interface\\AddOns\\MuufoAH\\Media\\Bags\\"
     win.close = iconButton(head, ICONS .. "close.png", "Close", function() win:Hide() if o.closed then o.closed() end end)
     win.close:SetPoint("RIGHT", 0, 0)
@@ -659,8 +659,7 @@ local function Window(o)
     k.lit:SetColorTexture(0.357, 0.584, 0.925, 0.35)
     k.icon = k:CreateTexture(nil, "ARTWORK")
     k.icon:SetAllPoints()
-    k.icon:SetTexture("Interface\\Icons\\INV_Misc_Key_03")
-    k.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    k.icon:SetTexture(ICONS .. "key.png") -- Tabler's key (MIT, Media/Bags/LICENSE-Tabler.txt), the others' line
     k.count = k:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     k.count:SetPoint("BOTTOMRIGHT", 3, -1)
     local kpath = GameFontHighlight:GetFont()

@@ -277,8 +277,10 @@ local function Window(o)
         local col, row = (i - 1) % across, math.floor((i - 1) / across)
         place(b.holder, x + col * STEP, y + row * STEP)
         paint(b, it.bag, it.slot, it.info)
-        -- an item the search does not match stays in its place, dimmed (the owner, 19 Dec)
-        b.holder:SetAlpha(it.show == false and 0.2 or 1)
+        -- an item the search does not match stays in its place, dimmed; junk a little faded, so it does not catch
+        -- the eye (the owner, 19 Dec)
+        local junk = it.info and it.info.quality == 0
+        b.holder:SetAlpha(it.show == false and 0.2 or junk and 0.5 or 1)
         b.holder:Show()
         b:Show() -- the game's item button starts hidden; its holder alone decides now
       end

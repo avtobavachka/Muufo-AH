@@ -131,6 +131,7 @@ local function buttonFor(bag, slot)
   b:SetScale(SLOT / 37)
   b:SetPoint("CENTER", holder, "CENTER", 0, 0)
   b.holder = holder
+  b:EnableMouseWheel(false) -- the wheel goes to the window: Ctrl + wheel sizes it
   for _, t in ipairs({ b.NewItemTexture, b.BattlepayItemTexture }) do if t then t:SetAlpha(0) end end
   buttons[k] = b
   holder:Hide()
@@ -518,12 +519,26 @@ local function showMenu()
   menu:Show()
 end
 
+-- the window's size: 125% at first, Ctrl + mouse wheel over it or /muubags 110 changes it, 80% to 200%
+local SIZE_MIN, SIZE_MAX = 0.8, 2.0
+local function size()
+  return math.max(SIZE_MIN, math.min(SIZE_MAX, db().scale or 1.25))
+end
+local function setSize(s)
+  if InCombatLockdown() then return end
+  db().scale = math.floor(math.max(SIZE_MIN, math.min(SIZE_MAX, s)) * 100 + 0.5) / 100
+  if win then win:SetScale(db().scale) end
+end
+
 local function build()
   local U = ns.UI
   win = U.box(UIParent, 0.086, 0.102, 0.133, 0.165, 0.188, 0.251)
   _G.MuufoBags = win
   tinsert(UISpecialFrames, "MuufoBags")
   win:SetWidth(PAD * 2 + FULL)
+  win:SetScale(size())
+  win:EnableMouseWheel(true)
+  win:SetScript("OnMouseWheel", function(_, delta) if IsControlKeyDown() then setSize(size() + delta * 0.05) end end)
   win:SetFrameStrata("HIGH")
   win:SetClampedToScreen(true)
   win:SetMovable(true)
@@ -717,4 +732,12 @@ C_Timer.NewTicker(10, function()
 end)
 
 SLASH_MUUFOBAGS1 = "/muubags"
-SlashCmdList.MUUFOBAGS = function() toggle() end
+SlashCmdList.MUUFOBAGS = function(msg)
+  local pct = tonumber((msg or ""):match("(%d+)"))
+  if pct then
+    setSize(pct / 100)
+    print("|cff5b95ecMuufo Moolah|r bags " .. math.floor(size() * 100 + 0.5) .. "%")
+  else
+    toggle()
+  end
+end

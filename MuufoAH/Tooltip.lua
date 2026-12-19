@@ -5,6 +5,8 @@ local _, ns = ...
 local GREEN, RED, GREY, WHITE, BLUE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea", "|cff5b95ec"
 -- each way to sell in its own colour: disenchanting purple as enchanting, the vendor gold as coins
 local PURPLE, GOLD = "|cffb48cf2", "|cffe2b53a"
+-- the average yellow, as its tile in the Prices window
+local YELLOW = "|cffffd24a"
 -- the ids shown with Shift
 local ORANGE = "|cffff9f40"
 -- the addon's logo before its name
@@ -131,10 +133,20 @@ local function add(tip, data)
     tip:AddLine(LOGO .. WHITE .. "MUUFO MOOLAH" .. R .. RULE)
     styleLast(tip, true)
   end
+  -- with Shift the groups stand apart: a small empty line before each one after the first
+  local groups = 0
+  local function group()
+    sep()
+    groups = groups + 1
+    if shift and groups > 1 then
+      tip:AddLine(" ")
+      styleLast(tip, true)
+    end
+  end
 
   if not compact then
     if o.lines.ah and ah then
-      sep()
+      group()
       line(tip, label("AH", "ah", BLUE), WHITE .. ns.Money(ah) .. R)
       if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(ah * count) .. R) end
       if shift then
@@ -146,8 +158,8 @@ local function add(tip, data)
     if o.lines.history and usual then
       -- the usual price and the rest of the week show with Shift; without it only the note below, when it matters
       if shift then
-        sep()
-        line(tip, GREY .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
+        group()
+        line(tip, YELLOW .. ns.HistoryLabel() .. R, WHITE .. ns.Money(usual) .. R)
         line(tip, GREEN .. "  lowest" .. R, GREY .. ns.Money(low) .. R, true)
         line(tip, RED .. "  highest" .. R, GREY .. ns.Money(high) .. R, true)
         if sellTime then line(tip, GREY .. "  best time to sell" .. R, GREY .. sellTime .. R, true) end
@@ -164,8 +176,9 @@ local function add(tip, data)
         end
       end
     end
+    local sold = false -- disenchant and vendor share a group
     if o.lines.disenchant and de then
-      sep()
+      group() sold = true
       line(tip, label("Disenchant", "de", PURPLE), WHITE .. ns.Money(de) .. R)
       if deParts and shift then
         for _, part in ipairs(deParts) do
@@ -175,39 +188,54 @@ local function add(tip, data)
       end
     end
     if o.lines.vendor and vendor then
-      sep()
+      if sold then sep() else group() end
       line(tip, label("Vendor", "vendor", GOLD), WHITE .. ns.Money(vendor) .. R)
       if count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(vendor * count) .. R) end
     end
   end
 
-  -- an item one of your characters can make: what the craft earns
-  local m = making[1]
-  if m then
-    local c = m.c
-    if c.sellable and c.net then
-      if shift then
-        sep()
-        note(tip, "after 5% cut: " .. ns.Money(c.net))
-        for _, re in ipairs(m.r.r or {}) do
-          local name = ((C_Item and C_Item.GetItemNameByID) or GetItemInfo)(re[1]) or ("item " .. re[1])
-          local each = ns.CostOf(re[1])
-          line(tip, WHITE .. re[2] .. "  " .. name .. R, each and (WHITE .. ns.Money(each * re[2]) .. R) or (GREY .. "?" .. R))
-        end
+  -- what it costs to make, by the cheapest recipe (Recipes.lua): with Shift for every item a recipe makes, its
+  -- label green when making it costs no more than buying it, red when more, grey when a material has no price;
+  -- what one brings after the AH cut and the profit on one. Without Shift only the profit, for an item one of
+  -- your characters can make.
+  local craft, mats, made = ns.CraftCost(id)
+  if mats and #mats > 0 then
+    local buy = ah or (ns.History(id))
+    local sellable = making[1] and making[1].c.sellable
+    if sellable == nil then
+      local bind = select(14, ((C_Item and C_Item.GetItemInfo) or GetItemInfo)(id))
+      sellable = bind ~= 1
+    end
+    local net = (ah and sellable) and ns.Net(ah) or nil
+    local profit = (net and craft) and (net - craft) or nil
+    local tone = (craft and buy and buy > 0) and (craft <= buy and GREEN or RED) or GREY
+    if shift then
+      group()
+      line(tip, tone .. "Craft cost" .. R, craft and (WHITE .. ns.Money(craft) .. R) or (GREY .. "?" .. R))
+      if craft and count > 1 then line(tip, GREY .. "All " .. count .. R, WHITE .. ns.Money(craft * count) .. R) end
+      for _, re in ipairs(mats) do
+        local name = ((C_Item and C_Item.GetItemNameByID) or GetItemInfo)(re[1]) or ("item " .. re[1])
+        local each = ns.CostOf(re[1])
+        line(tip, GREY .. "  " .. re[2] .. R .. " " .. WHITE .. name .. R,
+          GREY .. (each and ns.Money(each * re[2]) or "?") .. R, true)
       end
-      if c.profit then
-        sep()
-        line(tip, (c.profit >= 0 and GREEN or RED) .. "Profit" .. R, (c.profit >= 0 and GREEN or RED) .. ns.Money(c.profit, true) .. R)
-      end
-    elseif c.cost then
+      if (made or 1) > 1 then line(tip, GREY .. "  one craft makes " .. made .. R, " ", true) end
+      if net then line(tip, BLUE .. "After AH cut" .. R, WHITE .. ns.Money(net) .. R) end
+    end
+    if profit and (shift or #making > 0) then
+      if not shift then sep() end
+      local c = profit >= 0 and GREEN or RED
+      line(tip, c .. "Profit" .. R, c .. ns.Money(profit, true) .. R)
+    elseif not shift and #making > 0 and craft then
+      -- one you make but cannot sell (it binds when picked up): what it costs
       sep()
-      line(tip, WHITE .. "Cost to make" .. R, WHITE .. ns.Money(c.cost) .. R)
+      line(tip, tone .. "Craft cost" .. R, WHITE .. ns.Money(craft) .. R)
     end
   end
 
   -- with Shift: where it drops in the dungeons and raids (the Journal), then the item's id and its icon's id
   if shift then
-    sep()
+    group()
     local from = ns.ItemSources and ns.ItemSources(id)
     if from then
       line(tip, GREY .. "Drops from" .. R, " ", true)

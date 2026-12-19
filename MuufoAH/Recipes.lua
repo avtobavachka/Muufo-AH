@@ -156,3 +156,35 @@ function ns.RecipeByID(recipeID)
     end
   end
 end
+
+-- What one costs to make, every material at its cheaper price of the AH and a vendor (vials, thread), by the
+-- cheapest recipe of the game (RecipeData.lua) or one your characters know: cost of one, the materials of one
+-- craft ({ id, count }) and how many a craft makes. The cost is nil when no recipe makes it or a material has no
+-- price; the materials of the game's first recipe still come back then, so you see what it takes. Tools such as
+-- an anvil are no materials.
+function ns.CraftCost(id)
+  local cheapest, bestMats, bestMade
+  for _, e in ipairs(ns.RecipesMaking(id)) do
+    local each = e.c.cost and e.c.cost / (e.r.made or 1)
+    if each and (not cheapest or each < cheapest) then cheapest, bestMats, bestMade = each, e.r.r, e.r.made or 1 end
+  end
+  for _, r in ipairs(ns.ALL_RECIPES and ns.ALL_RECIPES[id] or {}) do
+    local cost, mats = 0, {}
+    for k = 2, #r, 2 do
+      local c = ns.CostOf(r[k])
+      if not c then cost = nil break end
+      cost = cost + c * r[k + 1]
+      mats[#mats + 1] = { r[k], r[k + 1] }
+    end
+    local each = cost and cost / r[1]
+    if each and (not cheapest or each < cheapest) then cheapest, bestMats, bestMade = each, mats, r[1] end
+  end
+  if not bestMats then
+    local r = ns.ALL_RECIPES and ns.ALL_RECIPES[id] and ns.ALL_RECIPES[id][1]
+    if r then
+      bestMats, bestMade = {}, r[1]
+      for k = 2, #r, 2 do bestMats[#bestMats + 1] = { r[k], r[k + 1] } end
+    end
+  end
+  return cheapest and math.floor(cheapest + 0.5), bestMats, bestMade
+end

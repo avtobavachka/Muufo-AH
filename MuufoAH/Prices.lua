@@ -422,33 +422,7 @@ function ns.PricesRefresh()
     { "Vendor", vendor and vendor > 0 and (WHITE .. ns.Money(vendor) .. "|r") or (GREY .. "-|r") },
     { "Craft cost", GREY .. "-|r" },
   }
-  -- what one costs to make, every material at its cheaper price of the AH and a vendor (vials, thread), by the
-  -- cheapest recipe of the game (RecipeData.lua) or one your characters know; "-" when no recipe makes it or a
-  -- material has no price. Tools such as an anvil are no materials.
-  local cheapest, bestMats, bestMade
-  for _, e in ipairs(ns.RecipesMaking and ns.RecipesMaking(id) or {}) do
-    local each = e.c.cost and e.c.cost / (e.r.made or 1)
-    if each and (not cheapest or each < cheapest) then cheapest, bestMats, bestMade = each, e.r.r, e.r.made or 1 end
-  end
-  for _, r in ipairs(ns.ALL_RECIPES and ns.ALL_RECIPES[id] or {}) do
-    local cost, mats = 0, {}
-    for k = 2, #r, 2 do
-      local c = ns.CostOf(r[k])
-      if not c then cost = nil break end
-      cost = cost + c * r[k + 1]
-      mats[#mats + 1] = { r[k], r[k + 1] }
-    end
-    local each = cost and cost / r[1]
-    if each and (not cheapest or each < cheapest) then cheapest, bestMats, bestMade = each, mats, r[1] end
-  end
-  -- with no price for a material, still the materials of the first recipe, so you see what it takes
-  if not bestMats then
-    local r = ns.ALL_RECIPES and ns.ALL_RECIPES[id] and ns.ALL_RECIPES[id][1]
-    if r then
-      bestMats, bestMade = {}, r[1]
-      for k = 2, #r, 2 do bestMats[#bestMats + 1] = { r[k], r[k + 1] } end
-    end
-  end
+  local cheapest, bestMats, bestMade = ns.CraftCost(id)
   if cheapest then vals[4][2] = WHITE .. ns.Money(math.floor(cheapest + 0.5)) .. "|r" end
   -- crafting against buying: green when making it costs no more than the AH now (else its average), red when more
   local buy = unit or usual

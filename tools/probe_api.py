@@ -12,10 +12,24 @@ REGION = os.environ.get("REGION", "eu")
 API = f"https://{REGION}.api.blizzard.com"
 NAMESPACES = [f"static-forever-{REGION}", f"static-classic1x-{REGION}"]
 PATHS = [
-    "/data/wow/search/creature?name.en_US=Chillhowl&orderby=id",
-    "/data/wow/search/creature?name.en_US=Faldrim%20Anvilmar&orderby=id",
-    "/data/wow/search/creature?name.en_US=Onyxia&orderby=id",
-    "/data/wow/search/creature?name.en_US=Edwin%20VanCleef&orderby=id",
+    "/data/wow/journal-instance/index",
+    "/data/wow/search/journal-encounter?instance.name.en_US=Barrow%20Deeps&orderby=id",
+    "/data/wow/search/journal-encounter?instance.name.en_US=Hyjal%20Summit&orderby=id",
+    "/data/wow/item/278970",
+    "/data/wow/item/278976",
+    "/data/wow/item/279503",
+    "/data/wow/item/278925",
+    "/data/wow/item/278978",
+    "/data/wow/item/278979",
+    "/data/wow/item/278944",
+    "/data/wow/item/278980",
+    "/data/wow/item/278670",
+    "/data/wow/item/278678",
+    "/data/wow/item/278957",
+    "/data/wow/item/278973",
+    "/data/wow/item/278974",
+    "/data/wow/item/278915",
+    "/data/wow/item/278452",
 ]
 
 

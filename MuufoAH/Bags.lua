@@ -19,17 +19,19 @@ local GOLD, GREY, WHITE = "|cffe2b53a", "|cff8b9099", "|cfff3f4f6"
 
 local C = C_Container
 local REAGENT_BAG = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+local KEYRING = (Enum and Enum.BagIndex and Enum.BagIndex.Keyring) or KEYRING_CONTAINER -- WoW Forever keeps keys there
 
 local function db()
   MuufoAHDB.bags = MuufoAHDB.bags or {}
   return MuufoAHDB.bags
 end
 
--- the bags you carry: the backpack, the four bag slots and the reagent bag when you have one
+-- the bags you carry: the backpack, the four bag slots, the reagent bag and the keyring when you have them
 local function carried()
   local ids = {}
   for bag = 0, (NUM_BAG_SLOTS or 4) do ids[#ids + 1] = bag end
   if REAGENT_BAG and C.GetContainerNumSlots(REAGENT_BAG) > 0 then ids[#ids + 1] = REAGENT_BAG end
+  if KEYRING and C.GetContainerNumSlots(KEYRING) > 0 then ids[#ids + 1] = KEYRING end
   return ids
 end
 
@@ -53,6 +55,7 @@ local GROUPS = {
 local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 
 local function groupOf(info, bag, slot)
+  if bag == KEYRING then return "keys" end
   if info.quality == 0 then return "junk" end
   local classID = select(6, instant(info.itemID))
   local q = C.GetContainerItemQuestInfo and C.GetContainerItemQuestInfo(bag, slot)
@@ -245,7 +248,7 @@ local function gather()
         items[#items + 1] = it
       elseif bag == REAGENT_BAG then
         freeReagent = freeReagent + 1
-      else
+      elseif bag ~= KEYRING then -- the keyring holds only keys: its room is no free space
         free = free + 1
       end
     end
@@ -331,7 +334,8 @@ local function drawBags(items)
   for _, it in ipairs(items) do byKey[it.k] = it end
   local names, seen = {}, {}
   for _, bag in ipairs(carried()) do
-    local name = bag == 0 and (BACKPACK_TOOLTIP or "Backpack") or (C.GetBagName and C.GetBagName(bag)) or ("Bag " .. bag)
+    local name = bag == 0 and (BACKPACK_TOOLTIP or "Backpack") or (bag == KEYRING and "Keyring")
+      or (C.GetBagName and C.GetBagName(bag)) or ("Bag " .. bag)
     names[bag] = name
     seen[name] = (seen[name] or 0) + 1
   end
@@ -380,6 +384,8 @@ local function drawSide()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         if self.bag == 0 then
           GameTooltip:SetText(BACKPACK_TOOLTIP or "Backpack")
+        elseif self.bag == KEYRING then
+          GameTooltip:SetText("Keyring")
         elseif C.ContainerIDToInventoryID then
           GameTooltip:SetInventoryItem("player", C.ContainerIDToInventoryID(self.bag))
         end
@@ -390,6 +396,7 @@ local function drawSide()
     end
     b.bag = bag
     local tex = bag == 0 and "Interface\\Buttons\\Button-Backpack-Up"
+      or bag == KEYRING and "Interface\\Icons\\INV_Misc_Key_03"
       or (C.ContainerIDToInventoryID and GetInventoryItemTexture("player", C.ContainerIDToInventoryID(bag)))
     b.icon:SetTexture(tex or 134400)
     b.num:SetText(C.GetContainerNumSlots(bag))

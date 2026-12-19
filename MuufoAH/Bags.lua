@@ -477,6 +477,19 @@ local function Window(o)
           GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- a bag is taken off by dragging it or clicking it, and one held is put on by dropping it or clicking (the
+        -- owner, 19 Dec: the bags could not be taken off); the game itself refuses a bag that is not empty
+        if o.bagInv then
+          b:RegisterForDrag("LeftButton")
+          local function take(self)
+            local inv = o.bagInv(self.bag)
+            if not inv or InCombatLockdown() then return end
+            if CursorHasItem() then PutItemInBag(inv) else PickupBagFromSlot(inv) end
+          end
+          b:SetScript("OnClick", take)
+          b:SetScript("OnDragStart", take)
+          b:SetScript("OnReceiveDrag", take)
+        end
         side.bags[i] = b
       end
       b.bag = bag
@@ -814,6 +827,12 @@ local bags = Window({
     return bag == 0 and "Interface\\Buttons\\Button-Backpack-Up"
       or bag == KEYRING and "Interface\\Icons\\INV_Misc_Key_03"
       or (C.ContainerIDToInventoryID and GetInventoryItemTexture("player", C.ContainerIDToInventoryID(bag)))
+      or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag" -- an empty bag slot
+  end,
+  -- the bag's slot among what you wear, for taking it off or putting one on: not the backpack or the keyring
+  bagInv = function(bag)
+    if bag == 0 or bag == KEYRING or not C.ContainerIDToInventoryID then return end
+    return C.ContainerIDToInventoryID(bag)
   end,
   bagTip = function(bag)
     if bag == 0 then

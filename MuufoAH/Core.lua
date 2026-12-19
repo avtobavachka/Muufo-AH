@@ -374,3 +374,18 @@ gfx:SetScript("OnEvent", function(self)
     .. (GetCVar("raidGraphicsShadowQuality") or "?") .. ", raid SSAO " .. (GetCVar("raidGraphicsSSAO") or "?")
     .. ", raid spell density " .. (GetCVar("raidGraphicsSpellDensity") or "?"))
 end)
+
+-- Faster auto loot, as Leatrix Plus does it (the owner, 19 Dec 2026: its only part he used): when the loot window is
+-- ready and auto loot is on (or its key held, as the game's own setting means), every slot is taken at once, last
+-- first, instead of the game's one by one; at most once in 0.3 s, Leatrix's own setting that he kept.
+local LOOT_DELAY = 0.3
+local lootedAt = 0
+local fastLoot = CreateFrame("Frame")
+fastLoot:RegisterEvent("LOOT_READY")
+fastLoot:SetScript("OnEvent", function()
+  if GetTime() - lootedAt < LOOT_DELAY then return end
+  lootedAt = GetTime()
+  if GetCVarBool("autoLootDefault") == IsModifiedClick("AUTOLOOTTOGGLE") then return end
+  for i = GetNumLootItems(), 1, -1 do LootSlot(i) end
+  lootedAt = GetTime()
+end)

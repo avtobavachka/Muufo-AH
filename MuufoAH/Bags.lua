@@ -209,6 +209,7 @@ local function block(list, x, y, across)
       place(b.holder, x + col * STEP, y + row * STEP)
       paint(b, it.bag, it.slot, it.info)
       b.holder:Show()
+      b:Show() -- the game's item button starts hidden; its holder alone decides now
     end
   end
   return math.ceil(#list / across) * STEP

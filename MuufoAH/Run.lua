@@ -271,7 +271,7 @@ local function draw()
     local from = cur.visitAt or cur.enteredAt
     card.name:SetText("|cffe4e6ea" .. (cur.name or "?") .. "|r")
     card.timer:SetText((inside and "|cffe4e6ea" or "|cff8b9099") .. clock((cur.leftAt or cur.resetAt or now) - from) .. "|r")
-    card.caption:SetText("|cff8b9099" .. (inside and "since you entered" or "your last time inside") .. "|r")
+    card.caption:SetText("|cff8b9099" .. (inside and "inside now" or "last visit") .. "|r")
   else
     card.name:SetText("|cffe4e6eaNo dungeon yet|r")
     card.timer:SetText("|cff8b9099--:--|r")
@@ -280,6 +280,8 @@ local function draw()
   local s = r.session
   local st = STATE[s.state] or STATE.stopped
   card.info:SetText("|cff8b9099Session " .. clock(elapsed()) .. " · |r" .. hex(U.TONE[st[2]]) .. st[1] .. "|r")
+  -- never under the caption on the right: as wide as the room left of it, cut short beyond that
+  card.info:SetWidth(math.max(40, W - 12 - 34 - 10 - math.ceil(card.caption:GetStringWidth()) - 8 - 12))
   -- the dungeons of the last hour
   local list = entriesThisHour()
   local n = #list

@@ -121,7 +121,7 @@ local function setSize(s)
 end
 
 -- A window over a list of bags. o: name, title, db, bags, bagName, bagIcon, bagTip, sort, sortTip, bagsTip, pos,
--- recent, keyring, reagent, and optional built(win, foot), drawn(win) and closed()
+-- recent, keyring, reagent, and optional built(win, foot), drawn(win), closed() and hidden()
 local function Window(o)
   local function db() return o.db() end
 
@@ -756,6 +756,7 @@ local function Window(o)
     win:SetScript("OnHide", function()
       win.search:ClearFocus()
       if menu then menu:Hide() end
+      if o.hidden then o.hidden() end
     end)
     makeButtons()
   end
@@ -832,6 +833,16 @@ local function closeBank()
 end
 
 local bank
+local atBank = false -- between the bank opening and closing, whether our window shows or not
+
+-- our bank window hidden (its X, Escape) ends the visit, as closing the game's bank does: else the bank stays open
+-- unseen and a right-click in the bags puts the item back in it. A moment later, never inside the hiding itself
+-- (Escape hides it from the game's own code: BetterBags' notes)
+local function leaveBank()
+  if not atBank then return end
+  C_Timer.After(0, function() if atBank then closeBank() end end)
+end
+
 local function updateBuy(win)
   local buy = win.buy
   if not buy then return end
@@ -886,8 +897,7 @@ bank = Window({
     win.buy = buy
   end,
   drawn = updateBuy,
-  -- the close button ends the visit to the bank as the game's own would (never from hiding: BetterBags' notes)
-  closed = closeBank,
+  hidden = leaveBank,
 })
 
 -- the game's own bank window stays open behind ours, unseen: its panel keeps telling the game where a
@@ -942,9 +952,15 @@ if Enum and Enum.PlayerInteractionType then
 end
 
 local function bankOpen()
+  atBank = true
   if bankDb().off then return end
   bank.scan()
   bank.open()
+end
+
+local function bankClosed()
+  atBank = false
+  bank.close()
 end
 
 local ev = CreateFrame("Frame")
@@ -981,12 +997,12 @@ ev:SetScript("OnEvent", function(_, event, arg)
     if BANKERS[arg] then bankOpen() end
   elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
     if OPENS[arg] then bags.close() end
-    if BANKERS[arg] then bank.close() end
+    if BANKERS[arg] then bankClosed() end
   elseif event == "BANKFRAME_OPENED" then
     bags.open() -- whichever way the bank opened, the game says so here too
     bankOpen()
   elseif event == "BANKFRAME_CLOSED" then
-    bank.close()
+    bankClosed()
   elseif event == "PLAYER_REGEN_ENABLED" then
     bags.makeButtons() -- slots of a bag put on during a fight
     bags.redraw()

@@ -187,5 +187,32 @@
    291869,
    278481
   ]
+ },
+ "BarrowDeepsRaid|Umbrinoth (Bonus Boss)": {
+  "source": "wowhead.com/forever/news/latest-items-discovered-in-wow-forever-more-barrow-deeps-raid-drops-384295 (19 Dec 2026): the two tusks of Umbrinoth",
+  "items": [
+   278990,
+   280573
+  ]
+ },
+ "BarrowDeepsRaid|Boss unknown": {
+  "source": "wowhead.com/forever/news/latest-items-discovered-in-wow-forever-more-barrow-deeps-raid-drops-384295 (19 Dec 2026): Barrow Deeps drops, the boss not given",
+  "items": [
+   278985,
+   276786,
+   278917,
+   278986,
+   278923,
+   278922,
+   278924,
+   278951,
+   278655,
+   278973,
+   278956,
+   278974,
+   278926,
+   278915,
+   278613
+  ]
  }
 }

@@ -106,22 +106,36 @@ local function resetSession()
 end
 
 -- Loot: the money that comes while a loot window is open (or with the game's money line, a share of a group's
--- loot), and every item taken from a loot window at what a vendor pays for it
-local lootOpen, slots = false, {}
+-- loot), and every item the game's loot line says you received ("You receive loot: ...", rolls won included;
+-- not items bought, made or given by a quest) at what a vendor pays for it. The loot line and not the loot
+-- window's slots: fast auto-loot takes slots before the window has told what was in them.
+local lootOpen = false
 local lastMoney, pending, msgAt = nil, nil, 0
 
 local function addMoney(n)
   if counting() and n and n > 0 then db().session.money = db().session.money + n end
 end
 
-local function readSlots()
-  wipe(slots)
-  for slot = 1, (GetNumLootItems and GetNumLootItems() or 0) do
-    local link = GetLootSlotLink(slot)
-    local id = type(link) == "string" and not secret(link) and tonumber(link:match("item:(%d+)"))
-    if id then
-      local qty = select(3, GetLootSlotInfo(slot))
-      slots[slot] = { id, (type(qty) == "number" and not secret(qty) and qty > 0) and qty or 1 }
+-- the game's own loot lines as patterns, the one with a count first
+local LOOT_LINES = {}
+for _, g in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF" }) do
+  local text = _G[g]
+  if type(text) == "string" then
+    local pat = text:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    pat = pat:gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
+    LOOT_LINES[#LOOT_LINES + 1] = "^" .. pat .. "$"
+  end
+end
+
+local function onLootLine(msg)
+  if not counting() or type(msg) ~= "string" or secret(msg) then return end
+  for _, pat in ipairs(LOOT_LINES) do
+    local link, qty = msg:match(pat)
+    if link then
+      local id = tonumber(link:match("item:(%d+)"))
+      local each = id and ns.VendorSell(id)
+      if each then db().session.items = db().session.items + each * (tonumber(qty) or 1) end
+      return
     end
   end
 end
@@ -386,7 +400,7 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "CHAT_MSG_SYSTEM", "LOOT_READY", "LOOT_OPENED",
-  "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "PLAYER_MONEY", "CHAT_MSG_MONEY" }) do
+  "LOOT_CLOSED", "CHAT_MSG_LOOT", "PLAYER_MONEY", "CHAT_MSG_MONEY" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, arg)
@@ -398,17 +412,10 @@ ev:SetScript("OnEvent", function(_, event, arg)
     onSystem(arg)
   elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
     lootOpen = true
-    readSlots()
-  elseif event == "LOOT_SLOT_CLEARED" then
-    local it = type(arg) == "number" and slots[arg]
-    if it and counting() then
-      local each = ns.VendorSell(it[1])
-      if each then db().session.items = db().session.items + each * it[2] end
-    end
-    if type(arg) == "number" then slots[arg] = nil end
   elseif event == "LOOT_CLOSED" then
     lootOpen = false
-    wipe(slots)
+  elseif event == "CHAT_MSG_LOOT" then
+    onLootLine(arg)
   elseif event == "PLAYER_MONEY" then
     onMoney()
   elseif event == "CHAT_MSG_MONEY" then

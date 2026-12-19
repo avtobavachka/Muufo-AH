@@ -350,3 +350,27 @@ SlashCmdList.MUUFOPERF = function()
     print(string.format("  %d. %s  %.0f · %d · %.2f", i, r[1], r[2], r[3] or 0, r[4] or 0))
   end
 end
+
+-- The owner's graphics, set once (19 Dec 2026): frames capped at 240 (a 244 Hz screen) and 60 in the background;
+-- in raids the heavy looks low (shadows, SSAO, detail, grass, depth and compute effects, water) and every
+-- spell of the others shown. The game keeps CVars itself; this runs again only if MuufoAHDB.gfxSet is cleared.
+local gfx = CreateFrame("Frame")
+gfx:RegisterEvent("PLAYER_ENTERING_WORLD")
+gfx:SetScript("OnEvent", function(self)
+  self:UnregisterAllEvents()
+  if not MuufoAHDB or MuufoAHDB.gfxSet or not SetCVar then return end
+  local set = {
+    maxFPS = 240, useMaxFPS = 1, maxFPSBk = 60, useMaxFPSBk = 1,
+    raidGraphicsShadowQuality = 1, raidGraphicsSSAO = 0, raidGraphicsEnvironmentDetail = 1,
+    raidGraphicsGroundClutter = 0, raidGraphicsDepthEffects = 0, raidGraphicsComputeEffects = 0,
+    raidGraphicsLiquidDetail = 0,
+  }
+  for k, v in pairs(set) do pcall(SetCVar, k, v) end
+  -- spell density "Everything": 5 on the six-step scale, the top of the three-step one where 5 is refused
+  pcall(SetCVar, "raidGraphicsSpellDensity", 5)
+  if GetCVar("raidGraphicsSpellDensity") ~= "5" then pcall(SetCVar, "raidGraphicsSpellDensity", 2) end
+  MuufoAHDB.gfxSet = time()
+  print("|cff5b95ecMuufo Moolah|r graphics set: frames " .. (GetCVar("maxFPS") or "?") .. ", raid shadows "
+    .. (GetCVar("raidGraphicsShadowQuality") or "?") .. ", raid SSAO " .. (GetCVar("raidGraphicsSSAO") or "?")
+    .. ", raid spell density " .. (GetCVar("raidGraphicsSpellDensity") or "?"))
+end)

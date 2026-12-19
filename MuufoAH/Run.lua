@@ -259,6 +259,8 @@ local function draw()
   local U, r, now = ns.UI, db(), time()
   local font, hex = U.font, U.hexOf
   local cur = r.cur
+  -- a reset dungeon is gone: the card waits for the next one
+  if cur and cur.resetAt then cur = nil end
   -- the dungeon and its time
   font(card.name, false, true)
   font(card.timer, false, true)
@@ -267,10 +269,10 @@ local function draw()
   font(card.info, true)
   if cur then
     -- the clock runs while you are inside: it starts when you enter and stops when you leave
-    local inside = not cur.leftAt and not cur.resetAt
+    local inside = not cur.leftAt
     local from = cur.visitAt or cur.enteredAt
     card.name:SetText("|cffe4e6ea" .. (cur.name or "?") .. "|r")
-    card.timer:SetText((inside and "|cffe4e6ea" or "|cff8b9099") .. clock((cur.leftAt or cur.resetAt or now) - from) .. "|r")
+    card.timer:SetText((inside and "|cffe4e6ea" or "|cff8b9099") .. clock((cur.leftAt or now) - from) .. "|r")
     card.caption:SetText("|cff8b9099" .. (inside and "inside now" or "last time inside") .. "|r")
   else
     card.name:SetText("|cffe4e6eaNo dungeon yet|r")

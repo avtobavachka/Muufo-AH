@@ -271,7 +271,7 @@ local function draw()
     local from = cur.visitAt or cur.enteredAt
     card.name:SetText("|cffe4e6ea" .. (cur.name or "?") .. "|r")
     card.timer:SetText((inside and "|cffe4e6ea" or "|cff8b9099") .. clock((cur.leftAt or cur.resetAt or now) - from) .. "|r")
-    card.caption:SetText("|cff8b9099" .. (inside and "inside now" or "last visit") .. "|r")
+    card.caption:SetText("|cff8b9099" .. (inside and "inside now" or "last time inside") .. "|r")
   else
     card.name:SetText("|cffe4e6eaNo dungeon yet|r")
     card.timer:SetText("|cff8b9099--:--|r")

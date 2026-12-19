@@ -903,13 +903,18 @@ local function hideGameBags()
 end
 
 -- opening a merchant, the bank, the mail, the auction house or a trade opens the bags; closing it closes them
-local OPENS, BANKER = {}, nil
+-- a banker who opens the bank with no talk first is a CharacterBanker (BetterBags' notes, WoW Forever)
+local OPENS, BANKERS = {}, {}
 if Enum and Enum.PlayerInteractionType then
-  for _, name in ipairs({ "Merchant", "Banker", "MailInfo", "Auctioneer", "TradePartner", "GuildBanker" }) do
+  for _, name in ipairs({ "Merchant", "Banker", "CharacterBanker", "MailInfo", "Auctioneer", "TradePartner",
+    "GuildBanker" }) do
     local t = Enum.PlayerInteractionType[name]
     if t then OPENS[t] = true end
   end
-  BANKER = Enum.PlayerInteractionType.Banker
+  for _, name in ipairs({ "Banker", "CharacterBanker" }) do
+    local t = Enum.PlayerInteractionType[name]
+    if t then BANKERS[t] = true end
+  end
 end
 
 local function bankOpen()
@@ -949,12 +954,13 @@ ev:SetScript("OnEvent", function(_, event, arg)
     bank.redraw()
   elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
     if OPENS[arg] then bags.open() end
-    if arg == BANKER then bankOpen() end
+    if BANKERS[arg] then bankOpen() end
   elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
     if OPENS[arg] then bags.close() end
-    if arg == BANKER then bank.close() end
+    if BANKERS[arg] then bank.close() end
   elseif event == "BANKFRAME_OPENED" then
-    if not BANKER then bags.open() bankOpen() end
+    bags.open() -- whichever way the bank opened, the game says so here too
+    bankOpen()
   elseif event == "BANKFRAME_CLOSED" then
     bank.close()
   elseif event == "PLAYER_REGEN_ENABLED" then

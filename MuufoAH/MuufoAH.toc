@@ -16,7 +16,6 @@ Scan.lua
 Disenchant.lua
 Recipes.lua
 Tooltip.lua
-Professions.lua
 Crafts.lua
 Cooldowns.lua
 Prices.lua

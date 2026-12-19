@@ -191,20 +191,16 @@ local function build()
 
   -- right column
   title(panel, "Profession window", R, -70)
-  controls[#controls + 1] = check(panel, "Profit in the recipe list", R, -86,
-    function() return o().window.listProfit end, function(v) o().window.listProfit = v end)
-  controls[#controls + 1] = check(panel, "Prices on the reagents", R, -110,
-    function() return o().window.reagentPrices end, function(v) o().window.reagentPrices = v end)
-  controls[#controls + 1] = check(panel, "Alert when a cooldown is ready", R, -134,
+  controls[#controls + 1] = check(panel, "Alert when a cooldown is ready", R, -86,
     function() return o().window.cooldownAlert end, function(v) o().window.cooldownAlert = v end)
-  controls[#controls + 1] = check(panel, "Alert when a favorite is below average", R, -158,
+  controls[#controls + 1] = check(panel, "Alert when a favorite is below average", R, -110,
     function() return o().window.favAlert end, function(v) o().window.favAlert = v end)
 
   -- how far below its average a favorite has to be: 5% to 50%
   local pct = CreateFrame("Slider", nil, panel, "BackdropTemplate")
   pct:SetOrientation("HORIZONTAL")
   pct:SetSize(140, 16)
-  pct:SetPoint("TOPLEFT", R + 70, -188)
+  pct:SetPoint("TOPLEFT", R + 70, -140)
   pct:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
   if pct.SetBackdrop then
     pct:SetBackdrop({ bgFile = "Interface\\Buttons\\UI-SliderBar-Background", edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",

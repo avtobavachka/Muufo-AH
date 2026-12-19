@@ -12,8 +12,6 @@ A small WoW: Forever addon for the PvP Horde auction house. Under every item's t
 - for things you can craft: the **profit** after the 5% auction cut (hold **Shift** for the full sum)
 - for materials: what the crafts made from them sell for
 
-In the profession window you see the profit beside every recipe, and the prices under the reagents.
-
 In the game: **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab,
 **/muuj** the Journal (what drops from which boss in the dungeons and raids that are in WoW Forever now, and the
 recipes that drop there), **/muugh** the Run card (the time since you entered the dungeon, the dungeons

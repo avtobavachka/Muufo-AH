@@ -7,13 +7,20 @@
 local _, ns = ...
 
 local LIMIT, HOUR = 5, 3600
-local KEEP = 30 * 60 -- an emptied dungeon is kept by the game about this long: entering it again is the same run
 local W = 330
 
 local function db()
   MuufoAHDB.run = MuufoAHDB.run or {}
   local r = MuufoAHDB.run
-  r.entries = r.entries or {}
+  -- the dungeons you went into: { e = entered, l = left }; the first ones, before this list, were bare times
+  if not r.runs then
+    r.runs = {}
+    for _, t in ipairs(r.entries or {}) do
+      local cur = r.cur and r.cur.enteredAt == t and r.cur
+      r.runs[#r.runs + 1] = { e = t, l = cur and (cur.leftAt or nil) or t }
+    end
+    r.entries = nil
+  end
   r.session = r.session or { state = "stopped", elapsed = 0, money = 0, items = 0 }
   return r
 end
@@ -28,14 +35,29 @@ end
 local function secret(v) return issecretvalue and issecretvalue(v) end
 
 -- Dungeons entered ----------------------------------------------------------------------------------------------
+-- Every time in is a new dungeon until the game shows it is not: the first creature you target, point at or see
+-- a nameplate of carries the dungeon's own number in its id (Creature-0-server-map-NUMBER-npc-spawn), and the
+-- same number as the dungeon you were last in, with no reset between, means you went back into that one; it
+-- then does not count again. The game's limit of 5 counts each dungeon from when you left it (as the instance
+-- trackers that check it against the game do), so one you are in still counts and frees an hour after you leave.
 
+local function runOf(r, enteredAt)
+  for i, run in ipairs(r.runs) do if run.e == enteredAt then return run, i end end
+end
+
+-- the dungeons that count now, oldest leaving first
 local function entriesThisHour()
   local r, now = db(), time()
   local keep = {}
-  for _, t in ipairs(r.entries) do if t > now - HOUR then keep[#keep + 1] = t end end
-  table.sort(keep)
-  r.entries = keep
-  return keep
+  for _, run in ipairs(r.runs) do
+    if run.l and run.l > now - HOUR then keep[#keep + 1] = run
+    elseif not run.l and run.e > now - 6 * HOUR then keep[#keep + 1] = run end -- still inside
+  end
+  r.runs = keep
+  local list = {}
+  for _, run in ipairs(keep) do list[#list + 1] = run end
+  table.sort(list, function(x, y) return (x.l or math.huge) < (y.l or math.huge) end)
+  return list
 end
 
 local function onZone()
@@ -44,16 +66,41 @@ local function onZone()
   local inside = (kind == "party" or kind == "raid") and not secret(name)
   local cur, now = r.cur, time()
   if inside then
-    local same = cur and cur.map == mapID and not cur.resetAt and (not cur.leftAt or now - cur.leftAt < KEEP)
-    if same then
-      -- the same dungeon again: no new one for the limit, but the clock starts again (each time in is timed)
-      if cur.leftAt then cur.leftAt, cur.visitAt = nil, now end
-    else
-      r.cur = { name = name, map = mapID, kind = kind, enteredAt = now, visitAt = now }
-      table.insert(r.entries, now)
-    end
-  elseif cur and not cur.leftAt and not cur.resetAt then
+    if cur and not cur.leftAt and not cur.resetAt and cur.map == mapID then return end -- a reload inside
+    -- the one you were last in, to find out whether this is the same
+    r.prev = cur and { name = cur.name, map = cur.map, kind = cur.kind, enteredAt = cur.enteredAt, zone = cur.zone,
+      resetAt = cur.resetAt } or nil
+    r.cur = { name = name, map = mapID, kind = kind, enteredAt = now, visitAt = now }
+    r.runs[#r.runs + 1] = { e = now }
+  elseif cur and not cur.leftAt then
     cur.leftAt = now
+    local run = runOf(r, cur.enteredAt)
+    if run then run.l = now end
+  end
+end
+
+-- a creature's id while you are inside: the dungeon's number, and the same dungeon as before found out
+local function onUnit(unit)
+  local r = db()
+  local cur = r.cur
+  if not cur or cur.leftAt or cur.zone or not UnitGUID then return end
+  local guid = UnitGUID(unit)
+  if type(guid) ~= "string" or secret(guid) then return end
+  local kind, _, _, _, zone = strsplit("-", guid)
+  zone = tonumber(zone)
+  if kind ~= "Creature" or not zone or zone <= 0 then return end
+  local prev = r.prev
+  if prev and prev.zone == zone and prev.map == cur.map and not prev.resetAt then
+    -- back in the dungeon you were last in: this time in is no new one, the clock starts again
+    local _, i = runOf(r, cur.enteredAt)
+    if i then table.remove(r.runs, i) end
+    local run = runOf(r, prev.enteredAt)
+    if run then run.l = nil else r.runs[#r.runs + 1] = { e = prev.enteredAt } end
+    r.cur = { name = prev.name, map = prev.map, kind = prev.kind, enteredAt = prev.enteredAt, visitAt = cur.visitAt,
+      zone = zone }
+    r.prev = nil
+  else
+    cur.zone = zone
   end
 end
 
@@ -288,7 +335,11 @@ local function draw()
   local list = entriesThisHour()
   local n = #list
   local text = "Resets " .. n .. "/" .. LIMIT
-  if n > 0 then text = text .. " · next free in " .. math.max(1, math.ceil((list[1] + HOUR - now) / 60)) .. " min" end
+  if n > 0 and list[1].l then
+    text = text .. " · next free in " .. math.max(1, math.ceil((list[1].l + HOUR - now) / 60)) .. " min"
+  elseif n > 0 then
+    text = text .. " · next free 1 h after you leave"
+  end
   card.resets:Put(text, n >= LIMIT and "red" or (n >= 3 and "yellow" or "green"))
   -- the money of the session
   local total = (s.money or 0) + (s.items or 0)
@@ -432,7 +483,8 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "CHAT_MSG_SYSTEM", "LOOT_READY", "LOOT_OPENED",
-  "LOOT_CLOSED", "CHAT_MSG_LOOT", "PLAYER_MONEY", "CHAT_MSG_MONEY" }) do
+  "LOOT_CLOSED", "CHAT_MSG_LOOT", "PLAYER_MONEY", "CHAT_MSG_MONEY", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
+  "NAME_PLATE_UNIT_ADDED" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, arg)
@@ -452,6 +504,12 @@ ev:SetScript("OnEvent", function(_, event, arg)
     onMoney()
   elseif event == "CHAT_MSG_MONEY" then
     onMoneyMessage()
+  elseif event == "PLAYER_TARGET_CHANGED" then
+    onUnit("target")
+  elseif event == "UPDATE_MOUSEOVER_UNIT" then
+    onUnit("mouseover")
+  elseif event == "NAME_PLATE_UNIT_ADDED" then
+    if type(arg) == "string" then onUnit(arg) end
   end
   if card and card:IsShown() then draw() end
 end)

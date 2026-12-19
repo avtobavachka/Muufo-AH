@@ -100,12 +100,10 @@ local function endSession()
   s.elapsed, s.state, s.resumedAt = elapsed(), "ended", nil
 end
 
--- back to zero: a running session goes on counting from now, a paused one stays paused, an ended one stops
+-- back to zero and stopped: Start begins a new one (the owner's call of 19 Dec 2026)
 local function resetSession()
   local s = db().session
-  s.elapsed, s.money, s.items = 0, 0, 0
-  if s.state == "running" then s.resumedAt = time()
-  elseif s.state ~= "paused" then s.state, s.resumedAt = "stopped", nil end
+  s.state, s.elapsed, s.money, s.items, s.resumedAt = "stopped", 0, 0, 0, nil
 end
 
 -- Loot: the money that comes while a loot window is open (or with the game's money line, a share of a group's

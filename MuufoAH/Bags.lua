@@ -641,8 +641,9 @@ local function Window(o)
     win.title:SetPoint("LEFT", 0, 0)
     U.font(win.title, false, true)
     win.title:SetText(WHITE .. o.title .. "|r")
-    -- the bag and close icons are BetterBags' own (MIT, Media/Bags/LICENSE-BetterBags.txt), the broom drawn here in
-    -- their line (sort.png) and the key Tabler's: one size, one stroke and one colour
+    -- the bag and close icons are BetterBags' own (MIT, Media/Bags/LICENSE-BetterBags.txt), the sort arrows Tabler's
+    -- (MIT, sort.png) and the old key Lucide's (ISC, key.png), the owner's picks of 19 Dec: one size, one stroke
+    -- and one colour
     local ICONS = "Interface\\AddOns\\MuufoAH\\Media\\Bags\\"
     win.close = iconButton(head, ICONS .. "close.png", "Close", function() win:Hide() if o.closed then o.closed() end end)
     win.close:SetPoint("RIGHT", 0, 0)
@@ -659,7 +660,7 @@ local function Window(o)
     k.lit:SetColorTexture(0.357, 0.584, 0.925, 0.35)
     k.icon = k:CreateTexture(nil, "ARTWORK")
     k.icon:SetAllPoints()
-    k.icon:SetTexture(ICONS .. "key.png") -- Tabler's key (MIT, Media/Bags/LICENSE-Tabler.txt), the others' line
+    k.icon:SetTexture(ICONS .. "key.png")
     k.count = k:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     k.count:SetPoint("BOTTOMRIGHT", 3, -1)
     local kpath = GameFontHighlight:GetFont()

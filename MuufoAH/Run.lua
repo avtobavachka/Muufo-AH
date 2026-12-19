@@ -107,8 +107,9 @@ end
 
 -- Loot: the money that comes while a loot window is open (or with the game's money line, a share of a group's
 -- loot), and every item the game's loot line says you received ("You receive loot: ...", rolls won included;
--- not items bought, made or given by a quest) at what a vendor pays for it, cloth at its AH price. The loot
--- line and not the loot window's slots: fast auto-loot takes slots before the window has told what was in them.
+-- not items bought, made or given by a quest) at what a vendor pays for it, cloth at its AH price after the
+-- cut. The loot line and not the loot window's slots: fast auto-loot takes slots before the window has told
+-- what was in them.
 local lootOpen = false
 local lastMoney, pending, msgAt = nil, nil, 0
 
@@ -127,7 +128,8 @@ for _, g in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF" }) do
   end
 end
 
--- cloth is sold on the auction house, not to a vendor: it counts at its AH price, the vendor's when it has none
+-- cloth is sold on the auction house, not to a vendor: it counts at its AH price after the cut, the vendor's when
+-- it has none
 local CLOTH = { [2589] = true, [2592] = true, [4306] = true, [4338] = true, [14047] = true, [14256] = true }
 local function isCloth(id)
   if CLOTH[id] then return true end
@@ -138,7 +140,7 @@ end
 local function worth(id)
   if isCloth(id) then
     local ah = ns.AH(id)
-    if ah and ah > 0 then return ah end
+    if ah and ah > 0 then return ns.Net(ah) end -- what the AH pays after its 5% cut
   end
   return ns.VendorSell(id)
 end

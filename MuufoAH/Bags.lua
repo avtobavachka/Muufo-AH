@@ -488,14 +488,10 @@ local function Window(o)
       h, keyCount = drawGroups(items, free, freeReagent)
     end
     drawSide()
-    -- the foot: hidden keys and money
+    -- the key: grey with the number of keys while they are hidden, lit while they show in the bags
     local f = win.foot
-    if db().byBag or not o.keyring then
-      f.keysButton:Hide()
-    else
-      -- the key: grey with the number of keys while they are hidden, lit while they show in the bags
-      local k, on = f.keysButton, db().showKeys and true or false
-      k:Show()
+    if o.keyring then
+      local k, on = win.keysButton, db().showKeys and true or false
       k.icon:SetDesaturated(not on)
       k.icon:SetVertexColor(on and 1 or 0.6, on and 1 or 0.6, on and 1 or 0.6)
       k.lit:SetShown(on)
@@ -530,9 +526,12 @@ local function Window(o)
     end
   end
 
+  -- the title line's icons: large enough and far enough apart to hit easily (the owner, 19 Dec)
+  local ICON, ICON_GAP = 22, 14
   local function iconButton(parent, texture, tip, onClick)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(20, 20)
+    b:SetSize(ICON, ICON)
+    b:SetHitRectInsets(-4, -4, -4, -4)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexture(texture)
@@ -634,9 +633,38 @@ local function Window(o)
     win.close:SetPoint("RIGHT", 0, 0)
     win.bagsButton = iconButton(head, ICONS .. "bags.png", o.bagsTip,
       function() db().byBag = not db().byBag draw() end)
-    win.bagsButton:SetPoint("RIGHT", win.close, "LEFT", -10, 0)
+    win.bagsButton:SetPoint("RIGHT", win.close, "LEFT", -ICON_GAP, 0)
+    -- the keys: a key with their number beside the broom (the owner, 19 Dec: an icon in place of the grey line,
+    -- then up here); a click shows them or hides them
+    local k = CreateFrame("Button", nil, head)
+    k:SetSize(ICON, ICON)
+    k:SetHitRectInsets(-4, -4, -4, -4)
+    k.lit = k:CreateTexture(nil, "BACKGROUND")
+    k.lit:SetPoint("TOPLEFT", -2, 2) k.lit:SetPoint("BOTTOMRIGHT", 2, -2)
+    k.lit:SetColorTexture(0.357, 0.584, 0.925, 0.35)
+    k.icon = k:CreateTexture(nil, "ARTWORK")
+    k.icon:SetAllPoints()
+    k.icon:SetTexture("Interface\\Icons\\INV_Misc_Key_03")
+    k.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    k.count = k:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    k.count:SetPoint("BOTTOMRIGHT", 3, -1)
+    local kpath = GameFontHighlight:GetFont()
+    k.count:SetFont(ns.Opt().font or kpath, 11, "THICKOUTLINE")
+    k:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+    k:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+    k:SetScript("OnClick", function() db().showKeys = not db().showKeys draw() end)
+    k:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(db().showKeys and "Keys: shown · click to hide" or "Keys: hidden · click to show")
+      GameTooltip:Show()
+    end)
+    k:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    k:SetShown(o.keyring)
+    win.keysButton = k
+    k:SetPoint("RIGHT", win.bagsButton, "LEFT", -ICON_GAP, 0)
+    -- the broom first of the icons (the owner, 19 Dec)
     win.broom = iconButton(head, ICONS .. "sort.png", o.sortTip, sortBags)
-    win.broom:SetPoint("RIGHT", win.bagsButton, "LEFT", -10, 0)
+    win.broom:SetPoint("RIGHT", o.keyring and k or win.bagsButton, "LEFT", -ICON_GAP, 0)
 
     -- the search box
     local search = CreateFrame("EditBox", nil, win, "BackdropTemplate")
@@ -707,7 +735,7 @@ local function Window(o)
     end
     win.freeTiles = { bags = freeTile(false), reagent = freeTile(true) }
 
-    -- the foot: hidden keys (click to show) and money
+    -- the foot: money
     local foot = CreateFrame("Frame", nil, win)
     foot:SetPoint("BOTTOMLEFT", PAD, 8) foot:SetPoint("BOTTOMRIGHT", -PAD, 8)
     foot:SetHeight(22)
@@ -715,31 +743,6 @@ local function Window(o)
     line:SetColorTexture(0.165, 0.188, 0.251, 1)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", 0, 0) line:SetPoint("TOPRIGHT", 0, 0)
-    -- the keys: a key with their number (the owner, 19 Dec: an icon in place of the grey line); a click shows them
-    local k = CreateFrame("Button", nil, foot)
-    k:SetPoint("BOTTOMLEFT", 0, 0)
-    k:SetSize(20, 20)
-    k.lit = k:CreateTexture(nil, "BACKGROUND")
-    k.lit:SetPoint("TOPLEFT", -2, 2) k.lit:SetPoint("BOTTOMRIGHT", 2, -2)
-    k.lit:SetColorTexture(0.357, 0.584, 0.925, 0.35)
-    k.icon = k:CreateTexture(nil, "ARTWORK")
-    k.icon:SetAllPoints()
-    k.icon:SetTexture("Interface\\Icons\\INV_Misc_Key_03")
-    k.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    k.count = k:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    k.count:SetPoint("BOTTOMRIGHT", 3, -1)
-    local kpath = GameFontHighlight:GetFont()
-    k.count:SetFont(ns.Opt().font or kpath, 11, "THICKOUTLINE")
-    k:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
-    k:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
-    k:SetScript("OnClick", function() db().showKeys = not db().showKeys draw() end)
-    k:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:SetText(db().showKeys and "Keys: shown · click to hide" or "Keys: hidden · click to show")
-      GameTooltip:Show()
-    end)
-    k:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    foot.keysButton = k
     foot.money = foot:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     foot.money:SetPoint("BOTTOMRIGHT", 0, 2)
     win.foot = foot

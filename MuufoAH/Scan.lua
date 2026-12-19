@@ -297,7 +297,7 @@ end
 C_Timer.NewTicker(30, function() if button and button:IsVisible() then ns.RefreshButton() end end)
 
 -- The Guild & Communities window, larger than the rest of the interface: its own size, kept in
--- MuufoAHDB.guildScale; Ctrl + mouse wheel over the window changes it.
+-- MuufoAHDB.guildScale; /muuguild 90 sets it in percent, and Ctrl + mouse wheel over the window changes it.
 local GUILD_DEFAULT, GUILD_MIN, GUILD_MAX, GUILD_STEP = 1.25, 0.8, 2.0, 0.05
 
 local function guildScale()
@@ -328,3 +328,16 @@ guildWatch:RegisterEvent("PLAYER_LOGIN")
 guildWatch:SetScript("OnEvent", function(_, event, name)
   if event == "PLAYER_LOGIN" or name == "Blizzard_Communities" then sizeGuild() end
 end)
+
+SLASH_MUUFOGUILD1 = "/muuguild"
+SlashCmdList.MUUFOGUILD = function(msg)
+  local pct = tonumber((msg or ""):match("(%d+)"))
+  if not pct then
+    print("|cff5b95ecMuufo Moolah|r guild window " .. math.floor(guildScale() * 100 + 0.5) .. "% · /muuguild 90 to change it ("
+      .. math.floor(GUILD_MIN * 100) .. "-" .. math.floor(GUILD_MAX * 100) .. ")")
+    return
+  end
+  MuufoAHDB.guildScale = math.max(GUILD_MIN, math.min(GUILD_MAX, pct / 100))
+  if CommunitiesFrame and not InCombatLockdown() then CommunitiesFrame:SetScale(MuufoAHDB.guildScale) end
+  print("|cff5b95ecMuufo Moolah|r guild window " .. math.floor(MuufoAHDB.guildScale * 100 + 0.5) .. "%")
+end

@@ -392,10 +392,19 @@ tradeEvents:SetScript("OnEvent", function(_, ev)
     C_Timer.After(0, hideProfession)
     C_Timer.After(0.2, hideProfession)
     C_Timer.After(0.6, hideProfession)
-  elseif ev == "TRADE_SKILL_CLOSE" then
+  elseif ev == "TRADE_SKILL_CLOSE" and hiddenProf then
+    -- the window we kept invisible closed: seen again at once, the mouse back when no fight forbids it
     hiddenProf = nil
     local f = profFrame()
-    if f then f:SetAlpha(1) f:EnableMouse(true) end
+    if f then
+      f:SetAlpha(1)
+      if InCombatLockdown() then
+        releaseLater:RegisterEvent("PLAYER_REGEN_ENABLED")
+        releaseLater:SetScript("OnEvent", function(self) self:UnregisterAllEvents() f:EnableMouse(true) end)
+      else
+        f:EnableMouse(true)
+      end
+    end
   end
   if ns.CraftsRefresh then C_Timer.After(0.1, ns.CraftsRefresh) end
 end)

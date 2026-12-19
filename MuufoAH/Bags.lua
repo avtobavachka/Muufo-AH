@@ -480,13 +480,9 @@ local function Window(o)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         -- a bag is taken off by dragging it or clicking it, and one held is put on by dropping it or clicking (the
         -- owner, 19 Dec: the bags could not be taken off); the game itself refuses a bag that is not empty
-        if o.bagInv then
+        if o.bagPick then
           b:RegisterForDrag("LeftButton")
-          local function take(self)
-            local inv = o.bagInv(self.bag)
-            if not inv or InCombatLockdown() then return end
-            if CursorHasItem() then PutItemInBag(inv) else PickupBagFromSlot(inv) end
-          end
+          local function take(self) if not InCombatLockdown() then o.bagPick(self.bag) end end
           b:SetScript("OnClick", take)
           b:SetScript("OnDragStart", take)
           b:SetScript("OnReceiveDrag", take)
@@ -830,10 +826,11 @@ local bags = Window({
       or (C.ContainerIDToInventoryID and GetInventoryItemTexture("player", C.ContainerIDToInventoryID(bag)))
       or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag" -- an empty bag slot
   end,
-  -- the bag's slot among what you wear, for taking it off or putting one on: not the backpack or the keyring
-  bagInv = function(bag)
+  -- a bag taken off or put on by its slot among what you wear: not the backpack or the keyring
+  bagPick = function(bag)
     if bag == 0 or bag == KEYRING or not C.ContainerIDToInventoryID then return end
-    return C.ContainerIDToInventoryID(bag)
+    local inv = C.ContainerIDToInventoryID(bag)
+    if CursorHasItem() then PutItemInBag(inv) else PickupBagFromSlot(inv) end
   end,
   bagTip = function(bag)
     if bag == 0 then
@@ -851,6 +848,19 @@ local bags = Window({
 local function bankDb()
   MuufoAHDB.bank = MuufoAHDB.bank or {}
   return MuufoAHDB.bank
+end
+
+-- WoW Forever's bank tabs are bag slots (EllesmereUIBags' notes): the first tab is the bank itself, every other
+-- holds the bag put in it, kept as an item in the container Characterbanktab at the tab's place; a tab bought and
+-- left empty has no room
+local BAG_HOLDER = Enum and Enum.BagIndex and Enum.BagIndex.Characterbanktab
+local FIRST_TAB = Enum and Enum.BagIndex and Enum.BagIndex.CharacterBankTab_1
+local function tabPlace(bag)
+  if BAG_HOLDER and FIRST_TAB and bag >= FIRST_TAB then return bag - FIRST_TAB + 1 end
+end
+local function bankBag(bag) -- the bag in a tab, or nil (the bank itself, an empty tab)
+  local place = tabPlace(bag)
+  if place and place >= 2 then return C.GetContainerItemInfo(BAG_HOLDER, place), place end
 end
 
 local function tabOf(bag)
@@ -903,19 +913,36 @@ bank = Window({
     elseif SortBankBags then SortBankBags() end
   end,
   bagName = function(bag)
+    local place = tabPlace(bag)
+    if place == 1 then return "Bank" end
+    local info = bankBag(bag)
+    if info then return nameOf(info) end
+    if place then return "Empty bag slot" end
     local t, i = tabOf(bag)
     if t then return (t.name and t.name ~= "" and t.name) or ("Tab " .. i) end
     return bag == (BANK_CONTAINER or -1) and "Bank" or (C.GetBagName and C.GetBagName(bag)) or ("Bag " .. bag)
   end,
   bagIcon = function(bag)
+    local place = tabPlace(bag)
+    if place == 1 then return "Interface\\Icons\\INV_Misc_Bag_10_Blue" end
+    local info = bankBag(bag)
+    if info then return info.iconFileID end
+    if place then return "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag" end
     local t = tabOf(bag)
     if t then return t.icon end
     return bag == (BANK_CONTAINER or -1) and "Interface\\Icons\\INV_Misc_Bag_10"
       or (C.ContainerIDToInventoryID and GetInventoryItemTexture("player", C.ContainerIDToInventoryID(bag)))
   end,
   bagTip = function(bag)
-    local t, i = tabOf(bag)
-    GameTooltip:SetText(t and ((t.name and t.name ~= "" and t.name) or ("Tab " .. i)) or "Bank")
+    local info, place = bankBag(bag)
+    if info then GameTooltip:SetBagItem(BAG_HOLDER, place) return end
+    local place1 = tabPlace(bag)
+    GameTooltip:SetText(place1 == 1 and "Bank" or place1 and "Empty bag slot: drop a bag here" or "Bank")
+  end,
+  -- a bag taken out of its tab or put in one, as the game's own bank does (the owner, 19 Dec: where are my bags)
+  bagPick = function(bag)
+    local place = tabPlace(bag)
+    if place and place >= 2 then C.PickupContainerItem(BAG_HOLDER, place) end
   end,
   -- buying a tab is the game's own button (a purchase only the game may start): it asks before it buys
   built = function(win, foot)

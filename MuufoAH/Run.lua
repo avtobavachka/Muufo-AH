@@ -296,16 +296,22 @@ local function buildMenu()
   m.title:SetPoint("TOPLEFT", 12, -8)
   m.rows = {}
   m:Hide()
-  -- a click anywhere else closes it
+  -- Escape closes it, and so does a click anywhere outside it: the card, the world or another window
+  _G.MuufoRunMenu = m
+  tinsert(UISpecialFrames, "MuufoRunMenu")
   m:SetScript("OnUpdate", function(self)
-    if (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) and not self:IsMouseOver()
-      and not (card and card:IsMouseOver()) then self:Hide() end
+    if (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) and not self:IsMouseOver() then
+      self.closedAt = GetTime()
+      self:Hide()
+    end
   end)
   return m
 end
 
 function ns.RunMenu(anchor)
   menu = menu or buildMenu()
+  -- the right-click that just closed it (its button went down outside the menu) does not open it again
+  if menu:IsShown() or (menu.closedAt and GetTime() - menu.closedAt < 0.5) then menu:Hide() return end
   local U = ns.UI
   local s = db().session
   local items = {}

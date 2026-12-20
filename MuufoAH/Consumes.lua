@@ -1,7 +1,7 @@
 -- Consumes: the consumables this character keeps, beside the character window (the owner, 20 Dec 2026). Each row is
 -- an item, how many there are in the bags and the bank together, and how many he wants: green with enough, yellow
 -- with fewer, red with none. The gear switches to editing: Ctrl+click an item or drop it on the panel to add it,
--- - and + (or the wheel) set how many you want, x removes it. A click on a row searches for it in the open auction house. A list for each character; the bank is counted at the bank and remembered.
+-- - and + (or the wheel) set how many you want, x removes it, a row dragged moves. A click on a row searches for it in the open auction house. A list for each character; the bank is counted at the bank and remembered.
 
 local _, ns = ...
 
@@ -212,6 +212,43 @@ local function makeRow(i)
   end)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
   r:SetScript("OnReceiveDrag", cursorItem)
+  -- while editing, a row is dragged to its new place (the owner, 20 Dec: to order them); a gold line shows where
+  r:RegisterForDrag("LeftButton")
+  r:SetScript("OnDragStart", function(self)
+    if not editing then return end
+    panel.dragFrom = self.index
+    self.zebra:SetColorTexture(0.357, 0.584, 0.925, 0.25)
+    panel:SetScript("OnUpdate", function()
+      local over
+      for _, row in ipairs(rows) do
+        if row:IsShown() and row:IsMouseOver() then over = row end
+      end
+      panel.mark:SetShown(over ~= nil and over.index ~= panel.dragFrom)
+      if over then
+        panel.mark:ClearAllPoints()
+        local below = over.index > panel.dragFrom
+        panel.mark:SetPoint(below and "BOTTOMLEFT" or "TOPLEFT", over, below and "BOTTOMLEFT" or "TOPLEFT", 0, 0)
+        panel.mark:SetPoint(below and "BOTTOMRIGHT" or "TOPRIGHT", over, below and "BOTTOMRIGHT" or "TOPRIGHT", 0, 0)
+      end
+    end)
+  end)
+  r:SetScript("OnDragStop", function()
+    panel:SetScript("OnUpdate", nil)
+    panel.mark:Hide()
+    local from = panel.dragFrom
+    panel.dragFrom = nil
+    if not from then return end
+    local to
+    for _, row in ipairs(rows) do
+      if row:IsShown() and row:IsMouseOver() then to = row.index end
+    end
+    local list = db().list
+    if to and to ~= from and list[from] then
+      local e = table.remove(list, from)
+      table.insert(list, to, e)
+    end
+    draw()
+  end)
   -- a click buys more: the item searched in the open auction house (else linked in chat); an item held is added
   r:SetScript("OnClick", function(self)
     if GetCursorInfo() then cursorItem() return end
@@ -228,6 +265,7 @@ draw = function()
   for i, e in ipairs(list) do
     local r = rows[i] or makeRow(i)
     r.index = i
+    r.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.035 or 0)
     local id, want = e[1], e[2]
     r.icon:SetTexture(ns.UI.itemIcon(id))
     local name = ns.ItemName(id)
@@ -307,6 +345,10 @@ local function build()
   panel:SetScript("OnReceiveDrag", cursorItem)
   panel:SetScript("OnMouseUp", function() if GetCursorInfo() then cursorItem() end end)
   panel:SetScript("OnShow", function() rememberBank() draw() end)
+  panel.mark = panel:CreateTexture(nil, "OVERLAY")
+  panel.mark:SetHeight(2)
+  panel.mark:SetColorTexture(0.886, 0.71, 0.227, 1)
+  panel.mark:Hide()
   panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   panel.title:SetPoint("TOPLEFT", PAD, -PAD - 3)
   U.font(panel.title, false, true)
@@ -337,7 +379,8 @@ local function build()
   panel.hint:SetJustifyH("LEFT")
   U.font(panel.hint, true)
   panel.hint:SetText(GREY .. "Ctrl+click an item in your bags, or drop it here, to add it. "
-    .. "The number is how many you want: - and +, or the mouse wheel (Shift: by 5)." .. "|r")
+    .. "The number is how many you want: - and +, or the mouse wheel (Shift: by 5). "
+    .. "Drag a row to move it." .. "|r")
   -- the raid bar's options: show it here to move it, lock it, and how early it warns
   local o = CreateFrame("Frame", nil, panel)
   o:SetHeight(56)

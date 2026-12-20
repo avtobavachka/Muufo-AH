@@ -742,7 +742,22 @@ end)
 C_Timer.NewTicker(5, function() if MuufoAHDB then updateBar() end end)
 
 SLASH_MUUFOCONSUMES1 = "/muucons"
-SlashCmdList.MUUFOCONSUMES = function()
+SlashCmdList.MUUFOCONSUMES = function(msg)
+  -- /muucons why: what the game tells of each buff right now, and whether the bar thinks it is in a fight
+  if (msg or ""):lower():match("why") then
+    print("|cff5b95ecMuufo Moolah|r fight: regen " .. tostring(fighting) .. " · lock " .. tostring(InCombatLockdown())
+      .. " · combat " .. tostring(UnitAffectingCombat("player")) .. " · raid " .. tostring(inRaid()))
+    for _, e in ipairs(db().list) do
+      local u = onBar(e) and useOf(e[1])
+      if u then
+        local t = left(u, u.weapon and ((e[3] == "oh") and 17 or 16) or nil)
+        local said = t == false and "hidden by the game" or t == nil and "none" or t == math.huge and "no end"
+          or (math.floor(t) .. " s")
+        print("  " .. (ns.ItemName(e[1]) or e[1]) .. ": " .. said)
+      end
+    end
+    return
+  end
   testBar = not testBar
   print("|cff5b95ecMuufo Moolah|r consumes bar " .. (testBar and "shown to move it (/muucons again to hide)"
     or "only in a raid again"))

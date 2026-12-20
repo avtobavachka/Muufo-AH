@@ -52,6 +52,9 @@ end
 
 local panel, rows, editing = nil, {}, false
 local draw
+local isWeapon -- the raid bar's: whether an item goes on a weapon
+local NEXT_HAND = { mh = "oh", oh = "both", both = "mh" }
+local HAND_TEXT = { mh = "MH", oh = "OH", both = "MH+OH" }
 
 local function add(id)
   if not id then return end
@@ -101,6 +104,26 @@ local function makeRow(i)
     table.remove(db().list, self:GetParent().index)
     draw()
   end)
+  -- a stone or an oil: which hand it goes on (the owner, 20 Dec: a stone on the off-hand too)
+  r.hand = CreateFrame("Button", nil, r)
+  r.hand:SetSize(44, 18)
+  r.hand.text = r.hand:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  r.hand.text:SetPoint("CENTER")
+  U.font(r.hand.text, true)
+  r.hand:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  r.hand:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+  r.hand:SetScript("OnClick", function(self)
+    local e = db().list[self:GetParent().index]
+    if not e then return end
+    e[3] = NEXT_HAND[e[3] or "mh"]
+    draw()
+  end)
+  r.hand:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("Which weapon: click to change")
+    GameTooltip:Show()
+  end)
+  r.hand:SetScript("OnLeave", function() GameTooltip:Hide() end)
   r.want = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
   r.want:SetSize(34, 18)
   r.want:SetPoint("RIGHT", r.remove, "LEFT", -6, 0)
@@ -157,10 +180,17 @@ draw = function()
     r.name:SetText(ns.UI.qualityColor(id) .. (name or ("item " .. id)) .. "|r")
     r.want:SetShown(editing)
     r.remove:SetShown(editing)
+    local weapon = editing and isWeapon and isWeapon(id)
+    r.hand:SetShown(weapon and true or false)
+    if weapon then
+      r.hand.text:SetText(GOLD .. HAND_TEXT[e[3] or "mh"] .. "|r")
+      r.hand:ClearAllPoints()
+      r.hand:SetPoint("RIGHT", r.want, "LEFT", -4, 0)
+    end
     r.count:SetShown(not editing)
     if editing then
       if not r.want:HasFocus() then r.want:SetText(want) end
-      r.name:SetPoint("RIGHT", r.want, "LEFT", -6, 0)
+      r.name:SetPoint("RIGHT", weapon and r.hand or r.want, "LEFT", -6, 0)
     else
       local n = have(id)
       r.count:SetText(colorOf(n, want) .. n .. "|r" .. GREY .. "/" .. want .. "|r")
@@ -250,3 +280,207 @@ ev:SetScript("OnEvent", function(_, event)
     draw()
   end
 end)
+
+-- The raid bar ------------------------------------------------------------------------------------------------------
+-- In a raid, the consumables of the list whose buff is missing or runs out within five minutes, as buttons: a click
+-- uses the item (a stone or an oil on the weapon chosen in the list: main hand, off hand or both), and the button
+-- pulses, yellow while the buff runs out, red when it is gone. The owner, 20 Dec 2026. In a fight inside an instance
+-- the game hides buffs from addons and forbids showing or hiding such buttons (NovaConsumesHelper's notes too), so
+-- the bar holds still in a fight and catches up after it. Items that give no buff (a healing potion) are not on it.
+
+local SOON = 300           -- seconds left that count as running out
+local BTN, BTN_GAP, BAR_PAD = 40, 6, 6
+local WEAPON_WORDS = { "Sharpen", "Weight", "Oil", "Poison" }
+
+local function secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
+
+-- what the item does: its spell, and whether it goes on the weapon or is food
+local function useOf(id)
+  local getSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+  local name, spellID = getSpell(id)
+  if not name then return nil end
+  for _, w in ipairs(WEAPON_WORDS) do
+    if name:find(w) then return { weapon = true, name = name } end
+  end
+  if name == "Food" or name == "Food & Drink" or name:find("^Eat") then return { food = true, name = name } end
+  return { name = name, spellID = spellID }
+end
+
+isWeapon = function(id) local u = useOf(id) return u and u.weapon end
+
+-- seconds the item's buff has left: nil = none, math.huge = no end; false = the game hides it now; slot 16 or 17
+-- for a weapon's
+local function left(u, slot)
+  if u.weapon then
+    local mh, mhMs, _, _, oh, ohMs = GetWeaponEnchantInfo()
+    local has, ms = mh, mhMs
+    if slot == 17 then has, ms = oh, ohMs end
+    if secret(has) then return false end
+    return has and (ms or 0) / 1000 or nil
+  end
+  local A = C_UnitAuras
+  local data
+  if u.food then
+    data = A and A.GetAuraDataBySpellName and A.GetAuraDataBySpellName("player", "Well Fed")
+  else
+    data = u.spellID and A and A.GetPlayerAuraBySpellID and A.GetPlayerAuraBySpellID(u.spellID)
+    if not data and A and A.GetAuraDataBySpellName then data = A.GetAuraDataBySpellName("player", u.name) end
+  end
+  if secret(data) then return false end
+  if not data then return nil end
+  local exp = data.expirationTime
+  if secret(exp) then return false end
+  if not exp or exp == 0 then return math.huge end
+  return exp - GetTime()
+end
+
+local bar, buttons, preview = nil, {}, false
+
+local function barDb()
+  MuufoAHDB.consumeBar = MuufoAHDB.consumeBar or {}
+  return MuufoAHDB.consumeBar
+end
+
+local function inRaid()
+  local _, kind = IsInInstance()
+  return kind == "raid"
+end
+
+local function makeButton(i)
+  local b = CreateFrame("Button", "MuufoConsumeButton" .. i, bar, "SecureActionButtonTemplate")
+  b:SetSize(BTN, BTN)
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b:SetAttribute("type", "macro")
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("TOPLEFT", 1, -1) b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.edge = b:CreateTexture(nil, "BACKGROUND")
+  b.edge:SetAllPoints()
+  -- the glow: a pulsing halo around the button, so it is seen (the owner, 20 Dec)
+  b.glow = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+  b.glow:SetPoint("TOPLEFT", -5, 5) b.glow:SetPoint("BOTTOMRIGHT", 5, -5)
+  b.glow:SetTexture("Interface\\Buttons\\WHITE8x8")
+  local pulse = b.glow:CreateAnimationGroup()
+  pulse:SetLooping("BOUNCE")
+  local a = pulse:CreateAnimation("Alpha")
+  a:SetFromAlpha(0.15) a:SetToAlpha(0.85) a:SetDuration(0.6)
+  b.pulse = pulse
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.15)
+  local path = GameFontHighlight:GetFont()
+  b.time = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.time:SetPoint("TOP", 0, -2)
+  b.time:SetFont(ns.Opt().font or path, 11, "THICKOUTLINE")
+  b.count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.count:SetFont(ns.Opt().font or path, 12, "THICKOUTLINE")
+  b:SetScript("OnEnter", function(self)
+    if not self.itemID then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetItemByID(self.itemID)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  buttons[i] = b
+  return b
+end
+
+local function updateBar()
+  if not bar or InCombatLockdown() then return end
+  local want = {}
+  if inRaid() or preview then
+    for _, e in ipairs(db().list) do
+      local u = useOf(e[1])
+      if u then
+        local slots = { false }
+        if u.weapon then
+          local hand = e[3] or "mh"
+          slots = hand == "both" and { 16, 17 } or { hand == "oh" and 17 or 16 }
+        end
+        for _, slot in ipairs(slots) do
+          local t = left(u, slot or nil)
+          if t == false then return end -- hidden by the game: hold still
+          if not t or t < SOON then want[#want + 1] = { id = e[1], u = u, t = t, slot = slot } end
+        end
+      end
+    end
+  end
+  for i, w in ipairs(want) do
+    local b = buttons[i] or makeButton(i)
+    b.itemID = w.id
+    b:SetAttribute("macrotext", "/use item:" .. w.id .. (w.slot and ("\n/use " .. w.slot) or ""))
+    b.slot = w.slot
+    b.icon:SetTexture(ns.UI.itemIcon(w.id))
+    local n = have(w.id)
+    b.icon:SetDesaturated(n == 0)
+    b.count:SetText(n)
+    if w.t then
+      b.edge:SetColorTexture(1, 0.824, 0.29, 1)
+      b.glow:SetVertexColor(1, 0.824, 0.29)
+      b.time:SetText(YELLOW .. math.max(1, math.ceil(w.t / 60)) .. "m|r")
+    else
+      b.edge:SetColorTexture(0.937, 0.42, 0.373, 1)
+      b.glow:SetVertexColor(0.937, 0.42, 0.373)
+      b.time:SetText(w.slot and (GREY .. (w.slot == 17 and "OH" or "MH") .. "|r") or "")
+    end
+    if w.t and w.slot then b.time:SetText(YELLOW .. math.max(1, math.ceil(w.t / 60)) .. "m " .. (w.slot == 17 and "OH" or "MH") .. "|r") end
+    if not b.pulse:IsPlaying() then b.pulse:Play() end
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", BAR_PAD + 4 + (i - 1) * (BTN + BTN_GAP + 4), 0)
+    b:Show()
+  end
+  for i = #want + 1, #buttons do buttons[i]:Hide() end
+  bar:SetWidth(BAR_PAD * 2 + 8 + math.max(1, #want) * (BTN + BTN_GAP + 4) - BTN_GAP - 4)
+  bar:SetShown(#want > 0)
+end
+
+local function buildBar()
+  if bar then return end
+  bar = ns.UI.box(UIParent, 0.086, 0.102, 0.133, 0.165, 0.188, 0.251)
+  bar:SetHeight(BTN + BAR_PAD * 2 + 8)
+  bar:SetFrameStrata("MEDIUM")
+  bar:SetClampedToScreen(true)
+  bar:SetMovable(true)
+  bar:EnableMouse(true)
+  bar:RegisterForDrag("LeftButton")
+  -- drag the bar's edge to move it, out of a fight; right-click locks it
+  bar:SetScript("OnDragStart", function(self)
+    if not barDb().locked and not InCombatLockdown() then self:StartMoving() end
+  end)
+  bar:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, rel, x, y = self:GetPoint()
+    barDb().pos = { point, rel, x, y }
+  end)
+  bar:SetScript("OnMouseUp", function(_, button)
+    if button == "RightButton" then
+      barDb().locked = not barDb().locked or nil
+      print("|cff5b95ecMuufo Moolah|r consumes bar " .. (barDb().locked and "locked" or "unlocked: drag its edge"))
+    end
+  end)
+  local p = barDb().pos
+  if p then bar:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+  else bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 220) end
+  bar:Hide()
+end
+
+local barEv = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED",
+  "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED" }) do
+  barEv:RegisterEvent(e)
+end
+barEv:RegisterUnitEvent("UNIT_AURA", "player")
+barEv:SetScript("OnEvent", function(_, event)
+  if not MuufoAHDB then return end
+  if event == "PLAYER_LOGIN" then buildBar() end
+  updateBar()
+end)
+C_Timer.NewTicker(5, function() if MuufoAHDB then updateBar() end end)
+
+SLASH_MUUFOCONSUMES1 = "/muucons"
+SlashCmdList.MUUFOCONSUMES = function()
+  preview = not preview
+  print("|cff5b95ecMuufo Moolah|r consumes bar " .. (preview and "shown outside a raid too (/muucons again to stop)"
+    or "only in a raid again"))
+  updateBar()
+end

@@ -23,4 +23,5 @@ Journal.lua
 Run.lua
 Minimap.lua
 Bags.lua
+Consumes.lua
 Options.lua

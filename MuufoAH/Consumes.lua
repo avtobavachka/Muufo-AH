@@ -479,7 +479,11 @@ local function useOf(id)
   for _, w in ipairs(WEAPON_WORDS) do
     if name:find(w) then return { weapon = true, name = name } end
   end
-  if name == "Food" or name == "Food & Drink" or name:find("^Eat") then return { food = true, name = name } end
+  -- food: by its spell's name, or by the item's own kind (Food & Drink), whatever the spell is called
+  local _, _, _, _, _, classID, subID = C_Item.GetItemInfoInstant(id)
+  if name == "Food" or name == "Food & Drink" or name:find("^Eat") or (classID == 0 and subID == 5) then
+    return { food = true, name = name }
+  end
   return { name = name, spellID = spellID }
 end
 

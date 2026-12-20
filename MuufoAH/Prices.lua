@@ -243,6 +243,25 @@ function ns.PricesBuild(win)
   d.name:SetWordWrap(false)
   d.info = d:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   d.info:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -3)
+  -- the item's own tooltip over its icon and name; Shift+click links it (the owner, 20 Dec)
+  d.hover = CreateFrame("Frame", nil, d)
+  d.hover:SetPoint("TOPLEFT", d.icon, "TOPLEFT")
+  d.hover:SetPoint("BOTTOM", d.icon, "BOTTOM")
+  d.hover:SetPoint("RIGHT", d.name, "RIGHT")
+  d.hover:EnableMouse(true)
+  d.hover:SetScript("OnEnter", function(self)
+    local id = selectedID
+    if not id then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+    GameTooltip:SetItemByID(id)
+    GameTooltip:Show()
+  end)
+  d.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  d.hover:SetScript("OnMouseUp", function()
+    local id = selectedID
+    local link = id and select(2, GetItemInfo(id))
+    if link and IsModifiedClick() then HandleModifiedItemClick(link) end
+  end)
   d.tiles = {}
   for i = 1, 4 do
     local t = U.box(d, 0.153, 0.161, 0.184, 0.231, 0.243, 0.271)

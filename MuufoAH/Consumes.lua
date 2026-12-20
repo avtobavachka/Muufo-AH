@@ -63,6 +63,7 @@ end
 local panel, rows, editing = nil, {}, false
 local draw
 local isWeapon -- the raid bar's: whether an item goes on a weapon
+local onBar    -- the raid bar's: whether an entry is on it
 local NEXT_HAND = { mh = "oh", oh = "both", both = "mh" }
 local HAND_TEXT = { mh = "MH", oh = "OH", both = "MH+OH" }
 
@@ -131,13 +132,7 @@ local function makeRow(i)
     draw()
   end)
   -- a stone or an oil: which hand it goes on (the owner, 20 Dec: a stone on the off-hand too)
-  r.hand = CreateFrame("Button", nil, r)
-  r.hand:SetSize(44, 18)
-  r.hand.text = r.hand:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  r.hand.text:SetPoint("CENTER")
-  U.font(r.hand.text, true)
-  r.hand:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
-  r.hand:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+  r.hand = textButton(r, 54)
   r.hand:SetScript("OnClick", function(self)
     local e = db().list[self:GetParent().index]
     if not e then return end
@@ -146,7 +141,8 @@ local function makeRow(i)
   end)
   r.hand:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:SetText("Which weapon: click to change")
+    GameTooltip:SetText("Which weapon it goes on")
+    GameTooltip:AddLine("Click: main hand, off hand, both", 1, 1, 1)
     GameTooltip:Show()
   end)
   r.hand:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -169,6 +165,21 @@ local function makeRow(i)
   r.minus = textButton(r, 18, function(self) change(self, -1) end)
   r.minus.text:SetText(WHITE .. "-|r")
   r.minus:SetPoint("RIGHT", r.want, "LEFT", -2, 0)
+  -- on the raid bar or not (bombs and potions are not at first: they give no lasting buff)
+  r.bar = textButton(r, 36, function(self)
+    local e = db().list[self:GetParent().index]
+    if not e then return end
+    e[4] = not onBar(e)
+    if updateBar then updateBar() end
+    draw()
+  end)
+  r.bar:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("On the raid bar")
+    GameTooltip:AddLine("Click: on or off", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  r.bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
   r:EnableMouseWheel(true)
   r:SetScript("OnMouseWheel", function(self, delta)
     if not editing or IsControlKeyDown() then -- the panel's size
@@ -221,15 +232,22 @@ draw = function()
     r.remove:SetShown(editing)
     local weapon = editing and isWeapon and isWeapon(id)
     r.hand:SetShown(weapon and true or false)
+    r.bar:SetShown(editing)
+    r.bar.text:SetText(onBar(e) and (GREEN .. "Bar|r") or (GREY .. "Bar|r"))
+    r.bar.bg:SetColorTexture(onBar(e) and 0.11 or 0.137, onBar(e) and 0.25 or 0.157, onBar(e) and 0.14 or 0.22, 1)
+    r.bar:ClearAllPoints()
     if weapon then
       r.hand.text:SetText(GOLD .. HAND_TEXT[e[3] or "mh"] .. "|r")
       r.hand:ClearAllPoints()
-      r.hand:SetPoint("RIGHT", r.minus, "LEFT", -4, 0)
+      r.hand:SetPoint("RIGHT", r.minus, "LEFT", -6, 0)
+      r.bar:SetPoint("RIGHT", r.hand, "LEFT", -4, 0)
+    else
+      r.bar:SetPoint("RIGHT", r.minus, "LEFT", -6, 0)
     end
     r.count:SetShown(not editing)
     if editing then
       r.want:SetText(WHITE .. want .. "|r")
-      r.name:SetPoint("RIGHT", weapon and r.hand or r.minus, "LEFT", -6, 0)
+      r.name:SetPoint("RIGHT", r.bar, "LEFT", -6, 0)
     else
       local n = have(id)
       r.count:SetText(colorOf(n, want) .. n .. "|r" .. GREY .. "/" .. want .. "|r")
@@ -397,7 +415,7 @@ end)
 -- count as running out (5 at first).
 
 local BTN, BTN_GAP, BAR_PAD = 40, 6, 6
-local WEAPON_WORDS = { "Sharpen", "Weight", "Oil", "Poison" }
+local WEAPON_WORDS = { "Sharpen", "Weight", "Weapon", "Oil", "Poison" }
 
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 
@@ -414,6 +432,21 @@ local function useOf(id)
 end
 
 isWeapon = function(id) local u = useOf(id) return u and u.weapon end
+
+-- on the bar at first: what lasts as a buff, an elixir, a flask, a scroll, food or what goes on a weapon; a potion,
+-- a bomb and the rest only when switched on in the list (the owner, 20 Dec: no bombs on the bar)
+local LASTING = { [2] = true, [3] = true, [4] = true, [5] = true, [6] = true }
+local function lasting(id)
+  local u = useOf(id)
+  if not u then return false end
+  if u.weapon or u.food then return true end
+  local _, _, _, _, _, classID, subID = C_Item.GetItemInfoInstant(id)
+  return classID == 0 and LASTING[subID] or false
+end
+onBar = function(e)
+  if e[4] ~= nil then return e[4] end
+  return lasting(e[1]) and true or false
+end
 
 -- seconds the item's buff has left: nil = none, math.huge = no end; false = the game hides it now; slot 16 or 17
 -- for a weapon's
@@ -493,7 +526,7 @@ updateBar = function()
   local soon = soonMinutes() * 60
   if inRaid() or testBar then
     for _, e in ipairs(db().list) do
-      local u = useOf(e[1])
+      local u = onBar(e) and useOf(e[1])
       if u then
         local slots = { false }
         if u.weapon then

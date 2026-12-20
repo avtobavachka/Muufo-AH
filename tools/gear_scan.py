@@ -62,7 +62,7 @@ def main():
     all_ids = ids()
     print(f"{len(all_ids)} items on the snapshot", flush=True)
     out = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=32) as pool:
         for r in pool.map(lambda i: look(tok, i), all_ids):
             if r:
                 out.append(r)

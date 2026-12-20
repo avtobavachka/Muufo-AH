@@ -1,12 +1,12 @@
 name: gear
 
-# The stats of every piece of gear on the last auction snapshot (tools/gear_scan.py), as the artifact gear.json,
-# run by hand when gear is to be picked by its stats.
+# The stats of every piece of gear on the last auction snapshot (tools/gear_scan.py), published as gear.json on
+# the branch "gear" (one commit, replaced each time), run by hand when gear is to be picked by its stats.
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   scan:
@@ -22,8 +22,11 @@ jobs:
         run: git fetch --depth 1 origin data && git show origin/data:Data.lua > Data.lua
       - name: Look up the gear
         run: python3 tools/gear_scan.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gear
-          path: gear.json
-          retention-days: 7
+      - name: Publish on the branch gear
+        run: |
+          mkdir /tmp/pub && cp gear.json /tmp/pub/ && cd /tmp/pub
+          git init -q -b gear
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gear.json && git commit -qm "gear.json"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" gear

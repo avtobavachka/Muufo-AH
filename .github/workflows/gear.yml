@@ -1,0 +1,29 @@
+name: gear
+
+# The stats of every piece of gear on the last auction snapshot (tools/gear_scan.py), as the artifact gear.json,
+# run by hand when gear is to be picked by its stats.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+      BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+      REGION: eu
+    steps:
+      - uses: actions/checkout@v4
+      - name: The last snapshot
+        run: git fetch --depth 1 origin data && git show origin/data:Data.lua > Data.lua
+      - name: Look up the gear
+        run: python3 tools/gear_scan.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gear
+          path: gear.json
+          retention-days: 7

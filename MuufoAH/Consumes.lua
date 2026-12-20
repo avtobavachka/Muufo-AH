@@ -469,7 +469,8 @@ end)
 -- pulses, yellow while the buff runs out, red when it is gone; the item's cooldown sweeps over it, and over the
 -- food while you eat, the meal's time left. The owner, 20 Dec 2026. In a fight inside an instance
 -- the game hides buffs from addons and forbids showing or hiding such buttons (NovaConsumesHelper's notes too), so
--- the bar holds still in a fight and catches up after it. Items that give no buff (a healing potion) are not on it.
+-- the bar holds still in a fight, and whenever the game hides buffs (in a raid from the group's pull), and catches
+-- up after. Items that give no buff (a healing potion) are not on it.
 -- Its options are under the list while editing it: show it anywhere to move it, lock it, and how many minutes left
 -- count as running out (5 at first).
 
@@ -542,8 +543,18 @@ local bar, buttons = nil, {}
 -- since the buffs read empty in a fight before the lock even begins (the owner, 20 Dec: in a fight it showed
 -- everything missing)
 local fighting = false
+-- whether the game hides buffs from addons now: in a raid it starts before your own fight (the group's pull), and
+-- then the buffs read empty and the bar came up full (the owner, 20 Dec). The game's own question first, else a
+-- probe that fails while hidden (EllesmereUI's AuraKit asks the same way)
+local function aurasHidden()
+  if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return true end
+  local A = C_UnitAuras
+  if A and A.GetAuraDataByIndex and not pcall(A.GetAuraDataByIndex, "player", 1, "HELPFUL") then return true end
+  return false
+end
+
 local function inFight()
-  return fighting or InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))
+  return fighting or InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player")) or aurasHidden()
 end
 local updateCooldowns -- below the bar's update
 
@@ -724,6 +735,7 @@ for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_
   "SPELL_UPDATE_COOLDOWN" }) do
   barEv:RegisterEvent(e)
 end
+pcall(barEv.RegisterEvent, barEv, "ADDON_RESTRICTION_STATE_CHANGED") -- buffs hidden or shown again
 barEv:RegisterUnitEvent("UNIT_AURA", "player")
 barEv:SetScript("OnEvent", function(_, event)
   if not MuufoAHDB then return end
@@ -746,7 +758,8 @@ SlashCmdList.MUUFOCONSUMES = function(msg)
   -- /muucons why: what the game tells of each buff right now, and whether the bar thinks it is in a fight
   if (msg or ""):lower():match("why") then
     print("|cff5b95ecMuufo Moolah|r fight: regen " .. tostring(fighting) .. " · lock " .. tostring(InCombatLockdown())
-      .. " · combat " .. tostring(UnitAffectingCombat("player")) .. " · raid " .. tostring(inRaid()))
+      .. " · combat " .. tostring(UnitAffectingCombat("player")) .. " · buffs hidden " .. tostring(aurasHidden())
+      .. " · raid " .. tostring(inRaid()))
     for _, e in ipairs(db().list) do
       local u = onBar(e) and useOf(e[1])
       if u then

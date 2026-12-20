@@ -466,7 +466,8 @@ end)
 -- The raid bar ------------------------------------------------------------------------------------------------------
 -- In a raid, the consumables of the list whose buff is missing or runs out within five minutes, as buttons: a click
 -- uses the item (a stone or an oil on the weapon chosen in the list: main hand, off hand or both), and the button
--- pulses, yellow while the buff runs out, red when it is gone. The owner, 20 Dec 2026. In a fight inside an instance
+-- pulses, yellow while the buff runs out, red when it is gone; the item's cooldown sweeps over it, and over the
+-- food while you eat, the meal's time left. The owner, 20 Dec 2026. In a fight inside an instance
 -- the game hides buffs from addons and forbids showing or hiding such buttons (NovaConsumesHelper's notes too), so
 -- the bar holds still in a fight and catches up after it. Items that give no buff (a healing potion) are not on it.
 -- Its options are under the list while editing it: show it anywhere to move it, lock it, and how many minutes left
@@ -537,6 +538,7 @@ local function left(u, slot)
 end
 
 local bar, buttons = nil, {}
+local updateCooldowns -- below the bar's update
 
 local function inRaid()
   local _, kind = IsInInstance()
@@ -568,6 +570,11 @@ local function makeButton(i)
   b.time = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   b.time:SetPoint("TOP", 0, -2)
   b.time:SetFont(ns.Opt().font or path, 11, "THICKOUTLINE")
+  -- the item's cooldown, and while eating the meal's time left, as the game's own sweep with its numbers
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  b.cd:SetAllPoints(b.icon)
+  b.cd:SetDrawEdge(false)
+  if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(false) end
   b.count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   b.count:SetPoint("BOTTOMRIGHT", -2, 2)
   b.count:SetFont(ns.Opt().font or path, 12, "THICKOUTLINE")
@@ -610,6 +617,7 @@ updateBar = function()
     b.itemID = w.id
     b:SetAttribute("macrotext", "/use item:" .. w.id .. (w.slot and ("\n/use " .. w.slot) or ""))
     b.slot = w.slot
+    b.food = w.u.food
     b.icon:SetTexture(ns.UI.itemIcon(w.id))
     local n = have(w.id)
     b.icon:SetDesaturated(n == 0)
@@ -638,6 +646,39 @@ updateBar = function()
   for i = #want + 1, #buttons do buttons[i]:Hide() end
   bar:SetWidth(BAR_PAD * 2 + 8 + math.max(1, #want) * (BTN + BTN_GAP + 4) - BTN_GAP - 4)
   bar:SetShown(#want > 0 or testBar)
+  updateCooldowns()
+end
+
+-- the cooldown or the meal on each shown button; it only paints, so it may run in a fight too
+local function itemCooldown(id)
+  local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+  if not f then return end
+  local start, dur = f(id)
+  if secret(start) or secret(dur) then return end
+  return start, dur
+end
+
+local function eating()
+  local A = C_UnitAuras
+  if not (A and A.GetAuraDataBySpellName) then return end
+  for _, name in ipairs({ "Food", "Food & Drink" }) do
+    local d = A.GetAuraDataBySpellName("player", name)
+    if secret(d) then return end
+    if d and not secret(d.expirationTime) and (d.expirationTime or 0) > 0 then
+      return d.expirationTime - (d.duration or 0), d.duration
+    end
+  end
+end
+
+updateCooldowns = function()
+  for _, b in ipairs(buttons) do
+    if b:IsShown() and b.itemID then
+      local start, dur
+      if b.food then start, dur = eating() end
+      if not start then start, dur = itemCooldown(b.itemID) end
+      if start and dur and dur > 1.5 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+    end
+  end
 end
 
 local function buildBar()
@@ -672,14 +713,16 @@ end
 
 local barEv = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED",
-  "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED" }) do
+  "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN" }) do
   barEv:RegisterEvent(e)
 end
 barEv:RegisterUnitEvent("UNIT_AURA", "player")
 barEv:SetScript("OnEvent", function(_, event)
   if not MuufoAHDB then return end
   if event == "PLAYER_LOGIN" then buildBar() end
+  if event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then updateCooldowns() return end
   updateBar()
+  if InCombatLockdown() then updateCooldowns() end
 end)
 C_Timer.NewTicker(5, function() if MuufoAHDB then updateBar() end end)
 

@@ -538,6 +538,13 @@ local function left(u, slot)
 end
 
 local bar, buttons = nil, {}
+-- in a fight from the game's first word of it (PLAYER_REGEN_DISABLED) to its last: the bar holds still all along,
+-- since the buffs read empty in a fight before the lock even begins (the owner, 20 Dec: in a fight it showed
+-- everything missing)
+local fighting = false
+local function inFight()
+  return fighting or InCombatLockdown() or (UnitAffectingCombat and UnitAffectingCombat("player"))
+end
 local updateCooldowns -- below the bar's update
 
 local function inRaid()
@@ -590,7 +597,7 @@ local function makeButton(i)
 end
 
 updateBar = function()
-  if not bar or InCombatLockdown() then return end
+  if not bar or inFight() then return end
   local want = {}
   local soon = soonMinutes() * 60
   if inRaid() or testBar then
@@ -713,16 +720,24 @@ end
 
 local barEv = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED",
-  "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED", "BAG_UPDATE_COOLDOWN", "SPELL_UPDATE_COOLDOWN" }) do
+  "PLAYER_REGEN_DISABLED", "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED", "BAG_UPDATE_COOLDOWN",
+  "SPELL_UPDATE_COOLDOWN" }) do
   barEv:RegisterEvent(e)
 end
 barEv:RegisterUnitEvent("UNIT_AURA", "player")
 barEv:SetScript("OnEvent", function(_, event)
   if not MuufoAHDB then return end
   if event == "PLAYER_LOGIN" then buildBar() end
+  if event == "PLAYER_REGEN_DISABLED" then fighting = true return end
+  if event == "PLAYER_REGEN_ENABLED" then
+    fighting = false
+    -- a moment after the fight, when the buffs read again
+    C_Timer.After(1, function() if not inFight() then updateBar() end end)
+    return
+  end
   if event == "BAG_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN" then updateCooldowns() return end
+  if inFight() then updateCooldowns() return end
   updateBar()
-  if InCombatLockdown() then updateCooldowns() end
 end)
 C_Timer.NewTicker(5, function() if MuufoAHDB then updateBar() end end)
 

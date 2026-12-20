@@ -5,7 +5,7 @@
 
 local _, ns = ...
 
-local ROW_H, ICON, PAD = 26, 22, 12
+local ROW_H, ICON, PAD = 30, 22, 12
 local WIDTH, EDIT_WIDTH = 270, 380 -- wider while editing, so the names still read (the owner, 20 Dec)
 local GOLD, GREY, WHITE = "|cffe2b53a", "|cff8b9099", "|cfff3f4f6"
 local GREEN, YELLOW, RED = "|cff5fd068", "|cffffd24a", "|cffef6b5f"
@@ -105,14 +105,23 @@ local function makeRow(i)
   r:SetHeight(ROW_H)
   r:SetPoint("TOPLEFT", PAD, -(PAD + 30 + (i - 1) * ROW_H))
   r:SetPoint("TOPRIGHT", -PAD, -(PAD + 30 + (i - 1) * ROW_H))
+  -- every other row a shade lighter and a faint line under each, as in Best crafts (the owner, 20 Dec)
+  r.zebra = r:CreateTexture(nil, "BACKGROUND", nil, -2)
+  r.zebra:SetAllPoints()
+  r.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.035 or 0)
+  r.div = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+  r.div:SetPoint("BOTTOMLEFT", 4, 0)
+  r.div:SetPoint("BOTTOMRIGHT", -4, 0)
+  r.div:SetHeight(1)
+  r.div:SetColorTexture(1, 1, 1, 0.07)
   r:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
-  r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.04)
+  r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.07)
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(ICON, ICON)
-  r.icon:SetPoint("LEFT", 0, 0)
+  r.icon:SetPoint("LEFT", 6, 0)
   r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   r.count = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  r.count:SetPoint("RIGHT", 0, 0)
+  r.count:SetPoint("RIGHT", -6, 0)
   U.font(r.count)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
@@ -123,7 +132,7 @@ local function makeRow(i)
   -- editing: how many you want, and x to remove
   r.remove = CreateFrame("Button", nil, r)
   r.remove:SetSize(16, 16)
-  r.remove:SetPoint("RIGHT", 0, 0)
+  r.remove:SetPoint("RIGHT", -4, 0)
   r.remove.text = r.remove:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   r.remove.text:SetPoint("CENTER")
   r.remove.text:SetText(RED .. "x|r")

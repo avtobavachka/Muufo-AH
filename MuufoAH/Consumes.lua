@@ -5,7 +5,8 @@
 
 local _, ns = ...
 
-local ROW_H, ICON, PAD, WIDTH = 26, 22, 12, 240
+local ROW_H, ICON, PAD = 26, 22, 12
+local WIDTH, EDIT_WIDTH = 270, 380 -- wider while editing, so the names still read (the owner, 20 Dec)
 local GOLD, GREY, WHITE = "|cffe2b53a", "|cff8b9099", "|cfff3f4f6"
 local GREEN, YELLOW, RED = "|cff5fd068", "|cffffd24a", "|cffef6b5f"
 
@@ -170,7 +171,11 @@ local function makeRow(i)
   r.minus:SetPoint("RIGHT", r.want, "LEFT", -2, 0)
   r:EnableMouseWheel(true)
   r:SetScript("OnMouseWheel", function(self, delta)
-    if not editing then return end
+    if not editing or IsControlKeyDown() then -- the panel's size
+      local f = panel:GetScript("OnMouseWheel")
+      if f then f(panel, delta) end
+      return
+    end
     local e = db().list[self.index]
     if not e then return end
     local by = delta * (IsShiftKeyDown() and 5 or 1)
@@ -239,6 +244,7 @@ draw = function()
   panel.hint:SetPoint("TOPLEFT", PAD, -(PAD + 30 + #list * ROW_H + 6))
   panel.hint:SetPoint("RIGHT", -PAD, 0)
   panel.gear.on:SetShown(editing)
+  panel:SetWidth(editing and EDIT_WIDTH or WIDTH)
   local h = PAD * 2 + 30 + #list * ROW_H + (hint and ((panel.hint:GetStringHeight() or 0) + 12) or 0)
   -- the raid bar's options, while editing
   local o = panel.opts
@@ -261,6 +267,15 @@ local function build()
   panel = U.box(CharacterFrame, 0.086, 0.102, 0.133, 0.165, 0.188, 0.251)
   panel:SetWidth(WIDTH)
   panel:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 4, 0)
+  -- its size: Ctrl+wheel over it, as the bags (the owner, 20 Dec)
+  panel:SetScale(barDb().listScale or 1.15)
+  panel:EnableMouseWheel(true)
+  panel:SetScript("OnMouseWheel", function(self, delta)
+    if not IsControlKeyDown() then return end
+    local v = math.max(0.8, math.min(1.8, (barDb().listScale or 1.15) + delta * 0.05))
+    barDb().listScale = v
+    self:SetScale(v)
+  end)
   panel:EnableMouse(true)
   panel:SetScript("OnReceiveDrag", cursorItem)
   panel:SetScript("OnMouseUp", function() if GetCursorInfo() then cursorItem() end end)

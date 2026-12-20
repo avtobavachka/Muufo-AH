@@ -297,7 +297,8 @@ draw = function()
       r.name:SetPoint("RIGHT", r.bar, "LEFT", -6, 0)
     else
       local n = have(id)
-      r.count:SetText(colorOf(n, want) .. n .. "|r" .. GREY .. "/" .. want .. "|r")
+      -- the whole of it in the colour, have and want (the owner, 20 Dec)
+      r.count:SetText(colorOf(n, want) .. n .. "/" .. want .. "|r")
       r.name:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
     end
     r:Show()

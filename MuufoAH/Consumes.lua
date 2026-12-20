@@ -1,7 +1,7 @@
 -- Consumes: the consumables this character keeps, beside the character window (the owner, 20 Dec 2026). Each row is
 -- an item, how many there are in the bags and the bank together, and how many he wants: green with enough, yellow
--- with fewer, red with none. The gear switches to editing: Shift+click an item or drop it on the panel to add it,
--- type how many you want, x removes it. A click on a row searches for it in the open auction house. A list for each character; the bank is counted at the bank and remembered.
+-- with fewer, red with none. The gear switches to editing: Ctrl+click an item or drop it on the panel to add it,
+-- - and + (or the wheel) set how many you want, x removes it. A click on a row searches for it in the open auction house. A list for each character; the bank is counted at the bank and remembered.
 
 local _, ns = ...
 
@@ -30,6 +30,15 @@ local function db()
 end
 
 local atBank = false
+
+-- the raid bar's settings, shared with the list's editing below
+local function barDb()
+  MuufoAHDB.consumeBar = MuufoAHDB.consumeBar or {}
+  return MuufoAHDB.consumeBar
+end
+local function soonMinutes() return barDb().soon or 5 end
+local updateBar -- the raid bar's, at the end
+local testBar = false -- the bar shown outside a raid, with every item, to move it
 
 -- what there is: at the bank the game counts both; elsewhere the bags and the bank as last seen
 local function have(id)
@@ -70,6 +79,22 @@ local function cursorItem()
     ClearCursor()
     add(id)
   end
+end
+
+-- a small flat button with a text
+local function textButton(parent, w, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, 18)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  b.bg:SetColorTexture(0.137, 0.157, 0.22, 1)
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.text:SetPoint("CENTER")
+  ns.UI.font(b.text, true)
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+  b:SetScript("OnClick", onClick)
+  return b
 end
 
 local function makeRow(i)
@@ -124,27 +149,34 @@ local function makeRow(i)
     GameTooltip:Show()
   end)
   r.hand:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  r.want = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
-  r.want:SetSize(34, 18)
-  r.want:SetPoint("RIGHT", r.remove, "LEFT", -6, 0)
-  r.want:SetAutoFocus(false)
-  r.want:SetNumeric(true)
-  r.want:SetMaxLetters(3)
-  r.want:SetJustifyH("CENTER")
-  local function save(self)
+  -- how many you want: - and +, or the mouse wheel over the row (Shift: by 5); typing did not reach a box here
+  local function change(self, by)
     local e = db().list[self:GetParent().index]
-    local n = tonumber(self:GetText())
-    if e and n and n > 0 then e[2] = n end
-    self:ClearFocus()
+    if not e then return end
+    if IsShiftKeyDown() then by = by * 5 end
+    e[2] = math.max(1, math.min(999, e[2] + by))
     draw()
   end
-  r.want:SetScript("OnEnterPressed", save)
-  r.want:SetScript("OnEditFocusLost", function(self)
-    local e = db().list[self:GetParent().index]
-    local n = tonumber(self:GetText())
-    if e and n and n > 0 and n ~= e[2] then e[2] = n draw() end
+  r.plus = textButton(r, 18, function(self) change(self, 1) end)
+  r.plus.text:SetText(WHITE .. "+|r")
+  r.plus:SetPoint("RIGHT", r.remove, "LEFT", -6, 0)
+  r.want = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  r.want:SetWidth(30)
+  r.want:SetJustifyH("CENTER")
+  r.want:SetPoint("RIGHT", r.plus, "LEFT", -2, 0)
+  U.font(r.want)
+  r.minus = textButton(r, 18, function(self) change(self, -1) end)
+  r.minus.text:SetText(WHITE .. "-|r")
+  r.minus:SetPoint("RIGHT", r.want, "LEFT", -2, 0)
+  r:EnableMouseWheel(true)
+  r:SetScript("OnMouseWheel", function(self, delta)
+    if not editing then return end
+    local e = db().list[self.index]
+    if not e then return end
+    local by = delta * (IsShiftKeyDown() and 5 or 1)
+    e[2] = math.max(1, math.min(999, e[2] + by))
+    draw()
   end)
-  r.want:SetScript("OnEscapePressed", function(self) self:ClearFocus() draw() end)
   r:SetScript("OnEnter", function(self)
     local e = db().list[self.index]
     if not e then return end
@@ -179,18 +211,20 @@ draw = function()
     end
     r.name:SetText(ns.UI.qualityColor(id) .. (name or ("item " .. id)) .. "|r")
     r.want:SetShown(editing)
+    r.plus:SetShown(editing)
+    r.minus:SetShown(editing)
     r.remove:SetShown(editing)
     local weapon = editing and isWeapon and isWeapon(id)
     r.hand:SetShown(weapon and true or false)
     if weapon then
       r.hand.text:SetText(GOLD .. HAND_TEXT[e[3] or "mh"] .. "|r")
       r.hand:ClearAllPoints()
-      r.hand:SetPoint("RIGHT", r.want, "LEFT", -4, 0)
+      r.hand:SetPoint("RIGHT", r.minus, "LEFT", -4, 0)
     end
     r.count:SetShown(not editing)
     if editing then
-      if not r.want:HasFocus() then r.want:SetText(want) end
-      r.name:SetPoint("RIGHT", weapon and r.hand or r.want, "LEFT", -6, 0)
+      r.want:SetText(WHITE .. want .. "|r")
+      r.name:SetPoint("RIGHT", weapon and r.hand or r.minus, "LEFT", -6, 0)
     else
       local n = have(id)
       r.count:SetText(colorOf(n, want) .. n .. "|r" .. GREY .. "/" .. want .. "|r")
@@ -205,7 +239,20 @@ draw = function()
   panel.hint:SetPoint("TOPLEFT", PAD, -(PAD + 30 + #list * ROW_H + 6))
   panel.hint:SetPoint("RIGHT", -PAD, 0)
   panel.gear.on:SetShown(editing)
-  panel:SetHeight(PAD * 2 + 30 + #list * ROW_H + (hint and ((panel.hint:GetStringHeight() or 0) + 12) or 0))
+  local h = PAD * 2 + 30 + #list * ROW_H + (hint and ((panel.hint:GetStringHeight() or 0) + 12) or 0)
+  -- the raid bar's options, while editing
+  local o = panel.opts
+  o:SetShown(editing)
+  if editing then
+    o:ClearAllPoints()
+    o:SetPoint("TOPLEFT", PAD, -(h - PAD + 4))
+    o:SetPoint("RIGHT", -PAD, 0)
+    o.test.text:SetText(testBar and (GOLD .. "Hide the test bar|r") or (WHITE .. "Show to move|r"))
+    o.lock.text:SetText(WHITE .. (barDb().locked and "Unlock" or "Lock") .. "|r")
+    o.soon:SetText(WHITE .. soonMinutes() .. " min|r")
+    h = h + 64
+  end
+  panel:SetHeight(h)
 end
 
 local function build()
@@ -247,14 +294,58 @@ local function build()
   panel.hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   panel.hint:SetJustifyH("LEFT")
   U.font(panel.hint, true)
-  panel.hint:SetText(GREY .. "Shift+click an item in your bags, or drop it here, to add it. "
-    .. "The number is how many you want." .. "|r")
+  panel.hint:SetText(GREY .. "Ctrl+click an item in your bags, or drop it here, to add it. "
+    .. "The number is how many you want: - and +, or the mouse wheel (Shift: by 5)." .. "|r")
+  -- the raid bar's options: show it here to move it, lock it, and how early it warns
+  local o = CreateFrame("Frame", nil, panel)
+  o:SetHeight(56)
+  o.title = o:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  o.title:SetPoint("TOPLEFT", 0, 0)
+  U.font(o.title)
+  o.title:SetText(GOLD .. "Raid bar|r")
+  o.test = textButton(o, 118, function()
+    testBar = not testBar
+    if updateBar then updateBar() end
+    draw()
+  end)
+  o.test:SetPoint("TOPLEFT", 0, -20)
+  o.lock = textButton(o, 60, function()
+    barDb().locked = not barDb().locked or nil
+    draw()
+  end)
+  o.lock:SetPoint("LEFT", o.test, "RIGHT", 6, 0)
+  o.warn = o:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  o.warn:SetPoint("TOPLEFT", 0, -44)
+  U.font(o.warn, true)
+  o.warn:SetText(GREY .. "Warn when less than|r")
+  o.minus = textButton(o, 18, function()
+    barDb().soon = math.max(1, soonMinutes() - 1)
+    if updateBar then updateBar() end
+    draw()
+  end)
+  o.minus.text:SetText(WHITE .. "-|r")
+  o.minus:SetPoint("LEFT", o.warn, "RIGHT", 8, 0)
+  o.soon = o:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  o.soon:SetWidth(46)
+  o.soon:SetJustifyH("CENTER")
+  o.soon:SetPoint("LEFT", o.minus, "RIGHT", 2, 0)
+  U.font(o.soon, true)
+  o.plus = textButton(o, 18, function()
+    barDb().soon = math.min(30, soonMinutes() + 1)
+    if updateBar then updateBar() end
+    draw()
+  end)
+  o.plus.text:SetText(WHITE .. "+|r")
+  o.plus:SetPoint("LEFT", o.soon, "RIGHT", 2, 0)
+  o:Hide()
+  panel.opts = o
   CharacterFrame:HookScript("OnHide", function() editing = false end)
 end
 
--- Shift+click an item while editing adds it (the game's own modified click: nothing of it is changed)
+-- Ctrl+click an item while editing adds it (Shift+click links it, the owner, 20 Dec; the game's own modified click,
+-- nothing of it is changed)
 hooksecurefunc("HandleModifiedItemClick", function(link)
-  if not (editing and panel and panel:IsShown() and IsShiftKeyDown() and link) then return end
+  if not (editing and panel and panel:IsShown() and IsControlKeyDown() and link) then return end
   local id = tonumber(link:match("item:(%d+)"))
   add(id)
 end)
@@ -287,8 +378,9 @@ end)
 -- pulses, yellow while the buff runs out, red when it is gone. The owner, 20 Dec 2026. In a fight inside an instance
 -- the game hides buffs from addons and forbids showing or hiding such buttons (NovaConsumesHelper's notes too), so
 -- the bar holds still in a fight and catches up after it. Items that give no buff (a healing potion) are not on it.
+-- Its options are under the list while editing it: show it anywhere to move it, lock it, and how many minutes left
+-- count as running out (5 at first).
 
-local SOON = 300           -- seconds left that count as running out
 local BTN, BTN_GAP, BAR_PAD = 40, 6, 6
 local WEAPON_WORDS = { "Sharpen", "Weight", "Oil", "Poison" }
 
@@ -334,12 +426,7 @@ local function left(u, slot)
   return exp - GetTime()
 end
 
-local bar, buttons, preview = nil, {}, false
-
-local function barDb()
-  MuufoAHDB.consumeBar = MuufoAHDB.consumeBar or {}
-  return MuufoAHDB.consumeBar
-end
+local bar, buttons = nil, {}
 
 local function inRaid()
   local _, kind = IsInInstance()
@@ -385,10 +472,11 @@ local function makeButton(i)
   return b
 end
 
-local function updateBar()
+updateBar = function()
   if not bar or InCombatLockdown() then return end
   local want = {}
-  if inRaid() or preview then
+  local soon = soonMinutes() * 60
+  if inRaid() or testBar then
     for _, e in ipairs(db().list) do
       local u = useOf(e[1])
       if u then
@@ -400,7 +488,9 @@ local function updateBar()
         for _, slot in ipairs(slots) do
           local t = left(u, slot or nil)
           if t == false then return end -- hidden by the game: hold still
-          if not t or t < SOON then want[#want + 1] = { id = e[1], u = u, t = t, slot = slot } end
+          if testBar or not t or t < soon then
+            want[#want + 1] = { id = e[1], u = u, t = t, slot = slot, ok = t and t >= soon }
+          end
         end
       end
     end
@@ -414,7 +504,11 @@ local function updateBar()
     local n = have(w.id)
     b.icon:SetDesaturated(n == 0)
     b.count:SetText(n)
-    if w.t then
+    if w.ok then -- the test bar: a buff with time enough, plain
+      b.edge:SetColorTexture(0.29, 0.32, 0.4, 1)
+      b.glow:SetVertexColor(0, 0, 0)
+      b.time:SetText(w.t == math.huge and "" or (GREY .. math.floor(w.t / 60) .. "m|r"))
+    elseif w.t then
       b.edge:SetColorTexture(1, 0.824, 0.29, 1)
       b.glow:SetVertexColor(1, 0.824, 0.29)
       b.time:SetText(YELLOW .. math.max(1, math.ceil(w.t / 60)) .. "m|r")
@@ -423,15 +517,17 @@ local function updateBar()
       b.glow:SetVertexColor(0.937, 0.42, 0.373)
       b.time:SetText(w.slot and (GREY .. (w.slot == 17 and "OH" or "MH") .. "|r") or "")
     end
-    if w.t and w.slot then b.time:SetText(YELLOW .. math.max(1, math.ceil(w.t / 60)) .. "m " .. (w.slot == 17 and "OH" or "MH") .. "|r") end
-    if not b.pulse:IsPlaying() then b.pulse:Play() end
+    if w.t and w.slot and not w.ok then
+      b.time:SetText(YELLOW .. math.max(1, math.ceil(w.t / 60)) .. "m " .. (w.slot == 17 and "OH" or "MH") .. "|r")
+    end
+    if w.ok then b.pulse:Stop() b.glow:SetAlpha(0) elseif not b.pulse:IsPlaying() then b.pulse:Play() end
     b:ClearAllPoints()
     b:SetPoint("LEFT", BAR_PAD + 4 + (i - 1) * (BTN + BTN_GAP + 4), 0)
     b:Show()
   end
   for i = #want + 1, #buttons do buttons[i]:Hide() end
   bar:SetWidth(BAR_PAD * 2 + 8 + math.max(1, #want) * (BTN + BTN_GAP + 4) - BTN_GAP - 4)
-  bar:SetShown(#want > 0)
+  bar:SetShown(#want > 0 or testBar)
 end
 
 local function buildBar()
@@ -479,8 +575,9 @@ C_Timer.NewTicker(5, function() if MuufoAHDB then updateBar() end end)
 
 SLASH_MUUFOCONSUMES1 = "/muucons"
 SlashCmdList.MUUFOCONSUMES = function()
-  preview = not preview
-  print("|cff5b95ecMuufo Moolah|r consumes bar " .. (preview and "shown outside a raid too (/muucons again to stop)"
+  testBar = not testBar
+  print("|cff5b95ecMuufo Moolah|r consumes bar " .. (testBar and "shown to move it (/muucons again to hide)"
     or "only in a raid again"))
+  if draw then draw() end
   updateBar()
 end

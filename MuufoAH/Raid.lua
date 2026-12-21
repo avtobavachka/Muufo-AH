@@ -1,6 +1,6 @@
 -- Raid planner (the owner, 21 Dec 2026): eight groups of five, as Wowhead's raid composition tool, and under them
--- what the plan brings - the raid's buffs, each group's buffs, the debuffs and the utility; what nobody brings is
--- grey. "From raid" fills the groups from the raid you are in, each player's spec remembered by name; a click on a
+-- what the plan brings in WoW Forever - buffs, party buffs, raid auras and totems, debuffs and utility; what nobody
+-- brings is grey. "From raid" fills the groups from the raid you are in, each player's spec remembered by name; a click on a
 -- slot picks a class and a spec or changes one; a slot dragged onto another moves or swaps; "Apply to raid" moves
 -- the real raid's players into the planned groups (a leader or an assistant, out of combat). /muuraid opens it.
 
@@ -28,55 +28,56 @@ local SPECS = {
   PALADIN = { { "holy", "Holy" }, { "prot", "Protection" }, { "ret", "Retribution" } },
 }
 
--- what a plan can bring: the spell whose icon it shows (and whose name /muuraid check compares), and who brings it -
--- a class, or a class with the spec whose talent it is
+-- what a plan can bring in WoW Forever (not Classic: the owner, 21 Dec): the spell whose icon it shows (and whose
+-- name /muuraid check compares), and who brings it - a class, or a class with the spec whose talent it is. From
+-- Blizzard's class deep dives and the beta notes of 15 Oct to 17 Dec 2026: shouts, auras and most totems reach the
+-- whole raid; Kings and Divine Spirit are baseline, Fear Ward every priest's; Salvation, Light, Sanctuary, Sanctity
+-- Aura, Curse of Shadow and Tranquil Air are gone; Shadow Weaving helps only its priest; Expose Armor stacks with
+-- Sunder; paladins and shamans on both factions. col: the column it is drawn in.
 local SECTIONS = {
-  { title = "Buffs", list = {
+  { title = "Buffs", col = 1, list = {
     { "Arcane Intellect", 23028, "Arcane Brilliance", { { "MAGE" } } },
     { "Fortitude", 21562, "Prayer of Fortitude", { { "PRIEST" } } },
-    { "Divine Spirit", 14752, "Divine Spirit", { { "PRIEST", "disc" } } },
+    { "Divine Spirit", 14752, "Divine Spirit", { { "PRIEST" } }, "Baseline in Forever" },
     { "Shadow Protection", 976, "Shadow Protection", { { "PRIEST" } } },
     { "Mark of the Wild", 21849, "Gift of the Wild", { { "DRUID" } } },
-    { "Blessing of Kings", 20217, "Blessing of Kings", { { "PALADIN", "holy" }, { "PALADIN", "prot" } },
-      "A talent; one blessing of each kind per paladin" },
-    { "Blessing of Might", 19740, "Blessing of Might", { { "PALADIN" } } },
-    { "Blessing of Wisdom", 19742, "Blessing of Wisdom", { { "PALADIN" } } },
-    { "Blessing of Salvation", 1038, "Blessing of Salvation", { { "PALADIN" } } },
-    { "Blessing of Light", 19977, "Blessing of Light", { { "PALADIN" } } },
-    { "Blessing of Sanctuary", 20911, "Blessing of Sanctuary", { { "PALADIN", "prot" } } },
+    { "Blessing of Kings", 20217, "Blessing of Kings", { { "PALADIN" } }, "Baseline in Forever; one blessing on a player" },
+    { "Blessing of Might", 19740, "Blessing of Might", { { "PALADIN" } }, "One blessing on a player" },
+    { "Blessing of Wisdom", 19742, "Blessing of Wisdom", { { "PALADIN" } }, "One blessing on a player" },
     { "Power Infusion", 10060, "Power Infusion", { { "PRIEST", "disc" } } },
     { "Innervate", 29166, "Innervate", { { "DRUID" } } },
     { "Soulstone", 20707, "Soulstone Resurrection", { { "WARLOCK" } } },
   } },
-  { title = "Group buffs", party = true, list = {
-    { "Battle Shout", 6673, "Battle Shout", { { "WARRIOR" } } },
-    { "Trueshot Aura", 19506, "Trueshot Aura", { { "HUNTER", "mm" } } },
-    { "Leader of the Pack", 17007, "Leader of the Pack", { { "DRUID", "feral" } } },
-    { "Moonkin Aura", 24907, "Moonkin Aura", { { "DRUID", "balance" } } },
+  { title = "Group buffs", col = 1, party = true, list = {
     { "Blood Pact", 6307, "Blood Pact", { { "WARLOCK" } }, "The imp's" },
     { "Aspect of the Wild", 20043, "Aspect of the Wild", { { "HUNTER" } } },
+    { "Dark Inspiration", "Interface\\Icons\\Spell_Shadow_ShadowWordPain", nil, { { "PRIEST", "shadow" } }, "Spirit for the priest's party" },
+    { "Mana Spring", 5675, "Mana Spring Totem", { { "SHAMAN" } }, "One water totem per shaman" },
+    { "Mana Tide", 16190, "Mana Tide Totem", { { "SHAMAN", "resto" } } },
+    { "Tremor Totem", 8143, "Tremor Totem", { { "SHAMAN" } }, "One earth totem per shaman" },
+    { "Frost, nature resist", 8181, "Frost Resistance Totem", { { "SHAMAN" } }, "Frost Resistance or Nature Resistance Totem" },
+  } },
+  { title = "Raid auras", col = 2, list = {
+    { "Battle Shout", 6673, "Battle Shout", { { "WARRIOR" } } },
+    { "Trueshot Aura", 19506, "Trueshot Aura", { { "HUNTER", "mm" } } },
+    { "Leader of the Pack", 17007, "Leader of the Pack", { { "DRUID", "feral" } }, "Melee and ranged crit" },
+    { "Moonkin Aura", 24907, "Moonkin Aura", { { "DRUID", "balance" } }, "Spell crit" },
     { "Devotion Aura", 465, "Devotion Aura", { { "PALADIN" } }, "One aura per paladin" },
     { "Retribution Aura", 7294, "Retribution Aura", { { "PALADIN" } }, "One aura per paladin" },
     { "Concentration Aura", 19746, "Concentration Aura", { { "PALADIN" } }, "One aura per paladin" },
-    { "Sanctity Aura", 20218, "Sanctity Aura", { { "PALADIN", "ret" } }, "One aura per paladin" },
     { "Resistance auras", 19891, "Fire Resistance Aura", { { "PALADIN" } }, "Fire, frost or shadow; one aura per paladin" },
     { "Strength of Earth", 8075, "Strength of Earth Totem", { { "SHAMAN" } }, "One earth totem per shaman" },
     { "Grace of Air", 8835, "Grace of Air Totem", { { "SHAMAN" } }, "One air totem per shaman" },
-    { "Windfury Totem", 8512, "Windfury Totem", { { "SHAMAN" } }, "One air totem per shaman" },
-    { "Tranquil Air", 25908, "Tranquil Air Totem", { { "SHAMAN" } }, "One air totem per shaman" },
-    { "Mana Spring", 5675, "Mana Spring Totem", { { "SHAMAN" } }, "One water totem per shaman" },
-    { "Mana Tide", 16190, "Mana Tide Totem", { { "SHAMAN", "resto" } } },
-    { "Resistance totems", 8184, "Fire Resistance Totem", { { "SHAMAN" } }, "Fire, frost or nature" },
-    { "Tremor Totem", 8143, "Tremor Totem", { { "SHAMAN" } } },
+    { "Windfury Totem", 8512, "Windfury Totem", { { "SHAMAN" } }, "Not together with Flametongue Totem" },
+    { "Flametongue Totem", 8227, "Flametongue Totem", { { "SHAMAN" } }, "Not together with Windfury Totem" },
+    { "Fire Resistance Totem", 8184, "Fire Resistance Totem", { { "SHAMAN" } }, "One water totem per shaman" },
   } },
-  { title = "Debuffs", list = {
+  { title = "Debuffs", col = 3, list = {
     { "Sunder Armor", 7386, "Sunder Armor", { { "WARRIOR" } } },
-    { "Expose Armor", 8647, "Expose Armor", { { "ROGUE" } }, "Does not stack with Sunder Armor" },
+    { "Expose Armor", 8647, "Expose Armor", { { "ROGUE" } }, "Stacks with Sunder Armor in Forever" },
     { "Faerie Fire", 770, "Faerie Fire", { { "DRUID" } } },
     { "Curse of Recklessness", 704, "Curse of Recklessness", { { "WARLOCK" } }, "One curse per warlock" },
-    { "Curse of the Elements", 1490, "Curse of the Elements", { { "WARLOCK" } }, "One curse per warlock" },
-    { "Curse of Shadow", 17862, "Curse of Shadow", { { "WARLOCK" } }, "One curse per warlock" },
-    { "Shadow Weaving", 15257, "Shadow Weaving", { { "PRIEST", "shadow" } } },
+    { "Curse of the Elements", 1490, "Curse of the Elements", { { "WARLOCK" } }, "Every magic school in Forever; one curse per warlock" },
     { "Improved Shadow Bolt", 17793, "Improved Shadow Bolt", { { "WARLOCK", "destro" } } },
     { "Improved Scorch", 11095, "Improved Scorch", { { "MAGE", "fire" } } },
     { "Winter's Chill", 11180, "Winter's Chill", { { "MAGE", "frost" } } },
@@ -90,17 +91,17 @@ local SECTIONS = {
     { "Mortal Strike", 12294, "Mortal Strike", { { "WARRIOR", "arms" } } },
     { "Insect Swarm", 5570, "Insect Swarm", { { "DRUID", "balance" } } },
   } },
-  { title = "Utility", list = {
+  { title = "Utility", col = 4, list = {
     { "Interrupt", 1766, "Kick", { { "WARRIOR" }, { "ROGUE" }, { "MAGE" }, { "SHAMAN" } } },
     { "Remove Magic", 527, "Dispel Magic", { { "PRIEST" }, { "PALADIN" } } },
     { "Remove Curse", 475, "Remove Lesser Curse", { { "MAGE" }, { "DRUID" } } },
     { "Cure Poison", 8946, "Cure Poison", { { "DRUID" }, { "SHAMAN" }, { "PALADIN" } } },
     { "Cure Disease", 528, "Cure Disease", { { "PRIEST" }, { "SHAMAN" }, { "PALADIN" } } },
+    { "Fear Ward", 6346, "Fear Ward", { { "PRIEST" } }, "Every priest in Forever" },
     { "Tranquilizing Shot", 19801, "Tranquilizing Shot", { { "HUNTER" } } },
     { "Battle resurrection", 20484, "Rebirth", { { "DRUID" } } },
     { "Summoning", 698, "Ritual of Summoning", { { "WARLOCK" } } },
     { "Healthstone", 6201, "Create Healthstone (Minor)", { { "WARLOCK" } } },
-    { "Fear Ward", 6346, "Fear Ward", { { "PRIEST" } }, "Dwarf priests only", "Alliance" },
   } },
 }
 
@@ -130,15 +131,8 @@ local function specName(c, s)
   for _, e in ipairs(SPECS[c] or {}) do if e[1] == s then return e[2] end end
 end
 
--- the other faction's class is not offered, nor what only it brings
-local function shown(c)
-  local f = UnitFactionGroup and UnitFactionGroup("player")
-  if f == "Horde" and c == "PALADIN" then return false end
-  if f == "Alliance" and c == "SHAMAN" then return false end
-  return true
-end
-
 local function spellIcon(id)
+  if type(id) == "string" then return id end
   local t = (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id))
     or (GetSpellTexture and GetSpellTexture(id))
   return t or "Interface\\Icons\\INV_Misc_QuestionMark"
@@ -255,11 +249,9 @@ end
 local function classMenu(anchor, g, s)
   local items = { { "Class" } }
   for _, c in ipairs(CLASSES) do
-    if shown(c) then
-      items[#items + 1] = { "   " .. classColor(c) .. CLASS_NAME[c] .. "|r", function()
-        openMenu(anchor, specItems(g, s, c, true))
-      end }
-    end
+    items[#items + 1] = { "   " .. classColor(c) .. CLASS_NAME[c] .. "|r", function()
+      openMenu(anchor, specItems(g, s, c, true))
+    end }
   end
   openMenu(anchor, items)
 end
@@ -657,23 +649,26 @@ local function build()
     end
   end
 
-  -- what the plan brings, a column for each kind
+  -- what the plan brings: four columns, a section under another where they share one
   lines = {}
-  win.sectionTitles = {}
+  local colY = {}
   for i, sec in ipairs(SECTIONS) do
-    local x = PAD + (i - 1) * (GW + GAP)
+    local x = PAD + (sec.col - 1) * (GW + GAP)
+    local y = colY[sec.col] or EFFECTS_TOP
     local t = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    t:SetPoint("TOPLEFT", x, -EFFECTS_TOP)
+    t:SetPoint("TOPLEFT", x, -y)
     U.font(t)
-    t:SetText(GOLD .. sec.title .. "|r")
-    win.sectionTitles[i] = t
+    t:SetText(GOLD .. sec.title .. "|r" .. (sec.party and (GREY .. "  party|r") or ""))
     lines[i] = {}
     for j = 1, #sec.list do
       local l = effectLine(win)
-      l:SetPoint("TOPLEFT", x, -(EFFECTS_TOP + 20 + (j - 1) * LINE_H))
+      l:SetPoint("TOPLEFT", x, -(y + 20 + (j - 1) * LINE_H))
       lines[i][j] = l
     end
+    colY[sec.col] = y + 20 + #sec.list * LINE_H + 10
   end
+  win.effectsBottom = EFFECTS_TOP
+  for _, y in pairs(colY) do win.effectsBottom = math.max(win.effectsBottom, y) end
   win.hint = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   win.hint:SetJustifyH("LEFT")
   U.font(win.hint, true)
@@ -703,46 +698,31 @@ draw = function()
   win.title:SetText(WHITE .. "Raid planner|r")
   win.count:SetText(GREY .. n .. " players|r")
   local used = usedGroups()
-  local tallest = 0
   for i, sec in ipairs(SECTIONS) do
-    local k = 0
     for j, eff in ipairs(sec.list) do
       local l = lines[i][j]
-      local any = false
-      for _, f in ipairs(eff[4]) do if shown(f[1]) then any = true end end
-      local faction = UnitFactionGroup and UnitFactionGroup("player")
-      if eff[6] and faction and faction ~= eff[6] then any = false end
-      if any then
-        k = k + 1
-        l:ClearAllPoints()
-        l:SetPoint("TOPLEFT", PAD + (i - 1) * (GW + GAP), -(EFFECTS_TOP + 20 + (k - 1) * LINE_H))
-        local sure, maybe, groups = bring(eff, sec.party)
-        l.eff, l.party = eff, sec.party
-        l.icon:SetTexture(spellIcon(eff[2]))
-        local on = #sure > 0
-        l.icon:SetDesaturated(not on)
-        l.icon:SetAlpha(on and 1 or (#maybe > 0 and 0.8 or 0.45))
-        l.text:SetText((on and WHITE or (#maybe > 0 and YELLOW or GREY)) .. eff[1] .. "|r")
-        if sec.party and used > 0 and (on or #maybe > 0) then
-          local have = 0
-          for g = 1, 8 do if groups[g] == "sure" then have = have + 1 end end
-          l.groups:SetText((have >= used and GREEN or GREY) .. have .. "/" .. used .. "|r")
-        else
-          l.groups:SetText("")
-        end
-        l:Show()
+      local sure, maybe, groups = bring(eff, sec.party)
+      l.eff, l.party = eff, sec.party
+      l.icon:SetTexture(spellIcon(eff[2]))
+      local on = #sure > 0
+      l.icon:SetDesaturated(not on)
+      l.icon:SetAlpha(on and 1 or (#maybe > 0 and 0.8 or 0.45))
+      l.text:SetText((on and WHITE or (#maybe > 0 and YELLOW or GREY)) .. eff[1] .. "|r")
+      if sec.party and used > 0 and (on or #maybe > 0) then
+        local have = 0
+        for g = 1, 8 do if groups[g] == "sure" then have = have + 1 end end
+        l.groups:SetText((have >= used and GREEN or GREY) .. have .. "/" .. used .. "|r")
       else
-        l:Hide()
+        l.groups:SetText("")
       end
     end
-    tallest = math.max(tallest, k)
   end
-  local bottom = EFFECTS_TOP + 20 + tallest * LINE_H + 8
+  local bottom = win.effectsBottom
   win.hint:ClearAllPoints()
   win.hint:SetPoint("TOPLEFT", PAD, -bottom)
   win.hint:SetPoint("RIGHT", -PAD, 0)
   win.hint:SetText(GREY .. "Click a slot to pick a class and a spec, a player to change his spec, name or remove him; "
-    .. "drag a player to move him. Yellow: it comes if the spec fits. Group buffs: groups that have it / groups used. "
+    .. "drag a player to move him. Yellow: it comes if the spec fits. Group buffs reach only their party: groups that have it / groups used. "
     .. "Ctrl+wheel: size.|r")
   win:SetHeight(bottom + (win.hint:GetStringHeight() or 14) + PAD + 4)
 end
@@ -757,8 +737,8 @@ local function check()
   local bad = 0
   for _, sec in ipairs(SECTIONS) do
     for _, eff in ipairs(sec.list) do
-      local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(eff[2])
-      if name ~= eff[3] then
+      local name = type(eff[2]) == "number" and C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(eff[2])
+      if eff[3] and name ~= eff[3] then
         bad = bad + 1
         print(GOLD .. "Muufo:|r " .. eff[1] .. ": spell " .. eff[2] .. " is " .. tostring(name) .. ", expected " .. eff[3])
       end

@@ -1,5 +1,5 @@
 -- Trinkets (the owner, 21 Dec 2026): the two worn trinkets as buttons. Left click uses one (in a fight too), the
--- mouse over one shows the trinkets in the bags beside it and a click there puts that one on (right click on the
+-- mouse over one shows the trinkets in the bags under it and a click there puts that one on (right click on the
 -- worn one opens the list as well). The game refuses a change in a fight: then it waits and is made when the fight
 -- ends, the waiting one shown small in the corner. With EllesmereUI the pair is an element of its Unlock Mode, moved
 -- and anchored (to the player frame or anything else) with its own tools; without it, Alt+drag moves it.
@@ -12,7 +12,8 @@ local SLOTS = { 13, 14 }
 BINDING_HEADER_MUUFO = "Muufo Moolah"
 _G["BINDING_NAME_CLICK MuufoTrinketButton1:LeftButton"] = "Use the first trinket"
 _G["BINDING_NAME_CLICK MuufoTrinketButton2:LeftButton"] = "Use the second trinket"
-local BTN, GAP, MENU_BTN = 36, 0, 32 -- no space between the two (the owner, 21 Dec)
+local GAP, MENU_BTN = 0, 32 -- no space between the two (the owner, 21 Dec)
+local SIZE_MIN, SIZE_MAX = 20, 64
 
 local win, buttons, menu = nil, {}, nil
 local waiting = {} -- [slot] = item link, to put on when the fight ends
@@ -22,6 +23,9 @@ local function db()
   MuufoAHDB.trinkets = MuufoAHDB.trinkets or {}
   return MuufoAHDB.trinkets
 end
+
+-- the buttons' size: Ctrl+wheel over them, out of a fight (the owner, 21 Dec)
+local function size() return db().size or 36 end
 
 local function inFight() return InCombatLockdown() or UnitAffectingCombat("player") end
 
@@ -129,19 +133,35 @@ local function showMenu(owner)
   menu:SetSize(#list > 0 and (8 + #list * (MENU_BTN + 3) - 3) or 160, MENU_BTN + 8)
   menu.slot, menu.owner = owner.slot, owner
   menu:ClearAllPoints()
-  menu:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", -4, 4)
+  menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", -4, -4) -- under the trinket (the owner, 21 Dec)
   hideAt = nil
   menu:Show()
 end
 
 ---------------------------------------------------------------- the two worn trinkets
 
+local function resize(n)
+  if InCombatLockdown() then return end
+  n = math.max(SIZE_MIN, math.min(SIZE_MAX, n))
+  db().size = n
+  win:SetSize(2 * n + GAP, n)
+  for i, b in ipairs(buttons) do
+    b:SetSize(n, n)
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", (i - 1) * (n + GAP), 0)
+    b.next:SetSize(math.floor(n * 0.45), math.floor(n * 0.45))
+  end
+  -- EllesmereUI keeps what is anchored to it in place
+  local E = _G.EllesmereUI
+  if E and E.NotifyElementResized then pcall(E.NotifyElementResized, "MuufoTrinkets") end
+end
+
 local function makeButton(i)
   local slot = SLOTS[i]
   local b = CreateFrame("Button", "MuufoTrinketButton" .. i, win, "SecureActionButtonTemplate")
   b.slot = slot
-  b:SetSize(BTN, BTN)
-  b:SetPoint("LEFT", (i - 1) * (BTN + GAP), 0)
+  b:SetSize(size(), size())
+  b:SetPoint("LEFT", (i - 1) * (size() + GAP), 0)
   b:RegisterForClicks("AnyUp", "AnyDown")
   b:SetAttribute("type1", "macro")
   b:SetAttribute("macrotext1", "/use " .. slot)
@@ -155,7 +175,7 @@ local function makeButton(i)
   b.cd:SetPoint("TOPLEFT", 1, -1) b.cd:SetPoint("BOTTOMRIGHT", -1, 1)
   -- the one waiting for the fight to end, small in the corner
   b.next = b:CreateTexture(nil, "OVERLAY")
-  b.next:SetSize(16, 16)
+  b.next:SetSize(math.floor(size() * 0.45), math.floor(size() * 0.45))
   b.next:SetPoint("TOPRIGHT", 4, 4)
   b.next:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
@@ -168,12 +188,16 @@ local function makeButton(i)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetInventoryItem("player", self.slot)
-    GameTooltip:AddLine("|cff8b9099Left click: use · the list above: change|r")
+    GameTooltip:AddLine("|cff8b9099Left click: use · the list below: change · Ctrl+wheel: size|r")
     if waiting[self.slot] then GameTooltip:AddLine("|cffffd24aAfter the fight: |r" .. waiting[self.slot]) end
     GameTooltip:Show()
     showMenu(self)
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() hideAt = GetTime() + 0.4 end)
+  b:EnableMouseWheel(true)
+  b:SetScript("OnMouseWheel", function(_, delta)
+    if IsControlKeyDown() then resize(size() + delta * 2) end
+  end)
   buttons[i] = b
   return b
 end
@@ -222,7 +246,7 @@ local function registerEllesmere()
       noResize = true,
       isHidden = function() return false end,
       getFrame = function() return win end,
-      getSize = function() return 2 * BTN + GAP, BTN end,
+      getSize = function() return 2 * size() + GAP, size() end,
       savePos = function(_, point, relPoint, x, y)
         db().pos = { point = point, relPoint = relPoint, x = x, y = y }
         place()
@@ -241,7 +265,7 @@ end
 
 local function build()
   win = CreateFrame("Frame", "MuufoTrinkets", UIParent)
-  win:SetSize(2 * BTN + GAP, BTN)
+  win:SetSize(2 * size() + GAP, size())
   -- above the unit frames and bars around the screen's middle, not hidden under them (the owner, 21 Dec)
   win:SetFrameStrata("HIGH")
   win:SetFrameLevel(50)

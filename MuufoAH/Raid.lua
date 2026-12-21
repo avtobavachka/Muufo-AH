@@ -573,20 +573,26 @@ end
 
 ---------------------------------------------------------------- the plan as text, for Discord
 
--- "Group 1: Aitas (Warrior Fury), - (Mage Frost)" a line for each group with players, then what nobody brings;
--- the same lines read back in (the owner, 21 Dec: to share it outside the game)
+-- "**Group 1:** :crossed_swords: Aitas (Warrior Fury) · :snowflake: - (Mage Frost)" a line for each group with
+-- players, then what nobody brings (the owner, 21 Dec: to share it in Discord, with an icon for each class). The
+-- icons are Discord's own emoji names, which Discord turns into pictures when the text is sent.
+local EMOJI = {
+  WARRIOR = ":crossed_swords:", ROGUE = ":dagger:", HUNTER = ":bow_and_arrow:", MAGE = ":snowflake:",
+  WARLOCK = ":skull:", PRIEST = ":sparkles:", DRUID = ":bear:", SHAMAN = ":zap:", PALADIN = ":shield:",
+}
+
 local function toText()
-  local out = { "Raid plan (Muufo Moolah)" }
+  local out = { "**Raid plan** (Muufo Moolah)" }
   for g = 1, 8 do
     local list = {}
     for s = 1, 5 do
       local p = db().groups[g][s]
       if p then
         local sp = p.s and specName(p.c, p.s)
-        list[#list + 1] = (p.n or "-") .. " (" .. CLASS_NAME[p.c] .. (sp and (" " .. sp) or "") .. ")"
+        list[#list + 1] = EMOJI[p.c] .. " " .. (p.n or "-") .. " (" .. CLASS_NAME[p.c] .. (sp and (" " .. sp) or "") .. ")"
       end
     end
-    if #list > 0 then out[#out + 1] = "Group " .. g .. ": " .. table.concat(list, ", ") end
+    if #list > 0 then out[#out + 1] = "**Group " .. g .. ":** " .. table.concat(list, " \194\183 ") end
   end
   local missing = {}
   for _, sec in ipairs(SECTIONS) do
@@ -594,7 +600,7 @@ local function toText()
       if #(bring(eff, sec.party)) == 0 then missing[#missing + 1] = eff[1] end
     end
   end
-  if #missing > 0 then out[#out + 1] = "Missing: " .. table.concat(missing, ", ") end
+  if #missing > 0 then out[#out + 1] = ":x: **Missing:** " .. table.concat(missing, ", ") end
   return table.concat(out, "\n")
 end
 
@@ -604,7 +610,12 @@ local function trim(t) return (t:gsub("^%s+", ""):gsub("%s+$", "")) end
 local function readPlayer(t)
   local name, inside = t:match("^(.-)%s*%((.-)%)%s*$")
   if not inside then return end
-  name = trim(name)
+  -- the class icon before the name: its :name: here, the emoji itself once Discord has sent it
+  name = trim(name):gsub("^:[%w_]+:%s*", "")
+  repeat
+    local before = name
+    name = trim(name:gsub("^[\226-\244][\128-\191]*", ""))
+  until name == before
   inside = trim(inside):lower()
   for _, c in ipairs(CLASSES) do
     local cn = CLASS_NAME[c]:lower()
@@ -621,7 +632,8 @@ end
 local function fromText(text)
   local groups, n = {}, 0
   for g = 1, 8 do groups[g] = {} end
-  for line in (text or ""):gmatch("[^\r\n]+") do
+  for raw in (text or ""):gmatch("[^\r\n]+") do
+    local line = raw:gsub("%*", ""):gsub("\194\183", ",")
     local g, rest = line:match("^%s*[Gg]roup%s+(%d)%s*:%s*(.*)$")
     g = tonumber(g)
     if g and g >= 1 and g <= 8 then

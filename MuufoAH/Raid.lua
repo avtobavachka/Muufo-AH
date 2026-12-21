@@ -1,0 +1,774 @@
+-- Raid planner (the owner, 21 Dec 2026): eight groups of five, as Wowhead's raid composition tool, and under them
+-- what the plan brings - the raid's buffs, each group's buffs, the debuffs and the utility; what nobody brings is
+-- grey. "From raid" fills the groups from the raid you are in, each player's spec remembered by name; a click on a
+-- slot picks a class and a spec or changes one; a slot dragged onto another moves or swaps; "Apply to raid" moves
+-- the real raid's players into the planned groups (a leader or an assistant, out of combat). /muuraid opens it.
+
+local _, ns = ...
+
+local PAD, GW, GAP, SLOT_H, HEAD_H, LINE_H = 12, 164, 8, 20, 18, 17
+local GOLD, GREY, WHITE = "|cffe2b53a", "|cff8b9099", "|cfff3f4f6"
+local GREEN, YELLOW = "|cff5fd068", "|cffffd24a"
+local W = PAD * 2 + 4 * GW + 3 * GAP
+
+local CLASSES = { "WARRIOR", "ROGUE", "HUNTER", "MAGE", "WARLOCK", "PRIEST", "DRUID", "SHAMAN", "PALADIN" }
+local CLASS_NAME = {
+  WARRIOR = "Warrior", ROGUE = "Rogue", HUNTER = "Hunter", MAGE = "Mage", WARLOCK = "Warlock",
+  PRIEST = "Priest", DRUID = "Druid", SHAMAN = "Shaman", PALADIN = "Paladin",
+}
+local SPECS = {
+  WARRIOR = { { "arms", "Arms" }, { "fury", "Fury" }, { "prot", "Protection" } },
+  ROGUE = { { "assa", "Assassination" }, { "combat", "Combat" }, { "sub", "Subtlety" } },
+  HUNTER = { { "bm", "Beast Mastery" }, { "mm", "Marksmanship" }, { "surv", "Survival" } },
+  MAGE = { { "arcane", "Arcane" }, { "fire", "Fire" }, { "frost", "Frost" } },
+  WARLOCK = { { "affli", "Affliction" }, { "demo", "Demonology" }, { "destro", "Destruction" } },
+  PRIEST = { { "disc", "Discipline" }, { "holy", "Holy" }, { "shadow", "Shadow" } },
+  DRUID = { { "balance", "Balance" }, { "feral", "Feral" }, { "resto", "Restoration" } },
+  SHAMAN = { { "ele", "Elemental" }, { "enh", "Enhancement" }, { "resto", "Restoration" } },
+  PALADIN = { { "holy", "Holy" }, { "prot", "Protection" }, { "ret", "Retribution" } },
+}
+
+-- what a plan can bring: the spell whose icon it shows (and whose name /muuraid check compares), and who brings it -
+-- a class, or a class with the spec whose talent it is
+local SECTIONS = {
+  { title = "Buffs", list = {
+    { "Arcane Intellect", 23028, "Arcane Brilliance", { { "MAGE" } } },
+    { "Fortitude", 21562, "Prayer of Fortitude", { { "PRIEST" } } },
+    { "Divine Spirit", 14752, "Divine Spirit", { { "PRIEST", "disc" } } },
+    { "Shadow Protection", 976, "Shadow Protection", { { "PRIEST" } } },
+    { "Mark of the Wild", 21849, "Gift of the Wild", { { "DRUID" } } },
+    { "Blessing of Kings", 20217, "Blessing of Kings", { { "PALADIN", "holy" }, { "PALADIN", "prot" } },
+      "A talent; one blessing of each kind per paladin" },
+    { "Blessing of Might", 19740, "Blessing of Might", { { "PALADIN" } } },
+    { "Blessing of Wisdom", 19742, "Blessing of Wisdom", { { "PALADIN" } } },
+    { "Blessing of Salvation", 1038, "Blessing of Salvation", { { "PALADIN" } } },
+    { "Blessing of Light", 19977, "Blessing of Light", { { "PALADIN" } } },
+    { "Blessing of Sanctuary", 20911, "Blessing of Sanctuary", { { "PALADIN", "prot" } } },
+    { "Power Infusion", 10060, "Power Infusion", { { "PRIEST", "disc" } } },
+    { "Innervate", 29166, "Innervate", { { "DRUID" } } },
+    { "Soulstone", 20707, "Soulstone Resurrection", { { "WARLOCK" } } },
+  } },
+  { title = "Group buffs", party = true, list = {
+    { "Battle Shout", 6673, "Battle Shout", { { "WARRIOR" } } },
+    { "Trueshot Aura", 19506, "Trueshot Aura", { { "HUNTER", "mm" } } },
+    { "Leader of the Pack", 17007, "Leader of the Pack", { { "DRUID", "feral" } } },
+    { "Moonkin Aura", 24907, "Moonkin Aura", { { "DRUID", "balance" } } },
+    { "Blood Pact", 6307, "Blood Pact", { { "WARLOCK" } }, "The imp's" },
+    { "Aspect of the Wild", 20043, "Aspect of the Wild", { { "HUNTER" } } },
+    { "Devotion Aura", 465, "Devotion Aura", { { "PALADIN" } }, "One aura per paladin" },
+    { "Retribution Aura", 7294, "Retribution Aura", { { "PALADIN" } }, "One aura per paladin" },
+    { "Concentration Aura", 19746, "Concentration Aura", { { "PALADIN" } }, "One aura per paladin" },
+    { "Sanctity Aura", 20218, "Sanctity Aura", { { "PALADIN", "ret" } }, "One aura per paladin" },
+    { "Resistance auras", 19891, "Fire Resistance Aura", { { "PALADIN" } }, "Fire, frost or shadow; one aura per paladin" },
+    { "Strength of Earth", 8075, "Strength of Earth Totem", { { "SHAMAN" } }, "One earth totem per shaman" },
+    { "Grace of Air", 8835, "Grace of Air Totem", { { "SHAMAN" } }, "One air totem per shaman" },
+    { "Windfury Totem", 8512, "Windfury Totem", { { "SHAMAN" } }, "One air totem per shaman" },
+    { "Tranquil Air", 25908, "Tranquil Air Totem", { { "SHAMAN" } }, "One air totem per shaman" },
+    { "Mana Spring", 5675, "Mana Spring Totem", { { "SHAMAN" } }, "One water totem per shaman" },
+    { "Mana Tide", 16190, "Mana Tide Totem", { { "SHAMAN", "resto" } } },
+    { "Resistance totems", 8184, "Fire Resistance Totem", { { "SHAMAN" } }, "Fire, frost or nature" },
+    { "Tremor Totem", 8143, "Tremor Totem", { { "SHAMAN" } } },
+  } },
+  { title = "Debuffs", list = {
+    { "Sunder Armor", 7386, "Sunder Armor", { { "WARRIOR" } } },
+    { "Expose Armor", 8647, "Expose Armor", { { "ROGUE" } }, "Does not stack with Sunder Armor" },
+    { "Faerie Fire", 770, "Faerie Fire", { { "DRUID" } } },
+    { "Curse of Recklessness", 704, "Curse of Recklessness", { { "WARLOCK" } }, "One curse per warlock" },
+    { "Curse of the Elements", 1490, "Curse of the Elements", { { "WARLOCK" } }, "One curse per warlock" },
+    { "Curse of Shadow", 17862, "Curse of Shadow", { { "WARLOCK" } }, "One curse per warlock" },
+    { "Shadow Weaving", 15257, "Shadow Weaving", { { "PRIEST", "shadow" } } },
+    { "Improved Shadow Bolt", 17793, "Improved Shadow Bolt", { { "WARLOCK", "destro" } } },
+    { "Improved Scorch", 11095, "Improved Scorch", { { "MAGE", "fire" } } },
+    { "Winter's Chill", 11180, "Winter's Chill", { { "MAGE", "frost" } } },
+    { "Judgement of Wisdom", 20186, "Judgement of Wisdom", { { "PALADIN" } } },
+    { "Judgement of Light", 20185, "Judgement of Light", { { "PALADIN" } } },
+    { "Judgement of the Crusader", 21082, "Seal of the Crusader", { { "PALADIN" } } },
+    { "Hunter's Mark", 1130, "Hunter's Mark", { { "HUNTER" } } },
+    { "Stormstrike", 17364, "Stormstrike", { { "SHAMAN", "enh" } } },
+    { "Demoralizing Shout", 1160, "Demoralizing Shout", { { "WARRIOR" }, { "DRUID", "feral" } }, "Or the bear's Demoralizing Roar" },
+    { "Thunder Clap", 6343, "Thunder Clap", { { "WARRIOR" } } },
+    { "Mortal Strike", 12294, "Mortal Strike", { { "WARRIOR", "arms" } } },
+    { "Insect Swarm", 5570, "Insect Swarm", { { "DRUID", "balance" } } },
+  } },
+  { title = "Utility", list = {
+    { "Interrupt", 1766, "Kick", { { "WARRIOR" }, { "ROGUE" }, { "MAGE" }, { "SHAMAN" } } },
+    { "Remove Magic", 527, "Dispel Magic", { { "PRIEST" }, { "PALADIN" } } },
+    { "Remove Curse", 475, "Remove Lesser Curse", { { "MAGE" }, { "DRUID" } } },
+    { "Cure Poison", 8946, "Cure Poison", { { "DRUID" }, { "SHAMAN" }, { "PALADIN" } } },
+    { "Cure Disease", 528, "Cure Disease", { { "PRIEST" }, { "SHAMAN" }, { "PALADIN" } } },
+    { "Tranquilizing Shot", 19801, "Tranquilizing Shot", { { "HUNTER" } } },
+    { "Battle resurrection", 20484, "Rebirth", { { "DRUID" } } },
+    { "Summoning", 698, "Ritual of Summoning", { { "WARLOCK" } } },
+    { "Healthstone", 6201, "Create Healthstone (Minor)", { { "WARLOCK" } } },
+    { "Fear Ward", 6346, "Fear Ward", { { "PRIEST" } }, "Dwarf priests only", "Alliance" },
+  } },
+}
+
+local function db()
+  MuufoAHDB.raidPlan = MuufoAHDB.raidPlan or {}
+  local d = MuufoAHDB.raidPlan
+  d.groups = d.groups or {}
+  for g = 1, 8 do d.groups[g] = d.groups[g] or {} end
+  d.specs = d.specs or {}
+  return d
+end
+
+local function classColor(c)
+  local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]
+  if cc and cc.colorStr then return "|c" .. cc.colorStr end
+  if cc then return string.format("|cff%02x%02x%02x", cc.r * 255, cc.g * 255, cc.b * 255) end
+  return WHITE
+end
+
+local function classRGB(c)
+  local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]
+  if cc then return cc.r, cc.g, cc.b end
+  return 0.6, 0.6, 0.6
+end
+
+local function specName(c, s)
+  for _, e in ipairs(SPECS[c] or {}) do if e[1] == s then return e[2] end end
+end
+
+-- the other faction's class is not offered, nor what only it brings
+local function shown(c)
+  local f = UnitFactionGroup and UnitFactionGroup("player")
+  if f == "Horde" and c == "PALADIN" then return false end
+  if f == "Alliance" and c == "SHAMAN" then return false end
+  return true
+end
+
+local function spellIcon(id)
+  local t = (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id))
+    or (GetSpellTexture and GetSpellTexture(id))
+  return t or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+-- who in the plan brings an effect: sure (the class, and the spec if it needs one), or maybe (the spec not set);
+-- for a group buff, which groups
+local function bring(eff, party)
+  local sure, maybe, groups = {}, {}, {}
+  for g = 1, 8 do
+    for s = 1, 5 do
+      local p = db().groups[g][s]
+      if p then
+        for _, f in ipairs(eff[4]) do
+          if p.c == f[1] then
+            if not f[2] or p.s == f[2] then
+              sure[#sure + 1] = p
+              if party then groups[g] = "sure" end
+              break
+            elseif not p.s then
+              maybe[#maybe + 1] = p
+              if party and not groups[g] then groups[g] = "maybe" end
+              break
+            end
+          end
+        end
+      end
+    end
+  end
+  return sure, maybe, groups
+end
+
+local function usedGroups()
+  local n = 0
+  for g = 1, 8 do if next(db().groups[g]) then n = n + 1 end end
+  return n
+end
+
+local function label(p)
+  return classColor(p.c) .. (p.n or CLASS_NAME[p.c]) .. "|r" .. (p.s and (GREY .. " " .. specName(p.c, p.s) .. "|r") or "")
+end
+
+local win, slots, lines, menu, nameBox
+local draw
+
+---------------------------------------------------------------- the menu
+
+local function hideMenu() if menu then menu:Hide() end end
+
+-- items: { text, onClick } or { text } for a heading
+local function openMenu(anchor, items)
+  local U = ns.UI
+  if not menu then
+    menu = U.box(UIParent, 0.086, 0.102, 0.133, 0.227, 0.255, 0.322)
+    _G.MuufoRaidPlannerMenu = menu
+    tinsert(UISpecialFrames, "MuufoRaidPlannerMenu")
+    menu:SetFrameStrata("DIALOG")
+    menu:SetWidth(170)
+    menu.rows = {}
+    menu:SetScript("OnUpdate", function(self)
+      if (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) and not self:IsMouseOver()
+        and not (self.anchor and self.anchor:IsMouseOver()) then self:Hide() end
+    end)
+  end
+  for i, it in ipairs(items) do
+    local r = menu.rows[i]
+    if not r then
+      r = CreateFrame("Button", nil, menu)
+      r:SetHeight(20)
+      r:SetPoint("TOPLEFT", 1, -4 - (i - 1) * 20)
+      r:SetPoint("TOPRIGHT", -1, -4 - (i - 1) * 20)
+      r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      r.text:SetPoint("LEFT", 10, 0)
+      r:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+      r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.06)
+      menu.rows[i] = r
+    end
+    U.font(r.text)
+    r.text:SetText(it[2] and it[1] or (GOLD .. it[1] .. "|r"))
+    r:SetScript("OnClick", it[2])
+    r:EnableMouse(it[2] ~= nil)
+    r:Show()
+  end
+  for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
+  menu:SetHeight(8 + #items * 20)
+  menu.anchor = anchor
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  menu:Show()
+end
+
+---------------------------------------------------------------- the slots
+
+local function setSpec(g, s, spec)
+  local p = db().groups[g][s]
+  if not p then return end
+  p.s = spec
+  if p.n then db().specs[p.n] = spec end
+end
+
+local function specItems(g, s, c, fresh)
+  local items = { { CLASS_NAME[c] } }
+  for _, e in ipairs(SPECS[c]) do
+    items[#items + 1] = { "   " .. e[2], function()
+      if fresh then db().groups[g][s] = { c = c } end
+      setSpec(g, s, e[1])
+      hideMenu()
+      draw()
+    end }
+  end
+  return items
+end
+
+local function classMenu(anchor, g, s)
+  local items = { { "Class" } }
+  for _, c in ipairs(CLASSES) do
+    if shown(c) then
+      items[#items + 1] = { "   " .. classColor(c) .. CLASS_NAME[c] .. "|r", function()
+        openMenu(anchor, specItems(g, s, c, true))
+      end }
+    end
+  end
+  openMenu(anchor, items)
+end
+
+local function rename(slot)
+  local p = db().groups[slot.g][slot.s]
+  if not p then return end
+  if not nameBox then
+    nameBox = CreateFrame("EditBox", nil, win, "BackdropTemplate")
+    if nameBox.SetBackdrop then
+      nameBox:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+      nameBox:SetBackdropColor(0.055, 0.063, 0.082, 1)
+      nameBox:SetBackdropBorderColor(0.357, 0.584, 0.925, 1)
+    end
+    nameBox:SetAutoFocus(false)
+    nameBox:SetFontObject(GameFontHighlightSmall)
+    nameBox:SetTextInsets(6, 6, 0, 0)
+    nameBox:SetMaxLetters(24)
+    nameBox:SetFrameLevel(win:GetFrameLevel() + 20)
+    nameBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() self:Hide() end)
+    nameBox:SetScript("OnEditFocusLost", function(self) self:Hide() end)
+    nameBox:SetScript("OnEnterPressed", function(self)
+      local q = self.slot and db().groups[self.slot.g][self.slot.s]
+      if q then
+        local t = strtrim and strtrim(self:GetText()) or self:GetText()
+        q.n = (t ~= "") and t or nil
+        if q.n and q.s then db().specs[q.n] = q.s end
+        if q.n and not q.s then q.s = db().specs[q.n] end
+      end
+      self:ClearFocus()
+      self:Hide()
+      draw()
+    end)
+  end
+  nameBox.slot = slot
+  nameBox:ClearAllPoints()
+  nameBox:SetAllPoints(slot)
+  nameBox:SetText(p.n or "")
+  nameBox:Show()
+  nameBox:SetFocus()
+  nameBox:HighlightText()
+end
+
+local function slotMenu(slot)
+  local g, s = slot.g, slot.s
+  local p = db().groups[g][s]
+  if not p then classMenu(slot, g, s) return end
+  local items = specItems(g, s, p.c, false)
+  items[1] = { label(p) }
+  items[#items + 1] = { WHITE .. "Name…|r", function() hideMenu() rename(slot) end }
+  items[#items + 1] = { WHITE .. "Change class|r", function() classMenu(slot, g, s) end }
+  items[#items + 1] = { "|cffef6b5fRemove|r", function() db().groups[g][s] = nil hideMenu() draw() end }
+  openMenu(slot, items)
+end
+
+local function gives(p)
+  local out = {}
+  for _, sec in ipairs(SECTIONS) do
+    for _, eff in ipairs(sec.list) do
+      for _, f in ipairs(eff[4]) do
+        if p.c == f[1] and (not f[2] or p.s == f[2]) then out[#out + 1] = eff[1] break end
+      end
+    end
+  end
+  return out
+end
+
+local dragFrom
+
+local function makeSlot(g, s)
+  local U = ns.UI
+  local b = CreateFrame("Button", nil, win)
+  b.g, b.s = g, s
+  b:SetSize(GW - 8, SLOT_H - 2)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  b.strip = b:CreateTexture(nil, "ARTWORK")
+  b.strip:SetPoint("TOPLEFT") b.strip:SetPoint("BOTTOMLEFT")
+  b.strip:SetWidth(3)
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.text:SetPoint("LEFT", 8, 0)
+  b.text:SetPoint("RIGHT", -4, 0)
+  b.text:SetJustifyH("LEFT")
+  b.text:SetWordWrap(false)
+  U.font(b.text, true)
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:SetScript("OnClick", function(self) slotMenu(self) end)
+  b:RegisterForDrag("LeftButton")
+  b:SetScript("OnDragStart", function(self)
+    if not db().groups[self.g][self.s] then return end
+    dragFrom = self
+    self:SetAlpha(0.4)
+    hideMenu()
+  end)
+  b:SetScript("OnDragStop", function(self)
+    self:SetAlpha(1)
+    local from = dragFrom
+    dragFrom = nil
+    if not from then return end
+    for _, t in ipairs(slots) do
+      if t ~= from and t:IsMouseOver() then
+        local G = db().groups
+        G[from.g][from.s], G[t.g][t.s] = G[t.g][t.s], G[from.g][from.s]
+        break
+      end
+    end
+    draw()
+  end)
+  b:SetScript("OnEnter", function(self)
+    local p = db().groups[self.g][self.s]
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if not p then
+      GameTooltip:SetText("Empty")
+      GameTooltip:AddLine("Click: pick a class and a spec", 1, 1, 1)
+    else
+      GameTooltip:SetText(label(p))
+      if not p.s then GameTooltip:AddLine(YELLOW .. "Spec not set: click to set it|r") end
+      local list = gives(p)
+      if #list > 0 then GameTooltip:AddLine(GREY .. "Brings: |r" .. WHITE .. table.concat(list, ", ") .. "|r", 1, 1, 1, true) end
+      GameTooltip:AddLine(GREY .. "Click: spec, name, remove · drag: move|r")
+    end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+
+---------------------------------------------------------------- the effects
+
+local function effectLine(parent)
+  local U = ns.UI
+  local l = CreateFrame("Frame", nil, parent)
+  l:SetSize(GW, LINE_H)
+  l:EnableMouse(true)
+  l.icon = l:CreateTexture(nil, "ARTWORK")
+  l.icon:SetSize(LINE_H - 3, LINE_H - 3)
+  l.icon:SetPoint("LEFT", 0, 0)
+  l.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  l.groups = l:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  l.groups:SetPoint("RIGHT", -2, 0)
+  U.font(l.groups, true)
+  l.text = l:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  l.text:SetPoint("LEFT", l.icon, "RIGHT", 5, 0)
+  l.text:SetPoint("RIGHT", l.groups, "LEFT", -3, 0)
+  l.text:SetJustifyH("LEFT")
+  l.text:SetWordWrap(false)
+  U.font(l.text, true)
+  l:SetScript("OnEnter", function(self)
+    local eff, party = self.eff, self.party
+    if not eff then return end
+    local sure, maybe, groups = bring(eff, party)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(eff[1])
+    if eff[5] then GameTooltip:AddLine(eff[5], 0.8, 0.8, 0.8, true) end
+    local names = {}
+    for _, p in ipairs(sure) do names[#names + 1] = label(p) end
+    if #names > 0 then GameTooltip:AddLine(GREEN .. "From: |r" .. table.concat(names, ", "), 1, 1, 1, true) end
+    names = {}
+    for _, p in ipairs(maybe) do names[#names + 1] = label(p) end
+    if #names > 0 then GameTooltip:AddLine(YELLOW .. "If the spec fits: |r" .. table.concat(names, ", "), 1, 1, 1, true) end
+    if party and next(groups) then
+      local gs = {}
+      for g = 1, 8 do if groups[g] then gs[#gs + 1] = (groups[g] == "sure" and WHITE or YELLOW) .. g .. "|r" end end
+      GameTooltip:AddLine(GREY .. "Groups: |r" .. table.concat(gs, " "), 1, 1, 1)
+    end
+    if #sure == 0 then
+      local who = {}
+      for _, f in ipairs(eff[4]) do
+        who[#who + 1] = classColor(f[1]) .. CLASS_NAME[f[1]] .. "|r" .. (f[2] and (GREY .. " (" .. specName(f[1], f[2]) .. ")|r") or "")
+      end
+      GameTooltip:AddLine(GREY .. "Brought by: |r" .. table.concat(who, ", "), 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+  end)
+  l:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return l
+end
+
+---------------------------------------------------------------- the real raid
+
+-- fill the plan from the raid (or the party) you are in; each player's spec as last set for that name
+local function fromRaid()
+  local d = db()
+  for g = 1, 8 do d.groups[g] = {} end
+  local function put(g, name, class)
+    if not (name and class) then return end
+    local grp = d.groups[g]
+    for s = 1, 5 do
+      if not grp[s] then grp[s] = { n = name, c = class, s = d.specs[name] } return end
+    end
+  end
+  if IsInRaid and IsInRaid() then
+    for i = 1, (GetNumGroupMembers() or 0) do
+      local name, _, sub, _, _, class = GetRaidRosterInfo(i)
+      if name then put(sub or 1, (Ambiguate and Ambiguate(name, "none")) or name, class) end
+    end
+  else
+    put(1, UnitName("player"), select(2, UnitClass("player")))
+    for i = 1, 4 do
+      if UnitExists("party" .. i) then put(1, UnitName("party" .. i), select(2, UnitClass("party" .. i))) end
+    end
+  end
+  draw()
+end
+
+-- one move of the real raid toward the plan: a player into his planned group, or swapped with one who is not
+-- planned there; the next move after the roster has changed
+local applying, lastMove = false, 0
+
+-- the game says nothing when a move is refused: with no change of the roster for 3 seconds, stop
+local function moved()
+  lastMove = GetTime()
+  C_Timer.After(3, function()
+    if applying and GetTime() - lastMove >= 3 then
+      applying = false
+      print(GOLD .. "Muufo:|r stopped: the raid did not change.")
+    end
+  end)
+end
+
+local function rosterNow()
+  local where, byGroup = {}, {}
+  for g = 1, 8 do byGroup[g] = {} end
+  for i = 1, (GetNumGroupMembers() or 0) do
+    local name, _, sub = GetRaidRosterInfo(i)
+    if name then
+      name = (Ambiguate and Ambiguate(name, "none")) or name
+      where[name] = { i = i, g = sub }
+      table.insert(byGroup[sub], name)
+    end
+  end
+  return where, byGroup
+end
+
+local function plannedGroup()
+  local out = {}
+  for g = 1, 8 do
+    for s = 1, 5 do
+      local p = db().groups[g][s]
+      if p and p.n then out[p.n] = g end
+    end
+  end
+  return out
+end
+
+local function stepApply()
+  if not applying then return end
+  if InCombatLockdown() then applying = false print(GOLD .. "Muufo:|r stopped: in combat.") return end
+  local where, byGroup = rosterNow()
+  local plan = plannedGroup()
+  for name, g in pairs(plan) do
+    local w = where[name]
+    if w and w.g ~= g then
+      if #byGroup[g] < 5 then
+        SetRaidSubgroup(w.i, g)
+        moved()
+        return
+      end
+      -- the target group is full: swap with one there who is not planned for it
+      for _, other in ipairs(byGroup[g]) do
+        if plan[other] ~= g then
+          SwapRaidSubgroup(w.i, where[other].i)
+          moved()
+          return
+        end
+      end
+    end
+  end
+  applying = false
+  print(GOLD .. "Muufo:|r the raid's groups are as planned.")
+end
+
+local function applyToRaid()
+  if not (IsInRaid and IsInRaid()) then print(GOLD .. "Muufo:|r you are not in a raid.") return end
+  local lead = (UnitIsGroupLeader and UnitIsGroupLeader("player")) or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))
+  if not lead then print(GOLD .. "Muufo:|r only the leader or an assistant can move players.") return end
+  if InCombatLockdown() then print(GOLD .. "Muufo:|r not in combat.") return end
+  applying = true
+  stepApply()
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("GROUP_ROSTER_UPDATE")
+events:SetScript("OnEvent", function()
+  -- a moment's pause, so the roster read is the new one
+  if applying then C_Timer.After(0.2, stepApply) end
+end)
+
+---------------------------------------------------------------- the window
+
+local function smallButton(parent, w, text, onClick, tip)
+  local U = ns.UI
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(w, 20)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  b.bg:SetColorTexture(0.137, 0.157, 0.22, 1)
+  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  b.text:SetPoint("CENTER")
+  U.font(b.text, true)
+  b.text:SetText(WHITE .. text .. "|r")
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.12)
+  b:SetScript("OnClick", onClick)
+  if tip then
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  return b
+end
+
+local GROUPS_TOP = PAD + 26 + 8
+local GROUP_H = HEAD_H + 5 * SLOT_H + 10
+local EFFECTS_TOP = GROUPS_TOP + 2 * GROUP_H + 6
+
+local function build()
+  local U = ns.UI
+  win = U.box(UIParent, 0.086, 0.102, 0.133, 0.165, 0.188, 0.251)
+  _G.MuufoRaidPlanner = win
+  tinsert(UISpecialFrames, "MuufoRaidPlanner")
+  win:SetWidth(W)
+  win:SetFrameStrata("HIGH")
+  win:SetClampedToScreen(true)
+  win:SetMovable(true)
+  win:EnableMouse(true)
+  win:SetScale(db().scale or 1)
+  win:EnableMouseWheel(true)
+  win:SetScript("OnMouseWheel", function(self, delta)
+    if not IsControlKeyDown() then return end
+    local v = math.max(0.7, math.min(1.6, (db().scale or 1) + delta * 0.05))
+    db().scale = v
+    self:SetScale(v)
+  end)
+  win:SetScript("OnHide", function() hideMenu() if nameBox then nameBox:Hide() end end)
+  local p = db().pos
+  if p then win:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else win:SetPoint("CENTER") end
+  win:Hide()
+
+  local head = CreateFrame("Frame", nil, win)
+  head:SetPoint("TOPLEFT", PAD, -PAD) head:SetPoint("TOPRIGHT", -PAD, -PAD)
+  head:SetHeight(26)
+  head:EnableMouse(true)
+  head:RegisterForDrag("LeftButton")
+  head:SetScript("OnDragStart", function() win:StartMoving() end)
+  head:SetScript("OnDragStop", function()
+    win:StopMovingOrSizing()
+    local point, _, rel, x, y = win:GetPoint()
+    db().pos = { point, rel, x, y }
+  end)
+  win.title = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  win.title:SetPoint("LEFT", 0, 0)
+  U.font(win.title, false, true)
+  win.count = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  win.count:SetPoint("LEFT", win.title, "RIGHT", 10, -1)
+  U.font(win.count, true)
+  local close = smallButton(head, 22, "x", function() win:Hide() end, "Close")
+  close:SetPoint("RIGHT", 0, 0)
+  local clear = smallButton(head, 56, "Clear", function()
+    for g = 1, 8 do db().groups[g] = {} end
+    draw()
+  end, "Empty every group")
+  clear:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  local apply = smallButton(head, 104, "Apply to raid", applyToRaid,
+    "Move the raid's players into the planned groups. The leader or an assistant, out of combat; players not in the plan stay where they are.")
+  apply:SetPoint("RIGHT", clear, "LEFT", -8, 0)
+  local from = smallButton(head, 84, "From raid", fromRaid,
+    "Fill the groups from the raid (or party) you are in. Each player's spec is remembered by name.")
+  from:SetPoint("RIGHT", apply, "LEFT", -8, 0)
+
+  -- the groups, four in a row
+  slots = {}
+  win.groupTitles = {}
+  for g = 1, 8 do
+    local col, row = (g - 1) % 4, math.floor((g - 1) / 4)
+    local x, y = PAD + col * (GW + GAP), GROUPS_TOP + row * GROUP_H
+    local box = U.box(win, 0.071, 0.082, 0.106, 0.137, 0.149, 0.188)
+    box:SetPoint("TOPLEFT", x, -y)
+    box:SetSize(GW, GROUP_H - 6)
+    local t = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    t:SetPoint("TOPLEFT", 6, -4)
+    U.font(t, true)
+    t:SetText(GOLD .. "Group " .. g .. "|r")
+    win.groupTitles[g] = t
+    for s = 1, 5 do
+      local b = makeSlot(g, s)
+      b:SetPoint("TOPLEFT", x + 4, -(y + HEAD_H + (s - 1) * SLOT_H))
+      b:SetFrameLevel(box:GetFrameLevel() + 2)
+      slots[#slots + 1] = b
+    end
+  end
+
+  -- what the plan brings, a column for each kind
+  lines = {}
+  win.sectionTitles = {}
+  for i, sec in ipairs(SECTIONS) do
+    local x = PAD + (i - 1) * (GW + GAP)
+    local t = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    t:SetPoint("TOPLEFT", x, -EFFECTS_TOP)
+    U.font(t)
+    t:SetText(GOLD .. sec.title .. "|r")
+    win.sectionTitles[i] = t
+    lines[i] = {}
+    for j = 1, #sec.list do
+      local l = effectLine(win)
+      l:SetPoint("TOPLEFT", x, -(EFFECTS_TOP + 20 + (j - 1) * LINE_H))
+      lines[i][j] = l
+    end
+  end
+  win.hint = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  win.hint:SetJustifyH("LEFT")
+  U.font(win.hint, true)
+end
+
+draw = function()
+  if not (win and win:IsShown()) then return end
+  local n = 0
+  for g = 1, 8 do
+    for s = 1, 5 do
+      local b = slots[(g - 1) * 5 + s]
+      local p = db().groups[g][s]
+      if p then
+        n = n + 1
+        local r, gg, bb = classRGB(p.c)
+        b.bg:SetColorTexture(r, gg, bb, 0.16)
+        b.strip:SetColorTexture(r, gg, bb, 1)
+        b.strip:Show()
+        b.text:SetText(label(p) .. (p.s and "" or (YELLOW .. " ?|r")))
+      else
+        b.bg:SetColorTexture(1, 1, 1, 0.025)
+        b.strip:Hide()
+        b.text:SetText("|cff4d5360+|r")
+      end
+    end
+  end
+  win.title:SetText(WHITE .. "Raid planner|r")
+  win.count:SetText(GREY .. n .. " players|r")
+  local used = usedGroups()
+  local tallest = 0
+  for i, sec in ipairs(SECTIONS) do
+    local k = 0
+    for j, eff in ipairs(sec.list) do
+      local l = lines[i][j]
+      local any = false
+      for _, f in ipairs(eff[4]) do if shown(f[1]) then any = true end end
+      local faction = UnitFactionGroup and UnitFactionGroup("player")
+      if eff[6] and faction and faction ~= eff[6] then any = false end
+      if any then
+        k = k + 1
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", PAD + (i - 1) * (GW + GAP), -(EFFECTS_TOP + 20 + (k - 1) * LINE_H))
+        local sure, maybe, groups = bring(eff, sec.party)
+        l.eff, l.party = eff, sec.party
+        l.icon:SetTexture(spellIcon(eff[2]))
+        local on = #sure > 0
+        l.icon:SetDesaturated(not on)
+        l.icon:SetAlpha(on and 1 or (#maybe > 0 and 0.8 or 0.45))
+        l.text:SetText((on and WHITE or (#maybe > 0 and YELLOW or GREY)) .. eff[1] .. "|r")
+        if sec.party and used > 0 and (on or #maybe > 0) then
+          local have = 0
+          for g = 1, 8 do if groups[g] == "sure" then have = have + 1 end end
+          l.groups:SetText((have >= used and GREEN or GREY) .. have .. "/" .. used .. "|r")
+        else
+          l.groups:SetText("")
+        end
+        l:Show()
+      else
+        l:Hide()
+      end
+    end
+    tallest = math.max(tallest, k)
+  end
+  local bottom = EFFECTS_TOP + 20 + tallest * LINE_H + 8
+  win.hint:ClearAllPoints()
+  win.hint:SetPoint("TOPLEFT", PAD, -bottom)
+  win.hint:SetPoint("RIGHT", -PAD, 0)
+  win.hint:SetText(GREY .. "Click a slot to pick a class and a spec, a player to change his spec, name or remove him; "
+    .. "drag a player to move him. Yellow: it comes if the spec fits. Group buffs: groups that have it / groups used. "
+    .. "Ctrl+wheel: size.|r")
+  win:SetHeight(bottom + (win.hint:GetStringHeight() or 14) + PAD + 4)
+end
+
+function ns.RaidPlannerToggle()
+  if not win then build() end
+  if win:IsShown() then win:Hide() else win:Show() draw() end
+end
+
+-- /muuraid check: each effect's spell as this client names it, where it is not the expected one
+local function check()
+  local bad = 0
+  for _, sec in ipairs(SECTIONS) do
+    for _, eff in ipairs(sec.list) do
+      local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(eff[2])
+      if name ~= eff[3] then
+        bad = bad + 1
+        print(GOLD .. "Muufo:|r " .. eff[1] .. ": spell " .. eff[2] .. " is " .. tostring(name) .. ", expected " .. eff[3])
+      end
+    end
+  end
+  print(GOLD .. "Muufo:|r " .. (bad == 0 and "every spell as expected." or (bad .. " not as expected.")))
+end
+
+SLASH_MUUFORAID1 = "/muuraid"
+SlashCmdList.MUUFORAID = function(msg)
+  if (msg or ""):lower():match("^%s*check") then check() return end
+  ns.RaidPlannerToggle()
+end

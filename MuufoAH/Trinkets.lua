@@ -1,0 +1,283 @@
+-- Trinkets (the owner, 21 Dec 2026): the two worn trinkets as buttons. Left click uses one (in a fight too), the
+-- mouse over one shows the trinkets in the bags beside it and a click there puts that one on (right click on the
+-- worn one opens the list as well). The game refuses a change in a fight: then it waits and is made when the fight
+-- ends, the waiting one shown small in the corner. With EllesmereUI the pair is an element of its Unlock Mode, moved
+-- and anchored (to the player frame or anything else) with its own tools; without it, Alt+drag moves it.
+
+local _, ns = ...
+
+local SLOTS = { 13, 14 }
+local BTN, GAP, MENU_BTN = 36, 4, 32
+
+local win, buttons, menu = nil, {}, nil
+local waiting = {} -- [slot] = item link, to put on when the fight ends
+
+local function db()
+  MuufoAHDB = MuufoAHDB or {}
+  MuufoAHDB.trinkets = MuufoAHDB.trinkets or {}
+  return MuufoAHDB.trinkets
+end
+
+local function inFight() return InCombatLockdown() or UnitAffectingCombat("player") end
+
+local function itemInfo(link)
+  local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  return f(link)
+end
+
+-- the trinkets in the bags: { bag, slot, link, icon }
+local function bagTrinkets()
+  local out = {}
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+      local info = C_Container.GetContainerItemInfo(bag, s)
+      if info and info.hyperlink then
+        local equipLoc = select(9, itemInfo(info.hyperlink))
+        if equipLoc == "INVTYPE_TRINKET" then
+          out[#out + 1] = { bag = bag, slot = s, link = info.hyperlink, icon = info.iconFileID }
+        end
+      end
+    end
+  end
+  return out
+end
+
+local draw
+
+local function equip(link, slot)
+  if inFight() then
+    waiting[slot] = link
+    draw()
+    return
+  end
+  waiting[slot] = nil
+  local f = (C_Item and C_Item.EquipItemByName) or EquipItemByName
+  f(link, slot)
+end
+
+---------------------------------------------------------------- the list of trinkets in the bags
+
+local hideAt
+
+local function hideMenu() if menu then menu:Hide() end end
+
+local function menuButton(i)
+  local b = CreateFrame("Button", nil, menu)
+  b:SetSize(MENU_BTN, MENU_BTN)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints()
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  b.cd:SetAllPoints()
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.15)
+  b:SetScript("OnClick", function(self)
+    if self.link and menu.slot then equip(self.link, menu.slot) end
+    hideMenu()
+  end)
+  b:SetScript("OnEnter", function(self)
+    hideAt = nil
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetBagItem(self.bag, self.slot)
+    GameTooltip:AddLine("|cff8b9099Click: put it on" .. (inFight() and " when the fight ends" or "") .. "|r")
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() hideAt = GetTime() + 0.4 end)
+  menu.buttons[i] = b
+  return b
+end
+
+local function showMenu(owner)
+  if not menu then
+    menu = ns.UI.box(UIParent, 0.086, 0.102, 0.133, 0.227, 0.255, 0.322)
+    menu:SetFrameStrata("DIALOG")
+    menu.buttons = {}
+    menu.empty = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    menu.empty:SetPoint("CENTER")
+    ns.UI.font(menu.empty, true)
+    menu.empty:SetText("|cff8b9099No trinket in the bags|r")
+    menu:EnableMouse(true)
+    menu:SetScript("OnEnter", function() hideAt = nil end)
+    menu:SetScript("OnLeave", function() hideAt = GetTime() + 0.4 end)
+    -- it goes a moment after the mouse has left both the trinket and the list
+    menu:SetScript("OnUpdate", function(self)
+      if hideAt and GetTime() >= hideAt then
+        hideAt = nil
+        if not (self:IsMouseOver() or (self.owner and self.owner:IsMouseOver())) then self:Hide() end
+      end
+    end)
+  end
+  local list = bagTrinkets()
+  for i, t in ipairs(list) do
+    local b = menu.buttons[i] or menuButton(i)
+    b.link, b.bag, b.slot = t.link, t.bag, t.slot
+    b.icon:SetTexture(t.icon)
+    local start, dur = C_Container.GetContainerItemCooldown(t.bag, t.slot)
+    if start and dur and dur > 1.5 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+    b:ClearAllPoints()
+    b:SetPoint("BOTTOMLEFT", 4 + (i - 1) * (MENU_BTN + 3), 4)
+    b:Show()
+  end
+  for i = #list + 1, #menu.buttons do menu.buttons[i]:Hide() end
+  menu.empty:SetShown(#list == 0)
+  menu:SetSize(#list > 0 and (8 + #list * (MENU_BTN + 3) - 3) or 160, MENU_BTN + 8)
+  menu.slot, menu.owner = owner.slot, owner
+  menu:ClearAllPoints()
+  menu:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", -4, 4)
+  hideAt = nil
+  menu:Show()
+end
+
+---------------------------------------------------------------- the two worn trinkets
+
+local function makeButton(i)
+  local slot = SLOTS[i]
+  local b = CreateFrame("Button", "MuufoTrinketButton" .. i, win, "SecureActionButtonTemplate")
+  b.slot = slot
+  b:SetSize(BTN, BTN)
+  b:SetPoint("LEFT", (i - 1) * (BTN + GAP), 0)
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b:SetAttribute("type1", "macro")
+  b:SetAttribute("macrotext1", "/use " .. slot)
+  b.edge = b:CreateTexture(nil, "BACKGROUND")
+  b.edge:SetAllPoints()
+  b.edge:SetColorTexture(0, 0, 0, 1)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("TOPLEFT", 1, -1) b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  b.cd:SetPoint("TOPLEFT", 1, -1) b.cd:SetPoint("BOTTOMRIGHT", -1, 1)
+  -- the one waiting for the fight to end, small in the corner
+  b.next = b:CreateTexture(nil, "OVERLAY")
+  b.next:SetSize(16, 16)
+  b.next:SetPoint("TOPRIGHT", 4, 4)
+  b.next:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b:SetHighlightTexture("Interface\\Buttons\\WHITE8x8")
+  b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.15)
+  b:HookScript("OnClick", function(self, button, down)
+    if button == "RightButton" and not down then
+      if menu and menu:IsShown() and menu.owner == self then hideMenu() else showMenu(self) end
+    end
+  end)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetInventoryItem("player", self.slot)
+    GameTooltip:AddLine("|cff8b9099Left click: use · the list above: change|r")
+    if waiting[self.slot] then GameTooltip:AddLine("|cffffd24aAfter the fight: |r" .. waiting[self.slot]) end
+    GameTooltip:Show()
+    showMenu(self)
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() hideAt = GetTime() + 0.4 end)
+  buttons[i] = b
+  return b
+end
+
+draw = function()
+  if not win then return end
+  for _, b in ipairs(buttons) do
+    local tex = GetInventoryItemTexture("player", b.slot)
+    b.icon:SetTexture(tex or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket")
+    b.icon:SetDesaturated(tex == nil)
+    local start, dur, on = GetInventoryItemCooldown("player", b.slot)
+    if start and dur and dur > 1.5 and on ~= 0 then b.cd:SetCooldown(start, dur) else b.cd:Clear() end
+    local w = waiting[b.slot]
+    if w then
+      b.next:SetTexture(select(10, itemInfo(w)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+      b.next:Show()
+    else
+      b.next:Hide()
+    end
+  end
+end
+
+---------------------------------------------------------------- where it stands
+
+local DEFAULT = { point = "CENTER", relPoint = "CENTER", x = 0, y = -200 }
+local placeLater = false
+
+local function place()
+  if not win then return end
+  if InCombatLockdown() then placeLater = true return end
+  local p = db().pos or DEFAULT
+  win:ClearAllPoints()
+  win:SetPoint(p.point, UIParent, p.relPoint or p.point, p.x or 0, p.y or 0)
+end
+
+-- an element of EllesmereUI's Unlock Mode: moved, and anchored to its player frame or another, with its tools
+local function registerEllesmere()
+  local E = _G.EllesmereUI
+  if not (E and E.RegisterUnlockElements and E.MakeUnlockElement) then return false end
+  E:RegisterUnlockElements({
+    E.MakeUnlockElement({
+      key = "MuufoTrinkets",
+      label = "Trinkets",
+      group = "Muufo Moolah",
+      order = 900,
+      noResize = true,
+      isHidden = function() return false end,
+      getFrame = function() return win end,
+      getSize = function() return 2 * BTN + GAP, BTN end,
+      savePos = function(_, point, relPoint, x, y)
+        db().pos = { point = point, relPoint = relPoint, x = x, y = y }
+        place()
+      end,
+      loadPos = function()
+        local p = db().pos
+        if not p then return nil end
+        return { point = p.point, relPoint = p.relPoint, x = p.x, y = p.y }
+      end,
+      clearPos = function() db().pos = nil place() end,
+      applyPos = place,
+    }),
+  })
+  return true
+end
+
+local function build()
+  win = CreateFrame("Frame", "MuufoTrinkets", UIParent)
+  win:SetSize(2 * BTN + GAP, BTN)
+  win:SetFrameStrata("MEDIUM")
+  win:SetClampedToScreen(true)
+  for i = 1, #SLOTS do makeButton(i) end
+  place()
+  if not registerEllesmere() then
+    -- without EllesmereUI: Alt+drag moves it
+    win:SetMovable(true)
+    win:EnableMouse(true)
+    win:RegisterForDrag("LeftButton")
+    for _, b in ipairs(buttons) do b:RegisterForDrag("LeftButton") end
+    local function start() if IsAltKeyDown() and not InCombatLockdown() then win:StartMoving() end end
+    local function stop()
+      win:StopMovingOrSizing()
+      local point, _, relPoint, x, y = win:GetPoint()
+      db().pos = { point = point, relPoint = relPoint, x = x, y = y }
+    end
+    win:SetScript("OnDragStart", start) win:SetScript("OnDragStop", stop)
+    for _, b in ipairs(buttons) do b:SetScript("OnDragStart", start) b:SetScript("OnDragStop", stop) end
+  end
+  draw()
+end
+
+local events = CreateFrame("Frame")
+for _, e in ipairs({ "ADDON_LOADED", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED",
+  "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
+  events:RegisterEvent(e)
+end
+events:SetScript("OnEvent", function(_, event, arg)
+  -- made as this addon loads, after EllesmereUI (OptionalDeps), so its Unlock Mode places it with the others
+  if event == "ADDON_LOADED" then
+    if arg == "MuufoAH" and not win then build() end
+    return
+  end
+  if not win then return end
+  if event == "PLAYER_REGEN_ENABLED" then
+    if placeLater then placeLater = false place() end
+    -- what waited for the fight to end goes on now
+    for slot, link in pairs(waiting) do
+      waiting[slot] = nil
+      equip(link, slot)
+    end
+  end
+  draw()
+end)

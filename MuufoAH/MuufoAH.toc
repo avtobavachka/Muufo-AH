@@ -5,6 +5,7 @@
 ## Version: 1.0.0
 ## IconTexture: Interface\AddOns\MuufoAH\Media\Logo
 ## SavedVariables: MuufoAHDB
+## OptionalDeps: EllesmereUI
 
 Data.lua
 VendorPrices.lua
@@ -25,4 +26,5 @@ Minimap.lua
 Bags.lua
 Consumes.lua
 Raid.lua
+Trinkets.lua
 Options.lua

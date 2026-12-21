@@ -2,9 +2,7 @@
 -- what the plan brings in WoW Forever - buffs, party buffs, raid auras and totems, debuffs and utility; what nobody
 -- brings is grey. "From raid" fills the groups from the raid you are in, each player's spec remembered by name; a click on a
 -- slot picks a class and a spec or changes one; a slot dragged onto another moves or swaps; "Apply to raid" moves
--- the real raid's players into the planned groups (a leader or an assistant, out of combat); "Text" gives the plan
--- as text to copy for Discord and loads one pasted in; "Picture" takes a screenshot of the plan alone.
--- /muuraid opens it.
+-- the real raid's players into the planned groups (a leader or an assistant, out of combat). /muuraid opens it.
 
 local _, ns = ...
 
@@ -571,211 +569,6 @@ local function smallButton(parent, w, text, onClick, tip)
   return b
 end
 
----------------------------------------------------------------- the plan as text, for Discord
-
--- "**Group 1:** :crossed_swords: Aitas (Warrior Fury) · :snowflake: - (Mage Frost)" a line for each group with
--- players, then what nobody brings (the owner, 21 Dec: to share it in Discord, with an icon for each class). The
--- icons are Discord's own emoji names, which Discord turns into pictures when the text is sent.
-local EMOJI = {
-  WARRIOR = ":crossed_swords:", ROGUE = ":dagger:", HUNTER = ":bow_and_arrow:", MAGE = ":snowflake:",
-  WARLOCK = ":skull:", PRIEST = ":sparkles:", DRUID = ":bear:", SHAMAN = ":zap:", PALADIN = ":shield:",
-}
-
-local function toText()
-  local out = { "**Raid plan** (Muufo Moolah)" }
-  for g = 1, 8 do
-    local list = {}
-    for s = 1, 5 do
-      local p = db().groups[g][s]
-      if p then
-        local sp = p.s and specName(p.c, p.s)
-        list[#list + 1] = EMOJI[p.c] .. " " .. (p.n or "-") .. " (" .. CLASS_NAME[p.c] .. (sp and (" " .. sp) or "") .. ")"
-      end
-    end
-    if #list > 0 then out[#out + 1] = "**Group " .. g .. ":** " .. table.concat(list, " \194\183 ") end
-  end
-  local missing = {}
-  for _, sec in ipairs(SECTIONS) do
-    for _, eff in ipairs(sec.list) do
-      if #(bring(eff, sec.party)) == 0 then missing[#missing + 1] = eff[1] end
-    end
-  end
-  if #missing > 0 then out[#out + 1] = ":x: **Missing:** " .. table.concat(missing, ", ") end
-  return table.concat(out, "\n")
-end
-
-local function trim(t) return (t:gsub("^%s+", ""):gsub("%s+$", "")) end
-
--- one player: "Name (Class Spec)"; nil when it does not read
-local function readPlayer(t)
-  local name, inside = t:match("^(.-)%s*%((.-)%)%s*$")
-  if not inside then return end
-  -- the class icon before the name: its :name: here, the emoji itself once Discord has sent it
-  name = trim(name):gsub("^:[%w_]+:%s*", "")
-  repeat
-    local before = name
-    name = trim(name:gsub("^[\226-\244][\128-\191]*", ""))
-  until name == before
-  inside = trim(inside):lower()
-  for _, c in ipairs(CLASSES) do
-    local cn = CLASS_NAME[c]:lower()
-    if inside:sub(1, #cn) == cn then
-      local rest = trim(inside:sub(#cn + 1))
-      local spec
-      for _, e in ipairs(SPECS[c]) do if e[2]:lower() == rest then spec = e[1] end end
-      return { n = (name ~= "" and name ~= "-") and name or nil, c = c, s = spec }
-    end
-  end
-end
-
--- the plan from text; how many players it read (0: nothing changed)
-local function fromText(text)
-  local groups, n = {}, 0
-  for g = 1, 8 do groups[g] = {} end
-  for raw in (text or ""):gmatch("[^\r\n]+") do
-    local line = raw:gsub("%*", ""):gsub("\194\183", ",")
-    local g, rest = line:match("^%s*[Gg]roup%s+(%d)%s*:%s*(.*)$")
-    g = tonumber(g)
-    if g and g >= 1 and g <= 8 then
-      for part in rest:gmatch("[^,]+") do
-        local p = readPlayer(trim(part))
-        if p and #groups[g] < 5 then
-          groups[g][#groups[g] + 1] = p
-          n = n + 1
-        end
-      end
-    end
-  end
-  if n == 0 then return 0 end
-  local d = db()
-  d.groups = groups
-  for g = 1, 8 do
-    for _, p in ipairs(groups[g]) do
-      if p.n and p.s then d.specs[p.n] = p.s end
-      if p.n and not p.s then p.s = d.specs[p.n] end
-    end
-  end
-  return n
-end
-
-local textBox
-
-local function showText()
-  local U = ns.UI
-  if not textBox then
-    textBox = U.box(win, 0.071, 0.082, 0.106, 0.357, 0.584, 0.925)
-    textBox:SetFrameLevel(win:GetFrameLevel() + 30)
-    textBox:SetPoint("TOPLEFT", PAD, -(PAD + 30))
-    textBox:SetPoint("BOTTOMRIGHT", -PAD, PAD)
-    textBox:EnableMouse(true)
-    local tip = textBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    tip:SetPoint("TOPLEFT", 10, -8)
-    tip:SetPoint("RIGHT", -10, 0)
-    tip:SetJustifyH("LEFT")
-    U.font(tip, true)
-    tip:SetText(GREY .. "Ctrl+C copies the selected text for Discord. To load a plan, paste its text here (Ctrl+V) and click Load.|r")
-    local sf = CreateFrame("ScrollFrame", nil, textBox, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", 10, -30)
-    sf:SetPoint("BOTTOMRIGHT", -30, 40)
-    local eb = CreateFrame("EditBox", nil, sf)
-    eb:SetMultiLine(true)
-    eb:SetAutoFocus(false)
-    eb:SetFontObject(GameFontHighlightSmall)
-    eb:SetWidth(W - 2 * PAD - 50)
-    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    sf:SetScrollChild(eb)
-    sf:EnableMouse(true)
-    sf:SetScript("OnMouseDown", function() eb:SetFocus() end)
-    textBox.edit = eb
-    local close = smallButton(textBox, 70, "Close", function() textBox:Hide() end)
-    close:SetPoint("BOTTOMRIGHT", -10, 10)
-    local load = smallButton(textBox, 70, "Load", function()
-      local n = fromText(eb:GetText())
-      if n == 0 then
-        print(GOLD .. "Muufo:|r no line like \"Group 1: Name (Class Spec), ...\" in the text.")
-        return
-      end
-      print(GOLD .. "Muufo:|r plan loaded, " .. n .. " players.")
-      textBox:Hide()
-      draw()
-    end)
-    load:SetPoint("RIGHT", close, "LEFT", -8, 0)
-    local again = smallButton(textBox, 90, "Plan as text", function()
-      eb:SetText(toText()) eb:SetFocus() eb:HighlightText()
-    end)
-    again:SetPoint("RIGHT", load, "LEFT", -8, 0)
-  end
-  textBox:Show()
-  textBox.edit:SetText(toText())
-  textBox.edit:SetFocus()
-  textBox.edit:HighlightText()
-end
-
----------------------------------------------------------------- a picture of the plan
-
--- the owner, 21 Dec: a picture for Discord with a button. The game hides its interface, shows only the planner on a
--- dark screen, takes a screenshot (it goes to the game's Screenshots folder) and puts everything back.
-local shade, shooting
-
-local function placeWin()
-  win:ClearAllPoints()
-  local p = db().pos
-  if p then win:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else win:SetPoint("CENTER") end
-end
-
-local function endPicture()
-  if not shooting then return end
-  shooting = false
-  if shade then shade:Hide() end
-  win:SetParent(UIParent)
-  win:SetFrameStrata("HIGH")
-  win:SetScale(db().scale or 1)
-  placeWin()
-  if SetUIVisibility then SetUIVisibility(true) else UIParent:Show() end
-end
-
-local function takePicture()
-  if shooting then return end
-  if InCombatLockdown() then print(GOLD .. "Muufo:|r not in combat.") return end
-  shooting = true
-  hideMenu()
-  if nameBox then nameBox:Hide() end
-  local scale = win:GetEffectiveScale()
-  if not shade then
-    shade = CreateFrame("Frame", nil, WorldFrame)
-    shade:SetAllPoints(WorldFrame)
-    shade:SetFrameStrata("LOW")
-    local t = shade:CreateTexture(nil, "BACKGROUND")
-    t:SetAllPoints()
-    t:SetColorTexture(0.04, 0.045, 0.06, 1)
-  end
-  shade:Show()
-  win:SetParent(WorldFrame)
-  win:SetFrameStrata("HIGH")
-  win:SetScale(scale / WorldFrame:GetEffectiveScale())
-  win:ClearAllPoints()
-  win:SetPoint("CENTER", WorldFrame, "CENTER")
-  if SetUIVisibility then SetUIVisibility(false) else UIParent:Hide() end
-  C_Timer.After(0.2, function()
-    Screenshot()
-    -- back after the shot, or after 3 seconds if the game says nothing
-    C_Timer.After(3, endPicture)
-  end)
-end
-
-local shots = CreateFrame("Frame")
-shots:RegisterEvent("SCREENSHOT_SUCCEEDED")
-shots:RegisterEvent("SCREENSHOT_FAILED")
-shots:SetScript("OnEvent", function(_, event)
-  if not shooting then return end
-  C_Timer.After(0.1, endPicture)
-  if event == "SCREENSHOT_SUCCEEDED" then
-    print(GOLD .. "Muufo:|r picture saved in the game's Screenshots folder; drag it into Discord.")
-  else
-    print(GOLD .. "Muufo:|r the picture failed.")
-  end
-end)
-
 local GROUPS_TOP = PAD + 26 + 8
 local GROUP_H = HEAD_H + 5 * SLOT_H + 10
 local EFFECTS_TOP = GROUPS_TOP + 2 * GROUP_H + 6
@@ -798,7 +591,7 @@ local function build()
     db().scale = v
     self:SetScale(v)
   end)
-  win:SetScript("OnHide", function() hideMenu() if nameBox then nameBox:Hide() end if textBox then textBox:Hide() end end)
+  win:SetScript("OnHide", function() hideMenu() if nameBox then nameBox:Hide() end end)
   local p = db().pos
   if p then win:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else win:SetPoint("CENTER") end
   win:Hide()
@@ -833,12 +626,6 @@ local function build()
   local from = smallButton(head, 84, "From raid", fromRaid,
     "Fill the groups from the raid (or party) you are in. Each player's spec is remembered by name.")
   from:SetPoint("RIGHT", apply, "LEFT", -8, 0)
-  local text = smallButton(head, 48, "Text", showText,
-    "The plan as text to copy for Discord, or paste one in to load it.")
-  text:SetPoint("RIGHT", from, "LEFT", -8, 0)
-  local pic = smallButton(head, 60, "Picture", takePicture,
-    "A screenshot of the plan alone, for Discord: it is saved in the game's Screenshots folder.")
-  pic:SetPoint("RIGHT", text, "LEFT", -8, 0)
 
   -- the groups, four in a row
   slots = {}

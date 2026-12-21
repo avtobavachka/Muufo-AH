@@ -12,7 +12,7 @@ local SLOTS = { 13, 14 }
 BINDING_HEADER_MUUFO = "Muufo Moolah"
 _G["BINDING_NAME_CLICK MuufoTrinketButton1:LeftButton"] = "Use the first trinket"
 _G["BINDING_NAME_CLICK MuufoTrinketButton2:LeftButton"] = "Use the second trinket"
-local BTN, GAP, MENU_BTN = 36, 4, 32
+local BTN, GAP, MENU_BTN = 36, 0, 32 -- no space between the two (the owner, 21 Dec)
 
 local win, buttons, menu = nil, {}, nil
 local waiting = {} -- [slot] = item link, to put on when the fight ends

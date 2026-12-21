@@ -3,7 +3,8 @@
 -- brings is grey. "From raid" fills the groups from the raid you are in, each player's spec remembered by name; a click on a
 -- slot picks a class and a spec or changes one; a slot dragged onto another moves or swaps; "Apply to raid" moves
 -- the real raid's players into the planned groups (a leader or an assistant, out of combat); "Text" gives the plan
--- as text to copy for Discord and loads one pasted in. /muuraid opens it.
+-- as text to copy for Discord and loads one pasted in; "Picture" takes a screenshot of the plan alone.
+-- /muuraid opens it.
 
 local _, ns = ...
 
@@ -698,6 +699,71 @@ local function showText()
   textBox.edit:HighlightText()
 end
 
+---------------------------------------------------------------- a picture of the plan
+
+-- the owner, 21 Dec: a picture for Discord with a button. The game hides its interface, shows only the planner on a
+-- dark screen, takes a screenshot (it goes to the game's Screenshots folder) and puts everything back.
+local shade, shooting
+
+local function placeWin()
+  win:ClearAllPoints()
+  local p = db().pos
+  if p then win:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else win:SetPoint("CENTER") end
+end
+
+local function endPicture()
+  if not shooting then return end
+  shooting = false
+  if shade then shade:Hide() end
+  win:SetParent(UIParent)
+  win:SetFrameStrata("HIGH")
+  win:SetScale(db().scale or 1)
+  placeWin()
+  if SetUIVisibility then SetUIVisibility(true) else UIParent:Show() end
+end
+
+local function takePicture()
+  if shooting then return end
+  if InCombatLockdown() then print(GOLD .. "Muufo:|r not in combat.") return end
+  shooting = true
+  hideMenu()
+  if nameBox then nameBox:Hide() end
+  local scale = win:GetEffectiveScale()
+  if not shade then
+    shade = CreateFrame("Frame", nil, WorldFrame)
+    shade:SetAllPoints(WorldFrame)
+    shade:SetFrameStrata("LOW")
+    local t = shade:CreateTexture(nil, "BACKGROUND")
+    t:SetAllPoints()
+    t:SetColorTexture(0.04, 0.045, 0.06, 1)
+  end
+  shade:Show()
+  win:SetParent(WorldFrame)
+  win:SetFrameStrata("HIGH")
+  win:SetScale(scale / WorldFrame:GetEffectiveScale())
+  win:ClearAllPoints()
+  win:SetPoint("CENTER", WorldFrame, "CENTER")
+  if SetUIVisibility then SetUIVisibility(false) else UIParent:Hide() end
+  C_Timer.After(0.2, function()
+    Screenshot()
+    -- back after the shot, or after 3 seconds if the game says nothing
+    C_Timer.After(3, endPicture)
+  end)
+end
+
+local shots = CreateFrame("Frame")
+shots:RegisterEvent("SCREENSHOT_SUCCEEDED")
+shots:RegisterEvent("SCREENSHOT_FAILED")
+shots:SetScript("OnEvent", function(_, event)
+  if not shooting then return end
+  C_Timer.After(0.1, endPicture)
+  if event == "SCREENSHOT_SUCCEEDED" then
+    print(GOLD .. "Muufo:|r picture saved in the game's Screenshots folder; drag it into Discord.")
+  else
+    print(GOLD .. "Muufo:|r the picture failed.")
+  end
+end)
+
 local GROUPS_TOP = PAD + 26 + 8
 local GROUP_H = HEAD_H + 5 * SLOT_H + 10
 local EFFECTS_TOP = GROUPS_TOP + 2 * GROUP_H + 6
@@ -758,6 +824,9 @@ local function build()
   local text = smallButton(head, 48, "Text", showText,
     "The plan as text to copy for Discord, or paste one in to load it.")
   text:SetPoint("RIGHT", from, "LEFT", -8, 0)
+  local pic = smallButton(head, 60, "Picture", takePicture,
+    "A screenshot of the plan alone, for Discord: it is saved in the game's Screenshots folder.")
+  pic:SetPoint("RIGHT", text, "LEFT", -8, 0)
 
   -- the groups, four in a row
   slots = {}

@@ -242,7 +242,9 @@ end
 local function build()
   win = CreateFrame("Frame", "MuufoTrinkets", UIParent)
   win:SetSize(2 * BTN + GAP, BTN)
-  win:SetFrameStrata("MEDIUM")
+  -- above the unit frames and bars around the screen's middle, not hidden under them (the owner, 21 Dec)
+  win:SetFrameStrata("HIGH")
+  win:SetFrameLevel(50)
   win:SetClampedToScreen(true)
   for i = 1, #SLOTS do makeButton(i) end
   place()

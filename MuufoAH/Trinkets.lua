@@ -140,6 +140,19 @@ end
 
 ---------------------------------------------------------------- the two worn trinkets
 
+-- the cooldown's numbers in EllesmereUI's font, as its cooldown manager draws them (the owner, 21 Dec)
+local function cooldownFont(cd)
+  local E = _G.EllesmereUI
+  if not (E and E.GetFontPath and E.ApplyIconTextFont) then return end
+  local fs = cd.GetCountdownFontString and cd:GetCountdownFontString()
+  if not fs then
+    for _, r in ipairs({ cd:GetRegions() }) do
+      if r.GetObjectType and r:GetObjectType() == "FontString" then fs = r end
+    end
+  end
+  if fs then pcall(E.ApplyIconTextFont, fs, E.GetFontPath("cdm"), math.max(10, math.floor(size() * 0.36)), "cdm") end
+end
+
 local function resize(n)
   if InCombatLockdown() then return end
   n = math.max(SIZE_MIN, math.min(SIZE_MAX, n))
@@ -150,6 +163,7 @@ local function resize(n)
     b:ClearAllPoints()
     b:SetPoint("LEFT", (i - 1) * (n + GAP), 0)
     b.next:SetSize(math.floor(n * 0.45), math.floor(n * 0.45))
+    cooldownFont(b.cd)
   end
   -- EllesmereUI keeps what is anchored to it in place
   local E = _G.EllesmereUI
@@ -173,6 +187,7 @@ local function makeButton(i)
   b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
   b.cd:SetPoint("TOPLEFT", 1, -1) b.cd:SetPoint("BOTTOMRIGHT", -1, 1)
+  cooldownFont(b.cd)
   -- the one waiting for the fight to end, small in the corner
   b.next = b:CreateTexture(nil, "OVERLAY")
   b.next:SetSize(math.floor(size() * 0.45), math.floor(size() * 0.45))
@@ -204,6 +219,8 @@ end
 
 draw = function()
   if not win then return end
+  -- EllesmereUI's fonts are all set up by the time the world shows
+  if event == "PLAYER_ENTERING_WORLD" then for _, b in ipairs(buttons) do cooldownFont(b.cd) end end
   for _, b in ipairs(buttons) do
     local tex = GetInventoryItemTexture("player", b.slot)
     b.icon:SetTexture(tex or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket")
@@ -227,6 +244,8 @@ local placeLater = false
 
 local function place()
   if not win then return end
+  -- EllesmereUI's fonts are all set up by the time the world shows
+  if event == "PLAYER_ENTERING_WORLD" then for _, b in ipairs(buttons) do cooldownFont(b.cd) end end
   if InCombatLockdown() then placeLater = true return end
   local p = db().pos or DEFAULT
   win:ClearAllPoints()
@@ -292,7 +311,7 @@ end
 
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "ADDON_LOADED", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED",
-  "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED" }) do
+  "SPELL_UPDATE_COOLDOWN", "PLAYER_REGEN_ENABLED", "GET_ITEM_INFO_RECEIVED", "PLAYER_ENTERING_WORLD" }) do
   events:RegisterEvent(e)
 end
 events:SetScript("OnEvent", function(_, event, arg)
@@ -302,6 +321,8 @@ events:SetScript("OnEvent", function(_, event, arg)
     return
   end
   if not win then return end
+  -- EllesmereUI's fonts are all set up by the time the world shows
+  if event == "PLAYER_ENTERING_WORLD" then for _, b in ipairs(buttons) do cooldownFont(b.cd) end end
   if event == "PLAYER_REGEN_ENABLED" then
     if placeLater then placeLater = false place() end
     -- what waited for the fight to end goes on now

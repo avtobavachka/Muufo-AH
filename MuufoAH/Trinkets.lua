@@ -7,6 +7,11 @@
 local _, ns = ...
 
 local SLOTS = { 13, 14 }
+
+-- the names Bindings.xml's keys show in the game's Key Bindings window
+BINDING_HEADER_MUUFO = "Muufo Moolah"
+_G["BINDING_NAME_CLICK MuufoTrinketButton1:LeftButton"] = "Use the first trinket"
+_G["BINDING_NAME_CLICK MuufoTrinketButton2:LeftButton"] = "Use the second trinket"
 local BTN, GAP, MENU_BTN = 36, 4, 32
 
 local win, buttons, menu = nil, {}, nil

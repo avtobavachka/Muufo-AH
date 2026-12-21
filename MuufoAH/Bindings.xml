@@ -1,0 +1,7 @@
+<!-- Key bindings: the game's Key Bindings window lists them under AddOns, Muufo Moolah (the owner, 21 Dec 2026) -->
+<Bindings>
+  <Binding name="CLICK MuufoTrinketButton1:LeftButton" header="MUUFO" category="ADDONS">
+  </Binding>
+  <Binding name="CLICK MuufoTrinketButton2:LeftButton" category="ADDONS">
+  </Binding>
+</Bindings>

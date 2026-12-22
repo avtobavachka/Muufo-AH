@@ -1116,10 +1116,11 @@ local function build()
     if win.tab ~= "crafts" then self:ClearFocus() return end
     if res.first then ns.CraftsGoTo(res.first.prof, res.first.out) end
   end)
+  -- Escape only leaves the search, the text and what it found stay (the owner, 22 Dec: to write in chat meanwhile);
+  -- the x empties it
   eb:SetScript("OnEscapePressed", function(self)
-    self:SetText("")
     self:ClearFocus()
-    res:Hide()
+    if win.tab == "crafts" then res:Hide() end
   end)
   eb:SetScript("OnEditFocusGained", function() if win.tab == "crafts" then showResults() end end)
   sb:EnableMouse(true)

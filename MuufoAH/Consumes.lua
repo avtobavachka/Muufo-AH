@@ -54,6 +54,13 @@ local function have(id)
   return count(id, false) + (db().bank[id] or 0)
 end
 
+-- on you and in the bank apart (the owner, 22 Dec: which is which); the bank nil while never seen
+local function split(id)
+  local bags = count(id, false)
+  if atBank then return bags, math.max(0, count(id, true) - bags) end
+  return bags, db().bank[id]
+end
+
 local function rememberBank()
   if not atBank then return end
   local bank = db().bank
@@ -214,6 +221,14 @@ local function makeRow(i)
     if not e then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetItemByID(e[1])
+    local bags, bank = split(e[1])
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine("On you", tostring(bags), 0.9, 0.9, 0.9, 1, 1, 1)
+    if bank then
+      GameTooltip:AddDoubleLine("In the bank", tostring(bank), 0.9, 0.9, 0.9, 1, 1, 1)
+    else
+      GameTooltip:AddLine(GREY .. "The bank: not seen yet, open it once|r")
+    end
     if not editing then GameTooltip:AddLine(GREY .. "Click: search for it in the auction house|r") end
     GameTooltip:Show()
   end)
@@ -304,8 +319,9 @@ draw = function()
       r.name:SetPoint("RIGHT", r.bar, "LEFT", -6, 0)
     else
       local n = have(id)
-      -- the whole of it in the colour, have and want (the owner, 20 Dec)
-      r.count:SetText(colorOf(n, want) .. n .. "/" .. want .. "|r")
+      -- the whole of it in the colour, have and want (the owner, 20 Dec); what of it is in the bank before it
+      local _, bank = split(id)
+      r.count:SetText(((bank or 0) > 0 and (GREY .. bank .. " in bank  |r") or "") .. colorOf(n, want) .. n .. "/" .. want .. "|r")
       r.name:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
     end
     r:Show()

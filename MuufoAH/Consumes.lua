@@ -32,10 +32,17 @@ end
 
 local atBank = false
 
--- the raid bar's settings, shared with the list's editing below
+-- the raid bar's settings, shared with the list's editing below: each character's own (the owner, 22 Dec 2026),
+-- a new one starting from what the account had before
 local function barDb()
-  MuufoAHDB.consumeBar = MuufoAHDB.consumeBar or {}
-  return MuufoAHDB.consumeBar
+  local d = db()
+  if not d.bar then
+    d.bar = {}
+    for k, v in pairs(MuufoAHDB.consumeBar or {}) do
+      d.bar[k] = type(v) == "table" and { unpack(v) } or v
+    end
+  end
+  return d.bar
 end
 local function soonMinutes() return barDb().soon or 5 end
 local updateBar -- the raid bar's, at the end

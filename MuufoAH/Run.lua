@@ -9,9 +9,27 @@ local _, ns = ...
 local LIMIT, HOUR = 5, 3600
 local W = 330
 
-local function db()
+-- the card's place, whether it shows and its lock: one for the account
+local function cardDb()
   MuufoAHDB.run = MuufoAHDB.run or {}
-  local r = MuufoAHDB.run
+  return MuufoAHDB.run
+end
+
+local function me()
+  return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+end
+
+-- the dungeons and the session: each character's own (the owner, 22 Dec 2026). What was kept for the whole
+-- account before goes to the first character that logs in after.
+local function db()
+  MuufoAHDB.runChars = MuufoAHDB.runChars or {}
+  local r = MuufoAHDB.runChars[me()]
+  if not r then
+    r = {}
+    local old = cardDb()
+    for _, k in ipairs({ "session", "runs", "cur", "prev", "entries" }) do r[k], old[k] = old[k], nil end
+    MuufoAHDB.runChars[me()] = r
+  end
   -- the dungeons you went into: { e = entered, l = left }; the first ones, before this list, were bare times
   if not r.runs then
     r.runs = {}
@@ -285,11 +303,11 @@ local function build()
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) if not db().locked then self:StartMoving() end end)
+  f:SetScript("OnDragStart", function(self) if not cardDb().locked then self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local point, _, rel, x, y = self:GetPoint()
-    db().pos = { point, rel, x, y }
+    cardDb().pos = { point, rel, x, y }
   end)
   f:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then ns.RunMenu(self) end end)
 
@@ -339,7 +357,7 @@ end
 
 local function place(f)
   f:ClearAllPoints()
-  local p = db().pos
+  local p = cardDb().pos
   if p then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
   else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -260, -220) end
 end
@@ -413,7 +431,7 @@ local function show(on)
     if menu then menu:Hide() end
     if ticker then ticker:Cancel() ticker = nil end
   end
-  db().shown = on and true or false
+  cardDb().shown = on and true or false
 end
 
 function ns.RunToggle() show(not (card and card:IsShown())) end
@@ -462,8 +480,8 @@ function ns.RunMenu(anchor)
   line()
   add("Reset dungeon", "red", function() if ResetInstances then ResetInstances() end end)
   line()
-  add((db().locked and "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t " or "") .. "Lock position", nil,
-    function() db().locked = not db().locked end)
+  add((cardDb().locked and "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t " or "") .. "Lock position", nil,
+    function() cardDb().locked = not cardDb().locked end)
   add("Hide", nil, function() show(false) end)
 
   menu.title:Put("Muufo Moolah · Run")
@@ -558,7 +576,7 @@ end)
 local ready = ns.OnReady
 ns.OnReady = function()
   if ready then ready() end
-  if db().shown then C_Timer.After(1, function() show(true) end) end
+  if cardDb().shown then C_Timer.After(1, function() show(true) end) end
 end
 
 SLASH_MUUFOGH1 = "/muugh"

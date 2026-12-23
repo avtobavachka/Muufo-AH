@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Muufo Moolah
-## Notes: Auction prices, disenchant value and craft profit in the tooltip. /muuah prices, /muucraft Best crafts, /muuj Journal, /muucd cooldown card, /muugh run card, /muubags bags size, /muuraid raid planner, /muukill kill timer, /muuopt options.
+## Notes: Auction prices, disenchant value and craft profit in the tooltip. /muuah prices, /muucraft Best crafts, /muuj Journal, /muucd cooldown card, /muugh run card, /muubags bags size, /muuraid raid planner, /muuopt options.
 ## Author: Muufo
 ## Version: 1.0.0
 ## IconTexture: Interface\AddOns\MuufoAH\Media\Logo
@@ -27,5 +27,4 @@ Bags.lua
 Consumes.lua
 Raid.lua
 Trinkets.lua
-KillTimer.lua
 Options.lua

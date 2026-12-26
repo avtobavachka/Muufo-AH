@@ -189,6 +189,9 @@ local function build()
       function() return o().lines[r[2]] end, function(v) o().lines[r[2]] = v end)
   end
 
+  controls[#controls + 1] = check(panel, "Slot arrows on the Character tab", L, -324,
+    function() return o().gearArrows end, function(v) o().gearArrows = v if ns.GearArrows then ns.GearArrows() end end)
+
   -- right column
   title(panel, "Profession window", R, -70)
   controls[#controls + 1] = check(panel, "Alert when a cooldown is ready", R, -86,

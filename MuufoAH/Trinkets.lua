@@ -333,3 +333,80 @@ events:SetScript("OnEvent", function(_, event, arg)
   end
   draw()
 end)
+
+-- The slot arrows on the Character tab (the owner, 26 Dec 2026: the Equipment tab's, without leaving the stats) ---------
+-- The game shows the arrows that swap a slot's item only while the Equipment tab's pane is shown, and EllesmereUI
+-- dresses them (and fades the text they sit on) by the same pane. So on the Character tab that pane is kept shown too,
+-- far off the screen, with no set chosen in it; picking the Equipment tab puts it back in its place first.
+
+local AWAY = 6000
+local ghost, places, chosenSet = false, nil, nil
+
+local function gearPane() return PaperDollFrame and PaperDollFrame.EquipmentManagerPane end
+local function wanted() return not (MuufoAHDB and MuufoAHDB.options and MuufoAHDB.options.gearArrows == false) end
+
+local function putBack()
+  local pane = gearPane()
+  if not ghost then return end
+  ghost = false
+  pane:ClearAllPoints()
+  for _, p in ipairs(places) do pane:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+  pane.selectedSetID, chosenSet = chosenSet, nil
+end
+
+-- the set chosen on the Equipment tab is kept for it; here one would mark its ignored slots and offer to ignore more
+local function noSet()
+  local pane = gearPane()
+  if not (ghost and pane.selectedSetID) then return end
+  chosenSet, pane.selectedSetID = pane.selectedSetID, nil
+  PaperDollFrame_ClearIgnoredSlots()
+end
+
+local function sync()
+  local pane = gearPane()
+  if pane:IsProtected() and InCombatLockdown() then return end
+  local stats = CharacterFrame:GetStatsPane()
+  if not (wanted() and stats:IsShown() and PaperDollFrame.currentSideBar == stats) then
+    if ghost and stats:IsShown() then pane:Hide() end -- turned off in the options
+    putBack()
+    return
+  end
+  if not ghost then
+    places = {}
+    for i = 1, pane:GetNumPoints() do places[i] = { pane:GetPoint(i) } end
+    ghost = true
+    pane:ClearAllPoints()
+    for _, p in ipairs(places) do pane:SetPoint(p[1], p[2], p[3], (p[4] or 0) + AWAY, p[5]) end
+    noSet()
+  end
+  pane:Show()
+  -- the game takes a shown pane for the chosen tab
+  PaperDollSidebarTab2:SetChecked(false)
+  PaperDollFrame.selectedTab = 1
+end
+
+function ns.GearArrows() if gearPane() and PaperDollFrame:IsShown() then sync() end end
+
+if gearPane() and PaperDollFrame_SetSidebar and PaperDollFrame_UpdateSidebarTabs and PaperDollSidebarTab2
+  and CharacterFrame.GetStatsPane then
+  hooksecurefunc("PaperDollFrame_UpdateSidebarTabs", sync)
+  hooksecurefunc("PaperDollEquipmentManagerPane_Update", noSet)
+  -- the game does nothing when the pane of the tab picked is shown already
+  hooksecurefunc("PaperDollFrame_SetSidebar", function(self, index)
+    if index ~= 2 or not ghost then return end
+    gearPane():Hide()
+    putBack()
+    PaperDollFrame_SetSidebar(self, 2)
+  end)
+  -- at the first opening EllesmereUI may dress the window after the pane is shown: shown to it once more
+  local first = true
+  PaperDollFrame:HookScript("OnShow", function()
+    if not first then return end
+    first = false
+    C_Timer.After(0, function()
+      if not (ghost and gearPane():IsVisible()) then return end
+      gearPane():Hide()
+      sync()
+    end)
+  end)
+end

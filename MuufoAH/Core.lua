@@ -9,6 +9,7 @@ ns.DEFAULTS = {
   lines = { ah = true, history = true, disenchant = true, vendor = true, best = true },
   window = { cooldownAlert = true, favAlert = true, favAlertPct = 15 },
   money = "coins",     -- "coins" or "letters"
+  gearArrows = true,   -- the slot arrows of the Equipment tab on the Character tab too (Trinkets.lua)
 }
 
 local function fill(dst, src)

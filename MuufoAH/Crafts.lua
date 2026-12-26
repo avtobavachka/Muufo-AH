@@ -933,9 +933,9 @@ local function build()
   win.sub = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -3)
   win.sub:SetWidth(170)
-  -- the four tabs: Enchants, Prices, Best crafts, Journal
+  -- the four tabs: Prices, Best crafts, Journal, Enchants
   win.tabs = {}
-  for i, t in ipairs({ { "enchants", "Enchants" }, { "prices", "Prices" }, { "crafts", "Best crafts" }, { "journal", "Journal" } }) do
+  for i, t in ipairs({ { "prices", "Prices" }, { "crafts", "Best crafts" }, { "journal", "Journal" }, { "enchants", "Enchants" } }) do
     local b = CreateFrame("Button", nil, head, "BackdropTemplate")
     if b.SetBackdrop then b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
     b:SetSize(84, 26)

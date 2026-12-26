@@ -1,12 +1,12 @@
 -- Consumes: the consumables this character keeps, beside the character window (the owner, 20 Dec 2026). Each row is
--- an item, how many there are in the bags and the bank together, and how many he wants: green with enough, yellow
--- with fewer, red with none. The gear switches to editing: Ctrl+click an item or drop it on the panel to add it,
+-- an item, how many are on you of how many you want, and under it how many the bank has: green with enough on you,
+-- yellow when the bank has the rest, red when some have to be bought (the look he picked, 26 Dec). The gear switches to editing: Ctrl+click an item or drop it on the panel to add it,
 -- - and + (or the wheel) set how many you want, x removes it, a row dragged moves. A click on a row searches for it in the open auction house. A list for each character; the bank is counted at the bank and remembered.
 
 local _, ns = ...
 
-local ROW_H, ICON, PAD = 30, 22, 12
-local WIDTH, EDIT_WIDTH = 270, 380 -- wider while editing, so the names still read (the owner, 20 Dec)
+local ROW_H, ICON, PAD = 42, 30, 12
+local WIDTH, EDIT_WIDTH = 270, 390 -- wider while editing, so the names still read (the owner, 20 Dec)
 local GOLD, GREY, WHITE = "|cffe2b53a", "|cff8b9099", "|cfff3f4f6"
 local GREEN, YELLOW, RED = "|cff5fd068", "|cffffd24a", "|cffef6b5f"
 
@@ -69,9 +69,13 @@ local function rememberBank()
   end
 end
 
-local function colorOf(n, want)
-  if n <= 0 then return RED elseif n < want then return YELLOW end
-  return GREEN
+-- enough on you, the rest is in the bank, some to buy: the text's colour and the icon's rim
+local STATE = {
+  ready = { GREEN, 0.373, 0.816, 0.408 }, bank = { YELLOW, 1, 0.824, 0.29 }, buy = { RED, 0.937, 0.42, 0.373 },
+}
+local function stateOf(bags, bank, want)
+  if bags >= want then return STATE.ready end
+  return bags + (bank or 0) >= want and STATE.bank or STATE.buy
 end
 
 local panel, rows, editing = nil, {}, false
@@ -119,10 +123,10 @@ local function makeRow(i)
   r:SetHeight(ROW_H)
   r:SetPoint("TOPLEFT", PAD, -(PAD + 30 + (i - 1) * ROW_H))
   r:SetPoint("TOPRIGHT", -PAD, -(PAD + 30 + (i - 1) * ROW_H))
-  -- every other row a shade lighter and a faint line under each, as in Best crafts (the owner, 20 Dec)
+  -- a faint line under each; the ground shows only on the row being dragged
   r.zebra = r:CreateTexture(nil, "BACKGROUND", nil, -2)
   r.zebra:SetAllPoints()
-  r.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.035 or 0)
+  r.zebra:SetColorTexture(1, 1, 1, 0)
   r.div = r:CreateTexture(nil, "BACKGROUND", nil, -1)
   r.div:SetPoint("BOTTOMLEFT", 4, 0)
   r.div:SetPoint("BOTTOMRIGHT", -4, 0)
@@ -132,14 +136,19 @@ local function makeRow(i)
   r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.07)
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(ICON, ICON)
-  r.icon:SetPoint("LEFT", 6, 0)
+  r.icon:SetPoint("LEFT", 4, 0)
+  r.rim = r:CreateTexture(nil, "BORDER")
+  r.rim:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -1, 1)
+  r.rim:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 1, -1)
   r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   r.count = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  r.count:SetPoint("RIGHT", -6, 0)
-  U.font(r.count)
+  U.font(r.count, false, true)
+  r.bank = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  r.bank:SetPoint("BOTTOMRIGHT", -4, 6)
+  U.font(r.bank, true)
   r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
-  r.name:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
+  r.name:SetPoint("LEFT", r.icon, "RIGHT", 10, 0)
+  r.name:SetPoint("RIGHT", r.count, "LEFT", -8, 0)
   r.name:SetJustifyH("LEFT")
   r.name:SetWordWrap(false)
   U.font(r.name, true)
@@ -284,10 +293,11 @@ end
 draw = function()
   if not (panel and panel:IsShown()) then return end
   local list = db().list
+  local wide = WIDTH -- as wide as the longest name asks, so none is cut
   for i, e in ipairs(list) do
     local r = rows[i] or makeRow(i)
     r.index = i
-    r.zebra:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.035 or 0)
+    r.zebra:SetColorTexture(1, 1, 1, 0)
     local id, want = e[1], e[2]
     r.icon:SetTexture(ns.UI.itemIcon(id))
     local name = ns.ItemName(id)
@@ -314,15 +324,24 @@ draw = function()
       r.bar:SetPoint("RIGHT", r.minus, "LEFT", -6, 0)
     end
     r.count:SetShown(not editing)
+    r.bank:SetShown(not editing)
+    local bags, bank = split(id)
+    local state = stateOf(bags, bank, want)
+    r.rim:SetColorTexture(state[2], state[3], state[4], 1)
     if editing then
       r.want:SetText(WHITE .. want .. "|r")
       r.name:SetPoint("RIGHT", r.bar, "LEFT", -6, 0)
     else
-      local n = have(id)
-      -- the whole of it in the colour, have and want (the owner, 20 Dec); what of it is in the bank before it
-      local _, bank = split(id)
-      r.count:SetText(((bank or 0) > 0 and (GREY .. bank .. " in bank  |r") or "") .. colorOf(n, want) .. n .. "/" .. want .. "|r")
-      r.name:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
+      local inBank = (bank or 0) > 0
+      r.count:SetText(state[1] .. bags .. "|r" .. GREY .. "/" .. want .. "|r")
+      r.count:ClearAllPoints()
+      if inBank then r.count:SetPoint("TOPRIGHT", -4, -6) else r.count:SetPoint("RIGHT", -4, 0) end
+      r.bank:SetText(inBank and (GREY .. "bank " .. bank .. "|r") or "")
+      -- the name ends where the wider of the two begins, and sits in the middle of the row
+      local right = math.max(r.count:GetStringWidth() or 0, r.bank:GetStringWidth() or 0)
+      r.name:SetPoint("RIGHT", r, "RIGHT", -(4 + right + 10), 0)
+      local name = r.name.GetUnboundedStringWidth and r.name:GetUnboundedStringWidth() or r.name:GetStringWidth() or 0
+      wide = math.max(wide, math.ceil(PAD * 2 + 4 + ICON + 10 + name + 10 + right + 4 + 2))
     end
     r:Show()
   end
@@ -333,7 +352,7 @@ draw = function()
   panel.hint:SetPoint("TOPLEFT", PAD, -(PAD + 30 + #list * ROW_H + 6))
   panel.hint:SetPoint("RIGHT", -PAD, 0)
   panel.gear.on:SetShown(editing)
-  panel:SetWidth(editing and EDIT_WIDTH or WIDTH)
+  panel:SetWidth(editing and EDIT_WIDTH or math.min(wide, 420))
   local h = PAD * 2 + 30 + #list * ROW_H + (hint and ((panel.hint:GetStringHeight() or 0) + 12) or 0)
   -- the raid bar's options, while editing
   local o = panel.opts

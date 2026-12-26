@@ -189,35 +189,6 @@
    278481
   ]
  },
- "BarrowDeepsRaid|Umbrinoth (Bonus Boss)": {
-  "source": "wowtbc.gg/warcraftforever/loot-tables/raids/barrow-deeps (boss, player reports); ids from the item links of wowhead.com/forever/news/...-384295 (19 Dec 2026)",
-  "items": [
-   278985,
-   278917,
-   278986,
-   278923,
-   278922,
-   278924,
-   278951,
-   278655,
-   278956,
-   278926,
-   278613,
-   278990,
-   280573,
-   278678,
-   278970,
-   278925
-  ]
- },
- "BarrowDeepsRaid|Boss unknown": {
-  "source": "wowhead.com/forever/news/latest-items-discovered-in-wow-forever-more-barrow-deeps-raid-drops-384295 (19 Dec 2026); wowtbc.gg gives no boss either",
-  "items": [
-   278973,
-   278974,
-   278915
-  ]
- },
  "BarrowDeepsRaid|Sonya Darkhallow": {
   "source": "wowtbc.gg/warcraftforever/loot-tables/raids/barrow-deeps (player reports; read 19 Dec 2026): Quel'Shalla, the Perfect Darkness; wowhead.com/forever/item=<id> (Cache of the Warden 651023 / Darlissa 259906, or name), with wowtbc.gg's boss, 19 Dec 2026",
   "items": [

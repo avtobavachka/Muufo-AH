@@ -69,13 +69,10 @@ local function rememberBank()
   end
 end
 
--- enough on you, the rest is in the bank, some to buy: the text's colour and the icon's rim
-local STATE = {
-  ready = { GREEN, 0.373, 0.816, 0.408 }, bank = { YELLOW, 1, 0.824, 0.29 }, buy = { RED, 0.937, 0.42, 0.373 },
-}
-local function stateOf(bags, bank, want)
-  if bags >= want then return STATE.ready end
-  return bags + (bank or 0) >= want and STATE.bank or STATE.buy
+-- enough on you, the rest is in the bank, some to buy
+local function colorOf(bags, bank, want)
+  if bags >= want then return GREEN end
+  return bags + (bank or 0) >= want and YELLOW or RED
 end
 
 local panel, rows, editing = nil, {}, false
@@ -137,9 +134,6 @@ local function makeRow(i)
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(ICON, ICON)
   r.icon:SetPoint("LEFT", 4, 0)
-  r.rim = r:CreateTexture(nil, "BORDER")
-  r.rim:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -1, 1)
-  r.rim:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 1, -1)
   r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   r.count = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   U.font(r.count, false, true)
@@ -325,15 +319,13 @@ draw = function()
     end
     r.count:SetShown(not editing)
     r.bank:SetShown(not editing)
-    local bags, bank = split(id)
-    local state = stateOf(bags, bank, want)
-    r.rim:SetColorTexture(state[2], state[3], state[4], 1)
     if editing then
       r.want:SetText(WHITE .. want .. "|r")
       r.name:SetPoint("RIGHT", r.bar, "LEFT", -6, 0)
     else
+      local bags, bank = split(id)
       local inBank = (bank or 0) > 0
-      r.count:SetText(state[1] .. bags .. "|r" .. GREY .. "/" .. want .. "|r")
+      r.count:SetText(colorOf(bags, bank, want) .. bags .. "|r" .. GREY .. "/" .. want .. "|r")
       r.count:ClearAllPoints()
       if inBank then r.count:SetPoint("TOPRIGHT", -4, -6) else r.count:SetPoint("RIGHT", -4, 0) end
       r.bank:SetText(inBank and (GREY .. "bank " .. bank .. "|r") or "")

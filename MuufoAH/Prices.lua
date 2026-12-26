@@ -373,6 +373,8 @@ local function recipeFrom(rid)
   return lines, drop and "Drops from" or "Comes from"
 end
 
+ns.RecipeFrom = recipeFrom -- the Enchants tab's formulas too
+
 function ns.PricesRefresh()
   if not (P and P:IsShown()) then return end
   local U = ns.UI

@@ -382,6 +382,9 @@ local function pane(parent, onWheel)
   return p
 end
 
+-- the Enchants tab (Enchants.lua) is made of the same panes
+ns.UI.pane, ns.UI.header = pane, header
+
 local function scroll(key, delta, total, visible)
   off[key] = math.max(0, math.min(off[key] - delta * 3, math.max(0, total - visible)))
   ns.JournalRefresh()

@@ -12,7 +12,8 @@ A small WoW: Forever addon for the PvP Horde auction house. Under every item's t
 - for things you can craft: the **profit** after the 5% auction cut (hold **Shift** for the full sum)
 - for materials: what the crafts made from them sell for
 
-In the game: **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab,
+In the game: **/muuench** opens the Enchants tab (every enchant by the piece it goes on, its materials and their price; with the
+auction house open it buys the missing ones, two clicks a material), **/muuah** opens the Prices tab (any item by any part of its name), **/muucraft** the Best crafts tab,
 **/muuj** the Journal (what drops from which boss in the dungeons and raids that are in WoW Forever now, and the
 recipes that drop there), **/muubags** the bags' size (one window for every bag; B opens it; /muubags 110 sets the size), **/muugh** the Run card (the time since you entered the dungeon, the dungeons
 entered in the last hour of the 5 the game allows and when the next is free, and a farming session you start, pause,
@@ -30,7 +31,7 @@ reloads.
 
 Muufo Moolah is free software under the GNU General Public License, version 2 (LICENSE). The Journal's loot tables
 come from [AtlasLoot Forever](https://www.curseforge.com/projects/1422985) by sliccer (GPL-2.0), made into
-`JournalData.lua` by `tools/journal_db.py`.
+`JournalData.lua` by `tools/journal_db.py`; the Enchants tab's materials come from it too (`tools/enchant_db.py`).
 
 ## Install (one command)
 

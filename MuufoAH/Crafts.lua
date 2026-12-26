@@ -1,6 +1,6 @@
 -- The Muufo Moolah window. Its Best crafts tab: every recipe your characters know, one box per profession, sorted by
 -- what it earns when every material is bought on the auction house (/muucraft, the button on the AH). Its Prices
--- tab lives in Prices.lua (/muuah, the minimap button), its Journal tab in Journal.lua (/muuj).
+-- tab lives in Prices.lua (/muuah, the minimap button), its Journal tab in Journal.lua (/muuj), its Enchants tab in Enchants.lua (/muuench).
 local _, ns = ...
 
 local GREEN, RED, GREY, WHITE = "|cff5fd068", "|cffef6b5f", "|cff8b9099", "|cffe4e6ea"
@@ -412,7 +412,7 @@ end)
 -- Building the window ---------------------------------------------------------
 
 local ACCENT = { 0.239, 0.482, 0.851 }
-local MIN_W = 720 -- the three tabs and a search box that still holds a word
+local MIN_W = 810 -- the four tabs and a search box that still holds a word
 local MAX_ROWS = 40
 
 local function box(parent, r, g, b, er, eg, eb)
@@ -687,7 +687,8 @@ end
 
 -- the materials card: each material a row (icon in its quality's rim, name, where it is cheaper and its price
 -- each, a pill of in bags of what it takes, the price), then a darker band with what is left to buy.
--- :Put{ mats = { { id, need }, ... }, title, pill = { text, tone }, tone, rows } gives back its height
+-- :Put{ mats = { { id, need }, ... }, title, pill = { text, tone }, tone, rows } gives back its height; with have(id)
+-- it counts by that instead of the bags (haveTitle, footTitle name it so), note(id) adds to the line under the name
 local function matCard(parent)
   local f = card(parent)
   f.hHave, f.hPrice = eyebrow(f), eyebrow(f)
@@ -748,14 +749,14 @@ local function matCard(parent)
     local right = 12
     self.hPrice:Put("Price")
     self.hPrice:ClearAllPoints() self.hPrice:SetPoint("TOPRIGHT", -right, -30)
-    self.hHave:Put("In bags")
+    self.hHave:Put(o.haveTitle or "In bags")
     self.hHave:ClearAllPoints() self.hHave:SetPoint("TOP", self, "TOPRIGHT", -right - 110 - 26, -30)
     local toBuy, unknown = 0, false
     for i, m in ipairs(self.rows) do
       local mat = i <= n and mats[i]
       if mat then
         local id, need = mat[1], mat[2]
-        local each, have = ns.CostOf(id), bagCount(id)
+        local each, have = ns.CostOf(id), (o.have or bagCount)(id)
         local v, a = ns.VendorBuy(id), ns.AH(id)
         local fromVendor = v and v > 0 and (not a or v <= a)
         m.itemID = id
@@ -769,8 +770,8 @@ local function matCard(parent)
         font(m.name) font(m.sub, true) font(m.price)
         m.name:SetText(WHITE .. itemName(id) .. "|r" .. (fromVendor and "  |cff8b9099[VENDOR]|r" or ""))
         m.name:SetPoint("RIGHT", m, "RIGHT", -170, 0)
-        m.sub:SetText(each and ("|cff8b9099" .. (fromVendor and "Vendor" or "AH") .. " · " .. ns.Money(each) .. " each|r")
-          or "|cff8b9099no price|r")
+        m.sub:SetText(each and ("|cff8b9099" .. (fromVendor and "Vendor" or "AH") .. " · " .. ns.Money(each) .. " each" .. (o.note and o.note(id) or "") .. "|r")
+          or "|cff8b9099no price" .. (o.note and o.note(id) or "") .. "|r")
         m.sub:SetPoint("RIGHT", m, "RIGHT", -170, 0)
         m.have:Put(have .. "/" .. need, (have >= need) and "green" or (have > 0 and "yellow" or "grey"))
         m.have:ClearAllPoints() m.have:SetPoint("CENTER", m, "RIGHT", -110 - 26, 0)
@@ -790,7 +791,7 @@ local function matCard(parent)
     self.footLine:SetPoint("TOPLEFT", 4, y) self.footLine:SetPoint("TOPRIGHT", -1, y)
     self.foot:ClearAllPoints()
     self.foot:SetPoint("TOPLEFT", 4, y) self.foot:SetPoint("BOTTOMRIGHT", -1, 1)
-    self.footLabel:Put("To buy · not in your bags")
+    self.footLabel:Put(o.footTitle or "To buy · not in your bags")
     self.footLabel:ClearAllPoints() self.footLabel:SetPoint("TOPLEFT", 14, y - 11)
     font(self.footValue, false, true)
     self.footValue:SetText(unknown and "|cff8b9099?|r" or (WHITE .. ns.Money(toBuy) .. "|r"))
@@ -869,11 +870,12 @@ end
 
 -- which tab shows: its panes and the search's behaviour
 local function showTab()
-  if win.tab ~= "prices" and win.tab ~= "journal" then win.tab = "crafts" end
+  if win.tab ~= "prices" and win.tab ~= "journal" and win.tab ~= "enchants" then win.tab = "crafts" end
   local crafts = win.tab == "crafts"
   win.cardBar:SetShown(crafts)
   win.listPane:SetShown(crafts)
   win.detail:SetShown(crafts)
+  if ns.EnchantsShown then ns.EnchantsShown(win.tab == "enchants") end
   if ns.PricesShown then ns.PricesShown(win.tab == "prices") end
   if ns.JournalShown then ns.JournalShown(win.tab == "journal") end
   for _, t in ipairs(win.tabs) do
@@ -883,11 +885,13 @@ local function showTab()
     font(t.text)
     t.text:SetText((on and "|cffffffff" or "|cff9aa0aa") .. t.label .. "|r")
   end
-  local hints = { crafts = "Search recipes", prices = "Search items", journal = "Search loot, bosses, dungeons" }
+  local hints = { crafts = "Search recipes", prices = "Search items", journal = "Search loot, bosses, dungeons",
+    enchants = "Search enchants, materials" }
   win.hint:SetText(GREY .. hints[win.tab] .. "|r")
   win.results:Hide()
   if win.tab == "prices" and ns.PricesSetQuery then ns.PricesSetQuery(win.search:GetText()) end
   if win.tab == "journal" and ns.JournalSetQuery then ns.JournalSetQuery(win.search:GetText()) end
+  if win.tab == "enchants" and ns.EnchantsSetQuery then ns.EnchantsSetQuery(win.search:GetText()) end
 end
 
 local function build()
@@ -929,9 +933,9 @@ local function build()
   win.sub = head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   win.sub:SetPoint("TOPLEFT", win.title, "BOTTOMLEFT", 0, -3)
   win.sub:SetWidth(170)
-  -- the three tabs: Prices, Best crafts, Journal
+  -- the four tabs: Enchants, Prices, Best crafts, Journal
   win.tabs = {}
-  for i, t in ipairs({ { "prices", "Prices" }, { "crafts", "Best crafts" }, { "journal", "Journal" } }) do
+  for i, t in ipairs({ { "enchants", "Enchants" }, { "prices", "Prices" }, { "crafts", "Best crafts" }, { "journal", "Journal" } }) do
     local b = CreateFrame("Button", nil, head, "BackdropTemplate")
     if b.SetBackdrop then b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }) end
     b:SetSize(84, 26)
@@ -1103,9 +1107,10 @@ local function build()
   eb:SetScript("OnTextChanged", function(self)
     hint:SetShown(self:GetText() == "")
     clear:SetShown(self:GetText() ~= "")
-    if win.tab == "prices" or win.tab == "journal" then
-      -- the Prices and Journal tabs filter their own lists as you type
-      local ok, err = pcall(win.tab == "prices" and ns.PricesSetQuery or ns.JournalSetQuery, self:GetText())
+    if win.tab ~= "crafts" then
+      -- the Enchants, Prices and Journal tabs filter their own lists as you type
+      local ok, err = pcall(win.tab == "prices" and ns.PricesSetQuery
+        or win.tab == "enchants" and ns.EnchantsSetQuery or ns.JournalSetQuery, self:GetText())
       if not ok then print("|cffd9a63aMuufo Moolah|r search: " .. tostring(err)) end
       return
     end
@@ -1225,6 +1230,7 @@ local function build()
   buildCraftBar(d)
   if ns.PricesBuild then ns.PricesBuild(win) end
   if ns.JournalBuild then ns.JournalBuild(win) end
+  if ns.EnchantsBuild then ns.EnchantsBuild(win) end
 
   -- the grip in the corner that resizes the window
   local grip = CreateFrame("Button", nil, win)
@@ -1254,6 +1260,7 @@ layout = function()
   local w, h = win:GetWidth(), win:GetHeight()
   if ns.PricesLayout then ns.PricesLayout(w, h) end
   if ns.JournalLayout then ns.JournalLayout(w, h) end
+  if ns.EnchantsLayout then ns.EnchantsLayout(w, h) end
   win.listPane:SetWidth(math.floor((w - 44) * 0.45))
   win.visibleRows = math.max(1, math.min(MAX_ROWS, math.floor((h - 130 - 16 - 34) / ROW_H)))
   local dw = w - 44 - math.floor((w - 44) * 0.45)
@@ -1349,6 +1356,10 @@ refresh = function()
   end
   if win.tab == "journal" then
     if ns.JournalRefresh then ns.JournalRefresh() end
+    return
+  end
+  if win.tab == "enchants" then
+    if ns.EnchantsRefresh then ns.EnchantsRefresh() end
     return
   end
   font(win.listPane.hName, true) font(win.listPane.hProfit, true)
@@ -1467,7 +1478,7 @@ function ns.CraftsGoTo(prof, out)
   refresh()
 end
 
--- open the window on a tab ("prices", "crafts" or "journal"); the same tab again closes it, another switches to it
+-- open the window on a tab ("enchants", "prices", "crafts" or "journal"); the same tab again closes it, another switches to it
 function ns.ToggleCrafts(tab)
   if InCombatLockdown() then
     print("|cffd9a63aMuufo Moolah|r: the window opens after combat.")

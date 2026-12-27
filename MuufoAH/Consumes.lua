@@ -48,12 +48,7 @@ local function soonMinutes() return barDb().soon or 5 end
 local updateBar -- the raid bar's, at the end
 local testBar = false -- the bar shown outside a raid, with every item, to move it
 
--- what there is: at the bank the game counts both; elsewhere the bags and the bank as last seen
-local function have(id)
-  if atBank then return count(id, true) end
-  return count(id, false) + (db().bank[id] or 0)
-end
-
+-- at the bank the game counts both; elsewhere the bags and the bank as last seen
 -- on you and in the bank apart (the owner, 22 Dec: which is which); the bank nil while never seen
 local function split(id)
   local bags = count(id, false)
@@ -676,7 +671,7 @@ updateBar = function()
     b.slot = w.slot
     b.food = w.u.food
     b.icon:SetTexture(ns.UI.itemIcon(w.id))
-    local n = have(w.id)
+    local n = count(w.id, false) -- on you alone: what the bank has cannot be used here (the owner, 27 Dec)
     b.icon:SetDesaturated(n == 0)
     b.count:SetText(n)
     if w.ok then -- the test bar: a buff with time enough, plain

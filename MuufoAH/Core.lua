@@ -10,6 +10,7 @@ ns.DEFAULTS = {
   window = { cooldownAlert = true, favAlert = true, favAlertPct = 15 },
   money = "coins",     -- "coins" or "letters"
   gearArrows = true,   -- the slot arrows of the Equipment tab on the Character tab too (Trinkets.lua)
+  boltGlow = true,     -- Lightning Bolt on the Cooldown Manager glows at five Maelstrom Weapon (BoltGlow.lua)
 }
 
 local function fill(dst, src)

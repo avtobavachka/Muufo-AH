@@ -29,4 +29,5 @@ Bags.lua
 Consumes.lua
 Raid.lua
 Trinkets.lua
+BoltGlow.lua
 Options.lua

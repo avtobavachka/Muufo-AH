@@ -191,6 +191,10 @@ local function build()
 
   controls[#controls + 1] = check(panel, "Slot arrows on the Character tab", L, -324,
     function() return o().gearArrows end, function(v) o().gearArrows = v if ns.GearArrows then ns.GearArrows() end end)
+  if select(2, UnitClass("player")) == "SHAMAN" then
+    controls[#controls + 1] = check(panel, "Lightning Bolt glows at 5 Maelstrom", L, -348,
+      function() return o().boltGlow end, function(v) o().boltGlow = v if ns.BoltGlow then ns.BoltGlow() end end)
+  end
 
   -- right column
   title(panel, "Profession window", R, -70)
@@ -254,7 +258,7 @@ local function build()
 
   local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   reset:SetSize(140, 22)
-  reset:SetPoint("TOPLEFT", L, -360)
+  reset:SetPoint("TOPLEFT", L, -380)
   reset:SetText("Reset to defaults")
   reset:SetScript("OnClick", function()
     MuufoAHDB.options = {}

@@ -34,15 +34,39 @@ local function mail()
   MuufoAHDB.enchMail[me()] = MuufoAHDB.enchMail[me()] or {}
   return MuufoAHDB.enchMail[me()]
 end
+-- n still on their way, last: how many were in the bags and the bank when we looked last. What came in since is what
+-- was taken from the mail; what went out was spent, and does not make the mail fuller
 local function inMail(id)
   local m = mail()[id]
   if not m then return 0 end
-  local left = m.n - math.max(0, count(id, true) - m.base)
-  if left <= 0 or time() - m.t > MAIL_KEEP then mail()[id] = nil return 0 end
-  return left
+  if not m.last or time() - m.t > MAIL_KEEP then mail()[id] = nil return 0 end
+  local now = count(id, true)
+  if now > m.last then m.n = m.n - (now - m.last) end
+  m.last = now
+  if m.n <= 0 then mail()[id] = nil return 0 end
+  return m.n
 end
 local function noteBought(id, n)
-  mail()[id] = { n = inMail(id) + n, base = count(id, true), t = time() }
+  mail()[id] = { n = inMail(id) + n, last = count(id, true), t = time() }
+end
+-- the open mailbox knows best: no more is on its way than lies in it (a letter just bought is given a minute to come)
+local function readMailbox()
+  if not (next(mail()) and GetInboxNumItems and GetInboxItem) then return end
+  local shown, all = GetInboxNumItems()
+  if (all or 0) > (shown or 0) then return end -- more letters than the game shows at once
+  local there = {}
+  for i = 1, shown or 0 do
+    for j = 1, ATTACHMENTS_MAX_RECEIVE or 16 do
+      local _, id, _, n = GetInboxItem(i, j)
+      if id then there[id] = (there[id] or 0) + (n or 1) end
+    end
+  end
+  for id, m in pairs(mail()) do
+    if time() - m.t > 60 then
+      m.n = math.min(m.n, there[id] or 0)
+      if m.n <= 0 then mail()[id] = nil end
+    end
+  end
 end
 local function have(id) return count(id, true) + inMail(id) end
 
@@ -219,6 +243,36 @@ events:SetScript("OnEvent", function(_, ev, unit, total)
     if buy.state ~= "sent" then buy = { state = "idle" } end
   end
   redraw()
+end)
+
+-- the bags are watched with the tab closed too: what was bought, taken from the mail and spent is not waited for (the
+-- owner, 28 Dec). Not in the first seconds after a loading screen, when the game still counts the bags as empty
+local post, settled, reading = CreateFrame("Frame"), false, false
+for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "MAIL_CLOSED" }) do
+  pcall(post.RegisterEvent, post, ev)
+end
+local function look()
+  if not (settled and MuufoAHDB) then return end
+  for id in pairs(mail()) do inMail(id) end
+end
+local mailOpen
+post:SetScript("OnEvent", function(_, ev)
+  if ev == "PLAYER_ENTERING_WORLD" then
+    settled = false
+    C_Timer.After(5, function() settled = true look() end)
+  elseif ev == "BAG_UPDATE_DELAYED" then
+    look()
+  elseif ev == "MAIL_CLOSED" then
+    mailOpen = false
+  else
+    mailOpen = true
+    if reading then return end
+    reading = true
+    C_Timer.After(1, function()
+      reading = false
+      if mailOpen and settled then look() readMailbox() redraw() end
+    end)
+  end
 end)
 
 -- The tab ----------------------------------------------------------------------------------------------------

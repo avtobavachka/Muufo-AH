@@ -1,6 +1,6 @@
 -- Consumes: the consumables this character keeps, beside the character window (the owner, 20 Dec 2026). Each row is
--- an item, how many are on you of how many you want, and under it how many the bank has: green with enough on you,
--- yellow when the bank has the rest, red when some have to be bought (the look he picked, 26 Dec). The gear switches to editing: Ctrl+click an item or drop it on the panel to add it,
+-- an item, how many there are in the bags and the bank together of how many you want, and under it how many of them the
+-- bank has: green with enough, yellow with fewer, red with none (the owner, 28 Dec; the raid bar counts the bags alone). The gear switches to editing: Ctrl+click an item or drop it on the panel to add it,
 -- - and + (or the wheel) set how many you want, x removes it, a row dragged moves. A click on a row searches for it in the open auction house. A list for each character; the bank is counted at the bank and remembered.
 
 local _, ns = ...
@@ -64,10 +64,9 @@ local function rememberBank()
   end
 end
 
--- enough on you, the rest is in the bank, some to buy
-local function colorOf(bags, bank, want)
-  if bags >= want then return GREEN end
-  return bags + (bank or 0) >= want and YELLOW or RED
+local function colorOf(n, want)
+  if n <= 0 then return RED elseif n < want then return YELLOW end
+  return GREEN
 end
 
 local panel, rows, editing = nil, {}, false
@@ -325,7 +324,8 @@ draw = function()
     else
       local bags, bank = split(id)
       local inBank = (bank or 0) > 0
-      r.count:SetText(colorOf(bags, bank, want) .. bags .. "|r" .. GREY .. "/" .. want .. "|r")
+      local n = bags + (bank or 0)
+      r.count:SetText(colorOf(n, want) .. n .. "|r" .. GREY .. "/" .. want .. "|r")
       r.count:ClearAllPoints()
       if inBank then r.count:SetPoint("TOPRIGHT", -4, -6) else r.count:SetPoint("RIGHT", -4, 0) end
       r.bank:SetText(inBank and (GREY .. "bank " .. bank .. "|r") or "")

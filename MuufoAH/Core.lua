@@ -11,6 +11,7 @@ ns.DEFAULTS = {
   money = "coins",     -- "coins" or "letters"
   gearArrows = true,   -- the slot arrows of the Equipment tab on the Character tab too (Trinkets.lua)
   boltGlow = true,     -- Lightning Bolt on the Cooldown Manager glows at five Maelstrom Weapon (BoltGlow.lua)
+  maelstromIcon = true, -- a big Maelstrom Weapon icon at five stacks alone (BoltGlow.lua, /muumael places it)
 }
 
 local function fill(dst, src)

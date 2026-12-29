@@ -1,6 +1,8 @@
 -- Lightning Bolt on EllesmereUI's Cooldown Manager glows at five stacks of Maelstrom Weapon (the owner, 28 Dec 2026).
 -- EllesmereUI shows the stacks on that icon but offers no glow for it, as it is one it draws itself. The look is that of
 -- his Bar Glow for Lightning Bolt on the action bar. Shamans only; /muubolt says what it reads.
+-- And a big Maelstrom Weapon icon of our own, seen at five stacks alone and glowing (the owner, 29 Dec): /muumael shows it
+-- to be dragged and sized with the wheel, and puts it back to waiting.
 -- The game may hide stacks from addons in a fight, but never how long a spell takes: at five the bolt is instant.
 local _, ns = ...
 
@@ -80,10 +82,92 @@ local function stop(m, g)
   if g.lit then g.lit = nil m.StopNativeGlow(g) end
 end
 
+-- The icon at five -------------------------------------------------------------------------------------------
+
+local SIZE, MIN, MAX = 64, 24, 200
+local big, moving -- the icon, and whether it is shown to be placed
+
+local function bigOn() return not (MuufoAHDB and MuufoAHDB.options and MuufoAHDB.options.maelstromIcon == false) end
+local function bigDb()
+  MuufoAHDB.maelstrom = MuufoAHDB.maelstrom or { x = 0, y = -60, size = SIZE }
+  return MuufoAHDB.maelstrom
+end
+
+local function place()
+  local d = bigDb()
+  big:SetSize(d.size, d.size)
+  big:ClearAllPoints()
+  big:SetPoint("CENTER", UIParent, "CENTER", d.x, d.y)
+end
+
+local function build()
+  big = CreateFrame("Frame", "MuufoMaelstrom", UIParent)
+  big:Hide()
+  big:SetFrameStrata("HIGH")
+  big:SetClampedToScreen(true)
+  big:SetMovable(true)
+  local edge = big:CreateTexture(nil, "BACKGROUND")
+  edge:SetAllPoints()
+  edge:SetColorTexture(0, 0, 0, 1)
+  local tex = big:CreateTexture(nil, "ARTWORK")
+  tex:SetPoint("TOPLEFT", 1, -1)
+  tex:SetPoint("BOTTOMRIGHT", -1, 1)
+  tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  tex:SetTexture(C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(WEAPON) or 136099)
+  big.glow = CreateFrame("Frame", nil, big)
+  big.glow:SetAllPoints()
+  big.hint = big:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  big.hint:SetPoint("TOP", big, "BOTTOM", 0, -10)
+  big.hint:SetText("Drag to move, wheel to size, /muumael when done")
+  big.hint:Hide()
+  big:RegisterForDrag("LeftButton")
+  big:SetScript("OnDragStart", big.StartMoving)
+  big:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local x, y = self:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    local d = bigDb()
+    d.x, d.y = math.floor(x - ux + 0.5), math.floor(y - uy + 0.5)
+    place()
+  end)
+  big:SetScript("OnMouseWheel", function(_, delta)
+    local d = bigDb()
+    d.size = math.max(MIN, math.min(MAX, d.size + delta * 4))
+    place()
+    ns.BoltGlow()
+  end)
+  big:EnableMouse(false) -- never in the way of a click while it is not being placed
+  big:EnableMouseWheel(false)
+  place()
+end
+
+local function drawBig(lit)
+  lit = moving or (lit and bigOn())
+  if not lit then
+    if big and big:IsShown() then big:Hide() end
+    return
+  end
+  if not big then build() end
+  big:Show()
+  local G = EllesmereUI and EllesmereUI.Glows
+  if not (G and G.StartGlow) then return end
+  local m = cdm()
+  local style, r, g, b = DEFAULT_STYLE, nil, nil, nil
+  if m then style, r, g, b = look(m) end
+  r, g, b = r or 1, g or 0.788, b or 0.137
+  local sign = table.concat({ style, r, g, b, bigDb().size }, " ")
+  if big.sign ~= sign then
+    big.sign = sign
+    G.StartGlow(big.glow, style, bigDb().size, r, g, b)
+  end
+end
+
 local function draw()
+  local five = ready()
+  drawBig(five)
   local m = cdm()
   if not (m and m.StartNativeGlow and m.StopNativeGlow and m.cdmBarIcons) then return end
-  local lit, there = on() and ready(), {}
+  local lit, there = on() and five, {}
   if lit then
     local style, r, g, b = look(m)
     for _, icon in ipairs(icons(m)) do
@@ -111,7 +195,7 @@ local function check()
   local ok, err = pcall(draw)
   if not ok then
     broken = err
-    say("the Lightning Bolt glow stopped, EllesmereUI changed: " .. tostring(err))
+    say("the Maelstrom glow stopped, EllesmereUI changed: " .. tostring(err))
   end
 end
 ns.BoltGlow = check
@@ -140,4 +224,17 @@ SlashCmdList.MUUBOLT = function()
     .. (n or "none, or hidden by the game") .. ", icons on the Cooldown Manager: "
     .. (m and m.cdmBarIcons and #icons(m) or "no EllesmereUI") .. (broken and (", stopped: " .. tostring(broken)) or "")
     .. (on() and "" or ", turned off in /muuopt"))
+end
+
+SLASH_MUUMAEL1 = "/muumael"
+SlashCmdList.MUUMAEL = function()
+  if select(2, UnitClass("player")) ~= "SHAMAN" then say("the Maelstrom Weapon icon is for shamans.") return end
+  moving = not moving or nil
+  if not big then build() end
+  big:EnableMouse(moving or false)
+  big:EnableMouseWheel(moving or false)
+  big.hint:SetShown(moving or false)
+  check()
+  say(moving and "drag the Maelstrom Weapon icon, the wheel sizes it, /muumael again when done."
+    or "the Maelstrom Weapon icon waits for five stacks now.")
 end

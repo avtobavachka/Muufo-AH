@@ -194,6 +194,8 @@ local function build()
   if select(2, UnitClass("player")) == "SHAMAN" then
     controls[#controls + 1] = check(panel, "Lightning Bolt glows at 5 Maelstrom", L, -348,
       function() return o().boltGlow end, function(v) o().boltGlow = v if ns.BoltGlow then ns.BoltGlow() end end)
+    controls[#controls + 1] = check(panel, "Big icon at 5 Maelstrom (/muumael moves it)", L, -372,
+      function() return o().maelstromIcon end, function(v) o().maelstromIcon = v if ns.BoltGlow then ns.BoltGlow() end end)
   end
 
   -- right column
@@ -258,7 +260,7 @@ local function build()
 
   local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   reset:SetSize(140, 22)
-  reset:SetPoint("TOPLEFT", L, -380)
+  reset:SetPoint("TOPLEFT", L, -402)
   reset:SetText("Reset to defaults")
   reset:SetScript("OnClick", function()
     MuufoAHDB.options = {}
@@ -295,7 +297,7 @@ function ns.OpenOptions()
   end
   if not optWin then
     optWin = CreateFrame("Frame", "MuufoAHOptions", UIParent, "BackdropTemplate")
-    optWin:SetSize(620, 430)
+    optWin:SetSize(620, 450)
     optWin:SetPoint("CENTER")
     optWin:SetFrameStrata("HIGH")
     optWin:SetClampedToScreen(true)

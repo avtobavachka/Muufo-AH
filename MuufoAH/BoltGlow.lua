@@ -2,7 +2,7 @@
 -- EllesmereUI shows the stacks on that icon but offers no glow for it, as it is one it draws itself. The look is that of
 -- his Bar Glow for Lightning Bolt on the action bar. Shamans only; /muubolt says what it reads.
 -- And a big Maelstrom Weapon icon of our own, seen at five stacks alone, with the Action Button Glow in that Bar Glow's
--- color (the owner, 29 Dec): /muumael shows it
+-- color and the seconds the buff has left in its middle (the owner, 29 Dec): /muumael shows it
 -- to be dragged and sized with the wheel, and puts it back to waiting.
 -- The game may hide stacks from addons in a fight, but never how long a spell takes: at five the bolt is instant.
 local _, ns = ...
@@ -19,7 +19,7 @@ local function say(text) print("|cffd9a63aMuufo Moolah|r: " .. text) end
 local function secret(v) return issecretvalue and issecretvalue(v) or false end
 local function nameOf(id) return C_Spell.GetSpellName and C_Spell.GetSpellName(id) end
 
--- the stacks, or nil while the game hides them (or there are none)
+-- the stacks, when they end and how long they last; nil while the game hides them (or there are none)
 local function stacks()
   local name = nameOf(WEAPON)
   if not (name and C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return end
@@ -27,7 +27,9 @@ local function stacks()
   if not ok or secret(aura) or type(aura) ~= "table" then return end
   local n = aura.applications
   if secret(n) or type(n) ~= "number" then return end
-  return n
+  local ends, lasts = aura.expirationTime, aura.duration
+  if secret(ends) or secret(lasts) or type(ends) ~= "number" or type(lasts) ~= "number" or lasts <= 0 then return n end
+  return n, ends, lasts
 end
 
 -- how long the best rank he knows takes now, in milliseconds
@@ -39,10 +41,22 @@ local function castTime()
   return t
 end
 
+-- When the five end. Read from the buff while the game shows it; while it hides it, counted from the moment the fifth
+-- came: a stack won after that begins the buff again, so the true end can only be later, never sooner.
+local LASTS = 30 -- until his own buff has told how long it lasts
+local ends, guessed
+
 local function ready()
-  local n = stacks()
-  if n then return n >= FULL end
-  return castTime() == 0
+  local n, e, lasts = stacks()
+  if n then
+    if lasts then MuufoAHDB.maelstromLasts = lasts end
+    if n < FULL then ends, guessed = nil, nil return false end
+    ends, guessed = e, nil
+    return true
+  end
+  if castTime() ~= 0 then ends, guessed = nil, nil return false end
+  if not ends then ends, guessed = GetTime() + (MuufoAHDB.maelstromLasts or LASTS), true end
+  return true
 end
 
 local function cdm() return EllesmereUI and EllesmereUI._ModuleNS and EllesmereUI._ModuleNS.EllesmereUICooldownManager end
@@ -98,6 +112,7 @@ end
 local function place()
   local d = bigDb()
   big:SetSize(d.size, d.size)
+  big.time:SetFont(STANDARD_TEXT_FONT, math.floor(d.size * 0.45), "OUTLINE")
   big:ClearAllPoints()
   big:SetPoint("CENTER", UIParent, "CENTER", d.x, d.y)
 end
@@ -118,6 +133,18 @@ local function build()
   tex:SetTexture(C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(WEAPON) or 136099)
   big.glow = CreateFrame("Frame", nil, big)
   big.glow:SetAllPoints()
+  local over = CreateFrame("Frame", nil, big) -- above the glow
+  over:SetAllPoints()
+  over:SetFrameLevel(big:GetFrameLevel() + 20)
+  big.time = over:CreateFontString(nil, "OVERLAY")
+  big.time:SetPoint("CENTER")
+  local since = 0
+  big:SetScript("OnUpdate", function(_, passed)
+    since = since + passed
+    if since < 0.1 then return end
+    since = 0
+    ns.MaelstromTime()
+  end)
   big.hint = big:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   big.hint:SetPoint("TOP", big, "BOTTOM", 0, -10)
   big.hint:SetText("Drag to move, wheel to size, /muumael when done")
@@ -143,6 +170,17 @@ local function build()
   place()
 end
 
+-- the seconds left, red for the last five
+function ns.MaelstromTime()
+  local left = ends and ends - GetTime() or moving and LASTS or 0
+  if left > 0 then
+    if left <= 5 then big.time:SetTextColor(1, 0.3, 0.25) else big.time:SetTextColor(1, 1, 1) end
+    big.time:SetText(tostring(math.ceil(left)))
+  else
+    big.time:SetText("")
+  end
+end
+
 local function drawBig(lit)
   lit = moving or (lit and bigOn())
   if not lit then
@@ -151,6 +189,7 @@ local function drawBig(lit)
   end
   if not big then build() end
   big:Show()
+  ns.MaelstromTime()
   local G = EllesmereUI and EllesmereUI.Glows
   if not (G and G.StartGlow) then return end
   local m = cdm()
@@ -221,9 +260,11 @@ end)
 
 SLASH_MUUBOLT1 = "/muubolt"
 SlashCmdList.MUUBOLT = function()
-  local m, t, n = cdm(), castTime(), stacks()
+  local m, t = cdm(), castTime()
+  local n = stacks()
   say("Lightning Bolt takes " .. (t and (t / 1000 .. " s") or "?") .. ", Maelstrom Weapon stacks: "
-    .. (n or "none, or hidden by the game") .. ", icons on the Cooldown Manager: "
+    .. (n or "none, or hidden by the game")
+    .. (ends and ends > GetTime() and (", " .. math.ceil(ends - GetTime()) .. " s left" .. (guessed and " (counted by us)" or "")) or "") .. ", icons on the Cooldown Manager: "
     .. (m and m.cdmBarIcons and #icons(m) or "no EllesmereUI") .. (broken and (", stopped: " .. tostring(broken)) or "")
     .. (on() and "" or ", turned off in /muuopt"))
 end

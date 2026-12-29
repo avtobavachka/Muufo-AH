@@ -1,13 +1,15 @@
 -- Lightning Bolt on EllesmereUI's Cooldown Manager glows at five stacks of Maelstrom Weapon (the owner, 28 Dec 2026).
 -- EllesmereUI shows the stacks on that icon but offers no glow for it, as it is one it draws itself. The look is that of
 -- his Bar Glow for Lightning Bolt on the action bar. Shamans only; /muubolt says what it reads.
--- And a big Maelstrom Weapon icon of our own, seen at five stacks alone and glowing (the owner, 29 Dec): /muumael shows it
+-- And a big Maelstrom Weapon icon of our own, seen at five stacks alone, with the Action Button Glow in that Bar Glow's
+-- color (the owner, 29 Dec): /muumael shows it
 -- to be dragged and sized with the wheel, and puts it back to waiting.
 -- The game may hide stacks from addons in a fight, but never how long a spell takes: at five the bolt is instant.
 local _, ns = ...
 
 local BOLT, WEAPON, FULL = 403, 408498, 5
-local DEFAULT_STYLE = 2 -- Action Button Glow, with no Bar Glow of his to follow
+-- Action Button Glow, which has two numbers: the Cooldown Manager counts the styles its own way
+local CDM_BUTTON, BUTTON = 3, 2
 
 local glows = {}        -- EllesmereUI's icon -> our frame on it
 local broken            -- EllesmereUI changed under us: said once, then quiet
@@ -75,7 +77,7 @@ local function look(m)
       end
     end
   end
-  return DEFAULT_STYLE
+  return CDM_BUTTON -- with no Bar Glow of his to follow
 end
 
 local function stop(m, g)
@@ -152,13 +154,13 @@ local function drawBig(lit)
   local G = EllesmereUI and EllesmereUI.Glows
   if not (G and G.StartGlow) then return end
   local m = cdm()
-  local style, r, g, b = DEFAULT_STYLE, nil, nil, nil
-  if m then style, r, g, b = look(m) end
+  local r, g, b, _
+  if m then _, r, g, b = look(m) end
   r, g, b = r or 1, g or 0.788, b or 0.137
-  local sign = table.concat({ style, r, g, b, bigDb().size }, " ")
+  local sign = table.concat({ r, g, b, bigDb().size }, " ")
   if big.sign ~= sign then
     big.sign = sign
-    G.StartGlow(big.glow, style, bigDb().size, r, g, b)
+    G.StartGlow(big.glow, BUTTON, bigDb().size, r, g, b)
   end
 end
 

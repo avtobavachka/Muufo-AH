@@ -1,7 +1,8 @@
 -- Windfury Weapon gone from a shaman's main hand (his own, not the totem's), seen in a fight too (the owner, 30 Dec
 -- 2026: Blizzard's Cooldown Manager lists the totem alone, and EllesmereUI's reminder shows out of combat only).
 -- A glowing icon while it is missing or is another imbue, and for its last five minutes with the time in its middle.
--- In dungeons and raids; /muuimbue shows the icon to be dragged and sized with the wheel.
+-- The last five minutes show everywhere, a missing one everywhere but in cities and inns (the owner, 30 Dec: at first
+-- it was in dungeons and raids alone, and he took it for broken); /muuimbue shows the icon to be dragged and sized with the wheel.
 -- In a fight the game may hide weapon buffs from addons or answer that there are none, so there only a "yes" is
 -- believed and the rest is counted from the end read before it.
 local _, ns = ...
@@ -129,14 +130,14 @@ local function build()
   place()
 end
 
-local function here()
-  local _, kind = IsInInstance()
-  return (kind == "party" or kind == "raid") and not UnitIsDeadOrGhost("player")
+local function here(left)
+  if UnitIsDeadOrGhost("player") or UnitOnTaxi("player") then return false end
+  return left and left > 0 or not IsResting()
 end
 
 local function draw()
   local left = due() -- read everywhere, so that the end is known when the fight comes
-  if moving then left = SOON - 1 elseif not (on() and here()) then left = nil end
+  if moving then left = SOON - 1 elseif not (on() and here(left)) then left = nil end
   if not left then
     if icon then icon:Hide() end
     return
@@ -200,7 +201,7 @@ SlashCmdList.MUUIMBUE = function()
   draw()
   local left = ends and ends - GetTime()
   say(moving and "drag the icon or type its X and Y, the wheel sizes it, /muuimbue again when done."
-    or "the icon waits for Windfury Weapon to run out now, in dungeons and raids.")
+    or "the icon waits for Windfury Weapon to run out now.")
   say("Main hand: " .. (not item and "no weapon" or not left and "not known yet" or left <= 0 and "no imbue"
     or ((db().other and "another imbue" or "Windfury Weapon") .. " for " .. math.ceil(left / 60) .. " min")))
 end

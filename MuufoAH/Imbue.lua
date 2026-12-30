@@ -24,7 +24,7 @@ local function say(text) print("|cffd9a63aMuufo Moolah|r: " .. text) end
 local function secret(v) return issecretvalue and issecretvalue(v) or false end
 local function db()
   MuufoAHDB.imbue = MuufoAHDB.imbue or { x = 0, y = 120, size = SIZE }
-  return MuufoAHDB.imbue
+  return ns.CenterOnce(MuufoAHDB.imbue)
 end
 
 local function inFight()
@@ -106,6 +106,7 @@ local function build()
   icon.hint:SetPoint("TOP", icon, "BOTTOM", 0, -10)
   icon.hint:SetText("Drag to move, wheel to size, /muuimbue when done")
   icon.hint:Hide()
+  icon.xy = ns.PlaceBoxes(icon, db, place)
   icon:RegisterForDrag("LeftButton")
   icon:SetScript("OnDragStart", icon.StartMoving)
   icon:SetScript("OnDragStop", function(self)
@@ -115,6 +116,7 @@ local function build()
     local d = db()
     d.x, d.y = math.floor(x - ux + 0.5), math.floor(y - uy + 0.5)
     place()
+    self.xy.Refresh()
   end)
   icon:SetScript("OnMouseWheel", function(_, delta)
     local d = db()
@@ -194,9 +196,10 @@ SlashCmdList.MUUIMBUE = function()
   icon:EnableMouse(moving or false)
   icon:EnableMouseWheel(moving or false)
   icon.hint:SetShown(moving or false)
+  icon.xy:SetShown(moving or false)
   draw()
   local left = ends and ends - GetTime()
-  say(moving and "drag the icon, the wheel sizes it, /muuimbue again when done."
+  say(moving and "drag the icon or type its X and Y, the wheel sizes it, /muuimbue again when done."
     or "the icon waits for Windfury Weapon to run out now, in dungeons and raids.")
   say("Main hand: " .. (not item and "no weapon" or not left and "not known yet" or left <= 0 and "no imbue"
     or ((db().other and "another imbue" or "Windfury Weapon") .. " for " .. math.ceil(left / 60) .. " min")))

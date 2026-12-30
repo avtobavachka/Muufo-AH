@@ -100,13 +100,65 @@ end
 
 -- The icon at five -------------------------------------------------------------------------------------------
 
+-- X and Y under an icon being placed, from the middle of the screen: typed, or a point at a time with the wheel (the
+-- owner, 30 Dec: by mouse it never lands on the middle). Imbue.lua's icon has them too.
+function ns.PlaceBoxes(icon, get, place)
+  local p = CreateFrame("Frame", nil, icon)
+  p:SetSize(170, 24)
+  p:SetPoint("TOP", icon, "BOTTOM", 0, -30)
+  p:EnableMouse(true)
+  local all = {}
+  for i, key in ipairs({ "x", "y" }) do
+    local box = CreateFrame("EditBox", nil, p, "BackdropTemplate")
+    if box.SetBackdrop then
+      box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+      box:SetBackdropColor(0.055, 0.063, 0.082, 1)
+      box:SetBackdropBorderColor(0.18, 0.21, 0.27, 1)
+    end
+    box:SetSize(56, 22)
+    box:SetPoint("LEFT", p, "LEFT", 22 + (i - 1) * 88, 0)
+    box:SetAutoFocus(false)
+    box:SetFontObject(GameFontHighlight)
+    box:SetJustifyH("CENTER")
+    local label = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("RIGHT", box, "LEFT", -6, 0)
+    label:SetText(key:upper())
+    local function put(v)
+      if v then get()[key] = math.max(-3000, math.min(3000, math.floor(v + 0.5))) place() end
+      p.Refresh()
+    end
+    box:SetScript("OnEnterPressed", function(self) put(tonumber(self:GetText())) self:ClearFocus() end)
+    box:SetScript("OnEditFocusLost", function(self) put(tonumber(self:GetText())) end)
+    box:SetScript("OnEscapePressed", function(self) p.Refresh() self:ClearFocus() end)
+    box:SetScript("OnTabPressed", function() all[3 - i]:SetFocus() end)
+    box:EnableMouseWheel(true)
+    box:SetScript("OnMouseWheel", function(_, delta) put(get()[key] + delta) end)
+    all[i] = box
+  end
+  function p.Refresh()
+    all[1]:SetText(tostring(get().x))
+    all[2]:SetText(tostring(get().y))
+  end
+  p.boxes = all
+  p.Refresh()
+  p:Hide()
+  return p
+end
+
+-- both icons to the middle once, as he asked; from then on they stand where he puts them
+local function centerOnce(d)
+  if not d.centered then d.x, d.centered = 0, true end
+  return d
+end
+ns.CenterOnce = centerOnce
+
 local SIZE, MIN, MAX = 64, 24, 200
 local big, moving -- the icon, and whether it is shown to be placed
 
 local function bigOn() return not (MuufoAHDB and MuufoAHDB.options and MuufoAHDB.options.maelstromIcon == false) end
 local function bigDb()
   MuufoAHDB.maelstrom = MuufoAHDB.maelstrom or { x = 0, y = -60, size = SIZE }
-  return MuufoAHDB.maelstrom
+  return centerOnce(MuufoAHDB.maelstrom)
 end
 
 local function place()
@@ -149,6 +201,7 @@ local function build()
   big.hint:SetPoint("TOP", big, "BOTTOM", 0, -10)
   big.hint:SetText("Drag to move, wheel to size, /muumael when done")
   big.hint:Hide()
+  big.xy = ns.PlaceBoxes(big, bigDb, place)
   big:RegisterForDrag("LeftButton")
   big:SetScript("OnDragStart", big.StartMoving)
   big:SetScript("OnDragStop", function(self)
@@ -158,6 +211,7 @@ local function build()
     local d = bigDb()
     d.x, d.y = math.floor(x - ux + 0.5), math.floor(y - uy + 0.5)
     place()
+    self.xy.Refresh()
   end)
   big:SetScript("OnMouseWheel", function(_, delta)
     local d = bigDb()
@@ -277,7 +331,8 @@ SlashCmdList.MUUMAEL = function()
   big:EnableMouse(moving or false)
   big:EnableMouseWheel(moving or false)
   big.hint:SetShown(moving or false)
+  big.xy:SetShown(moving or false)
   check()
-  say(moving and "drag the Maelstrom Weapon icon, the wheel sizes it, /muumael again when done."
+  say(moving and "drag the Maelstrom Weapon icon or type its X and Y, the wheel sizes it, /muumael again when done."
     or "the Maelstrom Weapon icon waits for five stacks now.")
 end

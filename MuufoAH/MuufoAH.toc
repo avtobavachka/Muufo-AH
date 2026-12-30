@@ -30,4 +30,5 @@ Consumes.lua
 Raid.lua
 Trinkets.lua
 BoltGlow.lua
+Imbue.lua
 Options.lua

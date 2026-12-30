@@ -196,6 +196,8 @@ local function build()
       function() return o().boltGlow end, function(v) o().boltGlow = v if ns.BoltGlow then ns.BoltGlow() end end)
     controls[#controls + 1] = check(panel, "Big icon at 5 Maelstrom (/muumael moves it)", L, -372,
       function() return o().maelstromIcon end, function(v) o().maelstromIcon = v if ns.BoltGlow then ns.BoltGlow() end end)
+    controls[#controls + 1] = check(panel, "Missing weapon imbue (/muuimbue moves it)", L, -396,
+      function() return o().imbueIcon end, function(v) o().imbueIcon = v if ns.Imbue then ns.Imbue() end end)
   end
 
   -- right column
@@ -260,7 +262,7 @@ local function build()
 
   local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   reset:SetSize(140, 22)
-  reset:SetPoint("TOPLEFT", L, -402)
+  reset:SetPoint("TOPLEFT", L, -430)
   reset:SetText("Reset to defaults")
   reset:SetScript("OnClick", function()
     MuufoAHDB.options = {}
@@ -297,7 +299,7 @@ function ns.OpenOptions()
   end
   if not optWin then
     optWin = CreateFrame("Frame", "MuufoAHOptions", UIParent, "BackdropTemplate")
-    optWin:SetSize(620, 450)
+    optWin:SetSize(620, 470)
     optWin:SetPoint("CENTER")
     optWin:SetFrameStrata("HIGH")
     optWin:SetClampedToScreen(true)

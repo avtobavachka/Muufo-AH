@@ -196,7 +196,7 @@ local function build()
       function() return o().boltGlow end, function(v) o().boltGlow = v if ns.BoltGlow then ns.BoltGlow() end end)
     controls[#controls + 1] = check(panel, "Big icon at 5 Maelstrom (/muumael moves it)", L, -372,
       function() return o().maelstromIcon end, function(v) o().maelstromIcon = v if ns.BoltGlow then ns.BoltGlow() end end)
-    controls[#controls + 1] = check(panel, "Missing weapon imbue (/muuimbue moves it)", L, -396,
+    controls[#controls + 1] = check(panel, "Windfury Weapon runs out (/muuimbue moves it)", L, -396,
       function() return o().imbueIcon end, function(v) o().imbueIcon = v if ns.Imbue then ns.Imbue() end end)
   end
 

@@ -826,6 +826,17 @@ end
 
 -- The bags --------------------------------------------------------------------------------------------------------
 
+-- A warlock's soul shards at the foot of the bags, on the left (the owner, 31 Dec 2026): yellow at three or fewer,
+-- red with none. Nothing of it for any other class.
+local SHARD, FEW_SHARDS = 6265, 3
+local function drawShards(win)
+  local s = win.shards
+  if not s then return end
+  local n = ((C_Item and C_Item.GetItemCount) or GetItemCount)(SHARD) or 0
+  ns.UI.font(s.count, true)
+  s.count:SetText((n == 0 and "|cffef6b5f" or n <= FEW_SHARDS and "|cffffd24a" or WHITE) .. n .. "|r")
+end
+
 local bags = Window({
   name = "MuufoBags", title = "Bags", db = db, bags = carried, recent = true, keyring = true, reagent = true,
   pos = { "BOTTOMRIGHT", -90, 110 }, sortTip = "Sort the bags", bagsTip = "Show the bags",
@@ -837,6 +848,29 @@ local bags = Window({
     return bag == 0 and (BACKPACK_TOOLTIP or "Backpack") or (bag == KEYRING and "Keyring")
       or (C.GetBagName and C.GetBagName(bag)) or ("Bag " .. bag)
   end,
+  built = function(win, foot)
+    if select(2, UnitClass("player")) ~= "WARLOCK" then return end
+    local f = CreateFrame("Frame", nil, foot)
+    f:SetSize(60, 18)
+    f:SetPoint("BOTTOMLEFT", 0, 0)
+    f:EnableMouse(true)
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(16, 16)
+    icon:SetPoint("LEFT")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SHARD)
+      or "Interface\\Icons\\INV_Misc_Gem_Amethyst_02")
+    f.count = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.count:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+    f:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+      GameTooltip:SetText("Soul Shards in your bags")
+      GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    win.shards = f
+  end,
+  drawn = drawShards,
   bagIcon = function(bag)
     return bag == 0 and "Interface\\Buttons\\Button-Backpack-Up"
       or bag == KEYRING and "Interface\\Icons\\INV_Misc_Key_03"

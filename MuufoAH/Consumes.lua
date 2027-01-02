@@ -10,27 +10,41 @@ local WIDTH, EDIT_WIDTH = 270, 390 -- wider while editing, so the names still re
 local GOLD, GREY, WHITE = "|cffe2b53a", "|cff8b9099", "|cfff3f4f6"
 local GREEN, YELLOW, RED = "|cff5fd068", "|cffffd24a", "|cffef6b5f"
 
-local function count(id, bank)
+local function count(id) -- in the bags alone
   local f = (C_Item and C_Item.GetItemCount) or GetItemCount
-  return f(id, bank) or 0
+  return f(id) or 0
 end
 
+-- WoW Forever's names are a first name and a surname, UnitName's two answers: characters of one first name are apart
+-- by the surname. The second answer is what they shared before (until 2 Jan 2027).
 local function me()
-  return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+  local first, surname = UnitName("player")
+  local realm = "-" .. (GetRealmName() or "?")
+  first = first or "?"
+  if surname and surname ~= "" then return first .. " " .. surname .. realm, first .. realm end
+  return first .. realm
 end
 
--- { list = { {id, want}, ... }, bank = { [id] = n } } for this character
+local function copy(t)
+  local out = {}
+  for k, v in pairs(t) do out[k] = type(v) == "table" and copy(v) or v end
+  return out
+end
+
+-- { list = { {id, want}, ... }, bank = { [id] = n }, nil until the bank is seen } for this character; a new one starts
+-- from the list and the bar it shared, never from that bank: whose it was nobody knows
 local function db()
   MuufoAHDB.consumes = MuufoAHDB.consumes or {}
-  local d = MuufoAHDB.consumes[me()]
+  local all = MuufoAHDB.consumes
+  local key, shared = me()
+  local d = all[key]
   if not d then
-    d = { list = {}, bank = {} }
-    MuufoAHDB.consumes[me()] = d
+    local old = shared and all[shared]
+    d = { list = old and copy(old.list) or {}, bar = old and old.bar and copy(old.bar) or nil }
+    all[key] = d
   end
   return d
 end
-
-local atBank = false
 
 -- the raid bar's settings, shared with the list's editing below: each character's own (the owner, 22 Dec 2026),
 -- a new one starting from what the account had before
@@ -48,20 +62,11 @@ local function soonMinutes() return barDb().soon or 5 end
 local updateBar -- the raid bar's, at the end
 local testBar = false -- the bar shown outside a raid, with every item, to move it
 
--- at the bank the game counts both; elsewhere the bags and the bank as last seen
--- on you and in the bank apart (the owner, 22 Dec: which is which); the bank nil while never seen
+-- on you and in the bank apart (the owner, 22 Dec: which is which); the bank as last seen, nil while never seen. Its
+-- own slots are read at it (Bags.lua): the game's count with the bank wrote noughts over it
 local function split(id)
-  local bags = count(id, false)
-  if atBank then return bags, math.max(0, count(id, true) - bags) end
-  return bags, db().bank[id]
-end
-
-local function rememberBank()
-  if not atBank then return end
   local bank = db().bank
-  for _, e in ipairs(db().list) do
-    bank[e[1]] = math.max(0, count(e[1], true) - count(e[1], false))
-  end
+  return count(id), bank and (bank[id] or 0)
 end
 
 local function colorOf(n, want)
@@ -80,7 +85,6 @@ local function add(id)
   if not id then return end
   for _, e in ipairs(db().list) do if e[1] == id then return end end
   table.insert(db().list, { id, 1 })
-  rememberBank()
   draw()
 end
 
@@ -382,7 +386,6 @@ local function build()
   -- the size again at every opening, in case the character window's skin set it back
   panel:SetScript("OnShow", function(self)
     self:SetScale(barDb().listScale or 1.15)
-    rememberBank()
     draw()
   end)
   panel.mark = panel:CreateTexture(nil, "OVERLAY")
@@ -475,24 +478,23 @@ hooksecurefunc("HandleModifiedItemClick", function(link)
   add(id)
 end)
 
+-- called by the bank (Bags.lua) while it is open: as it opens and at each change
+function ns.BankSeen()
+  local seen = ns.BankCounts()
+  if not seen then return end
+  db().bank = seen
+  draw()
+end
+
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED" }) do
   ev:RegisterEvent(e)
 end
 ev:SetScript("OnEvent", function(_, event)
   if not MuufoAHDB then return end
   if event == "PLAYER_LOGIN" then
     build()
-  elseif event == "BANKFRAME_OPENED" then
-    atBank = true
-    rememberBank()
-    draw()
-  elseif event == "BANKFRAME_CLOSED" then
-    rememberBank()
-    atBank = false
-    draw()
   else
-    rememberBank()
     draw()
   end
 end)
@@ -671,7 +673,7 @@ updateBar = function()
     b.slot = w.slot
     b.food = w.u.food
     b.icon:SetTexture(ns.UI.itemIcon(w.id))
-    local n = count(w.id, false) -- on you alone: what the bank has cannot be used here (the owner, 27 Dec)
+    local n = count(w.id) -- on you alone: what the bank has cannot be used here (the owner, 27 Dec)
     b.icon:SetDesaturated(n == 0)
     b.count:SetText(n)
     if w.ok then -- the test bar: a buff with time enough, plain

@@ -1067,8 +1067,26 @@ if Enum and Enum.PlayerInteractionType then
   end
 end
 
+-- what the bank holds, { [item] = how many }, read from its own slots; nil away from it or before the game has it
+function ns.BankCounts()
+  if not atBank then return end
+  local out, slots = {}, 0
+  for _, bag in ipairs(bankBags()) do
+    local n = C.GetContainerNumSlots(bag) or 0
+    slots = slots + n
+    for slot = 1, n do
+      local info = C.GetContainerItemInfo(bag, slot)
+      if info and info.itemID then out[info.itemID] = (out[info.itemID] or 0) + (info.stackCount or 1) end
+    end
+  end
+  if slots > 0 then return out end
+end
+local function bankSeen() if atBank and ns.BankSeen then ns.BankSeen() end end
+
 local function bankOpen()
   atBank = true
+  bankSeen()
+  C_Timer.After(0.5, bankSeen) -- the slots may come a moment after the bank
   if bankDb().off then return end
   bank.scan()
   bank.open()
@@ -1108,6 +1126,7 @@ ev:SetScript("OnEvent", function(_, event, arg)
     bags.scan()
     bags.redraw()
     bank.redraw()
+    bankSeen()
   elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
     if OPENS[arg] then bags.open() end
     if BANKERS[arg] then bankOpen() end
@@ -1126,6 +1145,7 @@ ev:SetScript("OnEvent", function(_, event, arg)
   else
     bags.redraw()
     bank.redraw()
+    if event == "PLAYERBANKSLOTS_CHANGED" or event == "BANK_TABS_CHANGED" then bankSeen() end
   end
 end)
 

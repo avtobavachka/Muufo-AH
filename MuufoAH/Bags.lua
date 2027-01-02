@@ -40,6 +40,18 @@ local function carried()
   return ids
 end
 
+-- the slots to show of a bag: the keyring answers with all 32 it can ever have, it is open by level, four at a time
+-- (EllesmereUIBags' notes); never fewer than the last key in it
+local function slotsShown(bag)
+  local n = C.GetContainerNumSlots(bag) or 0
+  if bag ~= KEYRING or not GetKeyRingSize then return n end
+  local open = math.min(GetKeyRingSize() or n, n)
+  for slot = n, open + 1, -1 do
+    if C.GetContainerItemInfo(bag, slot) then return slot end
+  end
+  return open
+end
+
 local BANK_CHAR = Enum and Enum.BankType and Enum.BankType.Character
 
 -- the bank's tabs you bought, in order; an older bank: the bank and its bag slots
@@ -441,7 +453,7 @@ local function Window(o)
         count[name] = (count[name] or 0) + 1
         name = name .. " #" .. count[name]
       end
-      local slots, list, freeHere = C.GetContainerNumSlots(bag), {}, 0
+      local slots, list, freeHere = slotsShown(bag), {}, 0
       for slot = 1, slots do
         local it = byKey[key(bag, slot)]
         if not it then
@@ -493,7 +505,7 @@ local function Window(o)
       end
       b.bag = bag
       b.icon:SetTexture(o.bagIcon(bag) or 134400)
-      b.num:SetText(C.GetContainerNumSlots(bag))
+      b.num:SetText(slotsShown(bag))
       b:ClearAllPoints()
       b:SetPoint("TOP", side, "TOP", 0, -y)
       b:Show()
